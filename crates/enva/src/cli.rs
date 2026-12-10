@@ -70,6 +70,9 @@ pub enum Commands {
         /// Force reinstall the current version or allow downgrades
         #[arg(long)]
         force: bool,
+        /// Check for an update without downloading or replacing the binary
+        #[arg(long)]
+        check: bool,
     },
     /// Start the web configuration UI
     Serve {
@@ -307,9 +310,31 @@ mod tests {
         let cli =
             Cli::try_parse_from(["enva", "update", "--version", "v0.3.0", "--force"]).unwrap();
         match cli.command.as_ref() {
-            Some(Commands::Update { version, force }) => {
+            Some(Commands::Update {
+                version,
+                force,
+                check,
+            }) => {
                 assert_eq!(version.as_deref(), Some("v0.3.0"));
                 assert!(*force);
+                assert!(!*check);
+            }
+            other => panic!("unexpected command: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn update_command_parses_check_only() {
+        let cli = Cli::try_parse_from(["enva", "update", "--check"]).unwrap();
+        match cli.command.as_ref() {
+            Some(Commands::Update {
+                version,
+                force,
+                check,
+            }) => {
+                assert!(version.is_none());
+                assert!(!*force);
+                assert!(*check);
             }
             other => panic!("unexpected command: {other:?}"),
         }

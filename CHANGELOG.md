@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.1.3] - 2026-12-11
+
+### Added
+
+- **`enva update --check`**: print the current and latest versions, selected
+  asset, and release URL without downloading or replacing the binary.
+
+### Changed
+
+- **Smaller release binary**: trimmed unused axum default features, the
+  `tower-http` `fs` feature, the `rust-embed` axum responder, and the
+  tracing-log/default `tracing-subscriber` features. The stripped binary drops
+  from 6,398,464 to 6,199,536 bytes (-3.1%).
+
 ## [2.1.2] - 2026-12-11
 
 ### Added
@@ -360,7 +374,8 @@ First stable release of the Enva CLI and vault tooling.
 
 - Prebuilt binaries for this release: `enva-linux-x86_64`, `enva-linux-aarch64`, `enva-macos-aarch64`. Verify with `SHA256SUMS` attached to the GitHub release.
 
-[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.1.2...HEAD
+[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.1.3...HEAD
+[2.1.3]: https://github.com/shendeguize/EnvA/releases/tag/v2.1.3
 [2.1.2]: https://github.com/shendeguize/EnvA/releases/tag/v2.1.2
 [2.1.1]: https://github.com/shendeguize/EnvA/releases/tag/v2.1.1
 [2.1.0]: https://github.com/shendeguize/EnvA/releases/tag/v2.1.0
