@@ -864,7 +864,7 @@ dependencies = [
 
 [[package]]
 name = "enva"
-version = "2.1.0"
+version = "2.1.1"
 dependencies = [
  "assert_cmd",
  "async-trait",
@@ -904,7 +904,7 @@ dependencies = [
 
 [[package]]
 name = "enva-core"
-version = "2.1.0"
+version = "2.1.1"
 dependencies = [
  "aes-gcm",
  "argon2",
