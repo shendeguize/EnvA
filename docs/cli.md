@@ -147,10 +147,14 @@ Removes the binding; the secret stays in the pool.
 #### `export`
 
 ```bash
-enva vault export [--app <NAME>] [--format env|json|enva-json|yaml]
+enva vault export [--app <NAME>] [--format env|json|enva-json|yaml] [-o FILE] [--force]
 ```
 
 - `env` (default): resolved `KEY=value` lines, with `export ` prefixes.
+- `-o, --output <FILE>`: write the plaintext export to a file instead of
+  stdout. New files are created with `0600` permissions on Unix; an existing
+  file is only replaced with `--force`. The confirmation goes to stderr.
+- `--force`: overwrite an existing `--output` file.
 - `json`: flat object of resolved key/value strings.
 - `enva-json` / `yaml`: portable `enva-bundle` document (secrets + apps +
   bindings) for backup or transfer.

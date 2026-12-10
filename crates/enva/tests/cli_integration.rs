@@ -562,6 +562,70 @@ fn vault_export_env_format() {
 }
 
 #[test]
+fn vault_export_output_writes_private_file_and_respects_force() {
+    let tmp = tempfile::tempdir().unwrap();
+    let vp = create_test_vault(tmp.path(), "testpass");
+    let vps = vp.to_str().unwrap();
+    vault_set(
+        vps,
+        "testpass",
+        "export-file",
+        "EXPORT_FILE_VAR",
+        "first-value",
+    );
+
+    let output_path = tmp.path().join("export.env");
+    enva_cmd()
+        .args(["vault", "export", "--output"])
+        .arg(&output_path)
+        .args(["--vault", vps, "--password-stdin"])
+        .write_stdin("testpass\n")
+        .assert()
+        .success()
+        .stdout(predicate::str::is_empty())
+        .stderr(predicate::str::contains("Exported"));
+
+    let content = fs::read_to_string(&output_path).unwrap();
+    assert!(content.contains("export EXPORT_FILE_VAR=first-value"));
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(
+            fs::metadata(&output_path).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+    }
+
+    enva_cmd()
+        .args(["vault", "export", "--output"])
+        .arg(&output_path)
+        .args(["--vault", vps, "--password-stdin"])
+        .write_stdin("testpass\n")
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("already exists"));
+    assert_eq!(fs::read_to_string(&output_path).unwrap(), content);
+
+    vault_set(
+        vps,
+        "testpass",
+        "export-file",
+        "EXPORT_FILE_VAR",
+        "second-value",
+    );
+    enva_cmd()
+        .args(["vault", "export", "--force", "--output"])
+        .arg(&output_path)
+        .args(["--vault", vps, "--password-stdin"])
+        .write_stdin("testpass\n")
+        .assert()
+        .success();
+    assert!(fs::read_to_string(&output_path)
+        .unwrap()
+        .contains("export EXPORT_FILE_VAR=second-value"));
+}
+
+#[test]
 fn vault_export_json_format() {
     let tmp = tempfile::tempdir().unwrap();
     let vp = create_test_vault(tmp.path(), "testpass");

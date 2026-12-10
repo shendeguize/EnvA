@@ -18,7 +18,7 @@ bash ./scripts/e2e.sh target/release/enva
 ```
 
 Coverage floors are declared in `.coverage-thresholds` (80% global, 90% for
-`enva-core`). `scripts/e2e.sh` runs 48 CLI and web API checks and additionally
+`enva-core`). `scripts/e2e.sh` runs 50 CLI and web API checks and additionally
 covers real SSH deploy/sync when `E2E_SSH_SPEC` plus a password or key are set.
 
 ## CI matrix
@@ -41,9 +41,9 @@ installers on three platforms.
 
 ## Last recorded results
 
-- Tests: 337 passed, 0 failed (host macOS arm64).
-- Coverage: 83.40% global, 95.42% `enva-core`.
-- E2E: 48/48 on macOS arm64, Linux arm64, and Linux x86_64 containers.
+- Tests: 338 passed, 0 failed (host macOS arm64).
+- Coverage: 83.46% global, 95.42% `enva-core`.
+- E2E: 50/50 on macOS arm64, Linux arm64, and Linux x86_64 containers.
 - Fuzzing: `vault_format_parse` and `import_parse` completed short sessions
   without crashes.
 - Release v2.1.0: six assets + `SHA256SUMS` published; npm packages

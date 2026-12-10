@@ -182,6 +182,12 @@ pub enum VaultCommands {
         /// Output format (env, json, enva-json, yaml)
         #[arg(short, long, default_value = "env")]
         format: String,
+        /// Write plaintext output to a file instead of stdout (0600 on Unix)
+        #[arg(short, long)]
+        output: Option<String>,
+        /// Overwrite an existing output file
+        #[arg(long)]
+        force: bool,
     },
     /// Import secrets or portable bundles
     #[command(name = "import", visible_alias = "import-env")]
