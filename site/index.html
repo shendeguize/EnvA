@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Enva</title>
-<meta name="description" content="Encrypted environment variable workflows with a local-first vault, app-aware injection, an embedded web UI, and a parity-checked Pages demo.">
+<meta name="description" content="Encrypted environment-variable workflows with a local-first vault, app-aware injection, an embedded web UI, and native builds for Linux, macOS, and Windows.">
 <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -15,7 +15,7 @@
     <h1>Encrypted environment variable workflows without passing `.env` files around.</h1>
     <p class="lede">
       Enva keeps secrets in a local AES-256-GCM vault, injects only the values an app needs,
-      and exposes the same workflow through a CLI, an embedded web UI, and a GitHub Pages demo.
+      and exposes the same workflow through a CLI, an embedded web UI, and a static demo.
     </p>
     <div class="hero-actions">
       <a class="button-link" href="demo.html">Open Interactive Demo</a>
@@ -49,11 +49,11 @@
       </div>
       <div class="status-card">
         <span class="status-label">Release assets</span>
-        <span class="status-value">linux x86_64 / aarch64 / macOS aarch64</span>
+        <span class="status-value">6 native targets: Linux, macOS, Windows</span>
       </div>
       <div class="status-card">
-        <span class="status-label">Shared guardrail</span>
-        <span class="status-value">Embedded UI and Pages demo stay in parity</span>
+        <span class="status-label">Verification</span>
+        <span class="status-value">SHA256SUMS on every release</span>
       </div>
     </section>
 
@@ -63,15 +63,15 @@
         <h2>One product flow across vault, app launch, web review, and release distribution.</h2>
       </div>
       <p>
-        The compatibility baseline for Enva is the current README, docs, CLI behavior, tests,
-        embedded web UI, and `site/demo.html`. The product stays local-first while preserving
-        release/update paths and remote sync flows.
+        Enva is local-first: one encrypted vault file, one executable that serves both the CLI
+        and the web UI, and no telemetry or external services at runtime.
       </p>
       <ul class="hero-list">
-        <li>Local AES-256-GCM vault with Argon2id and HMAC validation.</li>
-        <li>Per-app injection with dry-run, `--cmd`, and app-path launch flows.</li>
-        <li>Embedded web UI and static demo that keep shared DOM and interaction hooks.</li>
-        <li>Release, install, and self-update contracts that stay aligned by asset naming.</li>
+        <li>Local AES-256-GCM vault with Argon2id key derivation and HMAC-SHA256 integrity checks.</li>
+        <li>Per-app injection with dry-run, <code>--cmd</code>, and app-path launch flows.</li>
+        <li>Embedded web UI and static demo that share import/export and selection interaction hooks.</li>
+        <li>Native Linux, macOS, and Windows release assets verified with SHA-256 checksums.</li>
+        <li>SSH vault deploy/sync with diff preview and merge review.</li>
       </ul>
     </section>
 
@@ -80,16 +80,26 @@
         <h2 class="panel-title">Install and verify</h2>
         <div class="command-list">
           <article class="command-card">
-            <p>Recommended install script</p>
+            <p>Linux / macOS install script</p>
             <code>curl -fsSL https://raw.githubusercontent.com/YoRHa-Agents/EnvA/main/scripts/install.sh | bash</code>
             <button class="copy-inline" type="button" data-copy-text="curl -fsSL https://raw.githubusercontent.com/YoRHa-Agents/EnvA/main/scripts/install.sh | bash">Copy command</button>
           </article>
           <article class="command-card">
+            <p>Windows PowerShell script</p>
+            <code>irm https://raw.githubusercontent.com/YoRHa-Agents/EnvA/main/scripts/install.ps1 | iex</code>
+            <button class="copy-inline" type="button" data-copy-text="irm https://raw.githubusercontent.com/YoRHa-Agents/EnvA/main/scripts/install.ps1 | iex">Copy command</button>
+          </article>
+          <article class="command-card">
+            <p>npm</p>
+            <code>npm install -g @yorha-agents/enva</code>
+            <button class="copy-inline" type="button" data-copy-text="npm install -g @yorha-agents/enva">Copy command</button>
+          </article>
+          <article class="command-card">
             <p>Build from source</p>
             <code>cargo build --release
-cp target/release/enva ~/.local/bin/</code>
+install -m 0755 target/release/enva ~/.local/bin/enva</code>
             <button class="copy-inline" type="button" data-copy-text="cargo build --release
-cp target/release/enva ~/.local/bin/">Copy command</button>
+install -m 0755 target/release/enva ~/.local/bin/enva">Copy command</button>
           </article>
           <article class="command-card">
             <p>Post-install smoke</p>
@@ -101,12 +111,12 @@ enva update --help">Copy command</button>
         </div>
       </div>
       <div class="panel-section">
-        <h2 class="panel-title">Feature contract</h2>
+        <h2 class="panel-title">Release contract</h2>
         <ul class="summary-list">
-          <li>`enva` starts the embedded web UI with auto-open browser and port persistence; `enva serve` keeps explicit host/port control with `--no-open` option.</li>
-          <li>`enva update` and the web UI Settings panel preserve tag selection, asset matching, verification, and atomic replacement.</li>
-          <li>`build.sh`, `scripts/install.sh`, and release assets stay aligned on naming.</li>
-          <li>`site/demo.html` and the embedded web UI keep shared import/export selection hooks.</li>
+          <li><code>release-targets.json</code> is the single source of truth for the six assets: Linux x86_64/aarch64, macOS x86_64/aarch64, Windows x86_64/aarch64.</li>
+          <li><code>scripts/install.sh</code> and <code>scripts/install.ps1</code> verify the published <code>SHA256SUMS</code> before installing.</li>
+          <li><code>enva update</code> downloads the asset for the current OS/architecture, verifies it, and replaces the binary atomically.</li>
+          <li>The embedded web UI and the static demo keep shared import/export selection hooks.</li>
         </ul>
       </div>
     </section>
@@ -160,7 +170,7 @@ enva serve --no-open        # suppress browser</code>
           </article>
           <article class="detail-card">
             <p>Pages demo</p>
-            <code>site/demo.html with parity-checked selection hooks</code>
+            <code>site/demo.html with shared selection hooks</code>
           </article>
           <article class="detail-card">
             <p>Remote flows</p>
@@ -173,12 +183,14 @@ enva serve --no-open        # suppress browser</code>
         <ul class="summary-list">
           <li><a href="https://github.com/YoRHa-Agents/EnvA/blob/main/README.md">Repository README</a></li>
           <li><a href="https://github.com/YoRHa-Agents/EnvA/blob/main/docs/README.md">Docs index</a></li>
+          <li><a href="https://github.com/YoRHa-Agents/EnvA/blob/main/docs/architecture.md">Architecture</a></li>
+          <li><a href="https://github.com/YoRHa-Agents/EnvA/blob/main/docs/vault-format.md">Vault format</a></li>
+          <li><a href="https://github.com/YoRHa-Agents/EnvA/blob/main/docs/security.md">Security</a></li>
           <li><a href="https://github.com/YoRHa-Agents/EnvA/blob/main/docs/agent-index.md">Agent index</a></li>
-          <li><a href="https://github.com/YoRHa-Agents/EnvA/blob/main/docs/design/en/common_alignment.md">Common alignment</a></li>
         </ul>
         <p class="footer-note">
-          This static landing now follows the same shell language used by `RustWebAppCommon`,
-          while Enva keeps its own product workflows and CLI contract.
+          Local-first by default: the web UI binds to 127.0.0.1 and the binary ships with no
+          external runtime or telemetry.
         </p>
       </div>
     </section>

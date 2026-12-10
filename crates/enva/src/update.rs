@@ -12,7 +12,10 @@ use sha2::{Digest, Sha256};
 use thiserror::Error;
 
 const API_BASE: &str = "https://api.github.com";
-const RELEASE_REPO: &str = "YoRHa-Agents/EnvA";
+/// Default release repository for local/upstream builds. Release builds set
+/// `ENVA_RELEASE_REPO` at compile time so binaries from a fork update from the
+/// fork they were published in.
+const DEFAULT_RELEASE_REPO: &str = "YoRHa-Agents/EnvA";
 const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 #[derive(Debug, Clone, Serialize)]
@@ -146,7 +149,7 @@ pub fn update_binary(version: Option<&str>, force: bool) -> Result<UpdateOutcome
     }
 
     let client = http_client()?;
-    let bytes = download_asset(&client, &resolved.asset)?;
+    let bytes = download_verified_asset(&client, &resolved.release, &resolved.asset)?;
     atomically_replace_binary(&binary_path, &bytes)?;
 
     Ok(UpdateOutcome::Updated(UpdateResult {
@@ -183,13 +186,28 @@ fn resolve_release(version: Option<&str>) -> Result<ResolvedRelease, UpdateError
     })
 }
 
+/// Release repository: `ENVA_UPDATE_REPO` (runtime override) or the
+/// `ENVA_RELEASE_REPO` value embedded at build time, falling back to the
+/// upstream project.
+fn release_repo() -> String {
+    std::env::var("ENVA_UPDATE_REPO")
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+        .or_else(|| option_env!("ENVA_RELEASE_REPO").map(str::to_owned))
+        .unwrap_or_else(|| DEFAULT_RELEASE_REPO.to_string())
+}
+
 fn fetch_latest_release(client: &Client) -> Result<Release, UpdateError> {
-    let url = format!("{}/repos/{RELEASE_REPO}/releases/latest", api_base());
+    let url = format!("{}/repos/{}/releases/latest", api_base(), release_repo());
     fetch_release(client, &url, "latest".to_string())
 }
 
 fn fetch_release_by_tag(client: &Client, tag: &str) -> Result<Release, UpdateError> {
-    let url = format!("{}/repos/{RELEASE_REPO}/releases/tags/{tag}", api_base());
+    let url = format!(
+        "{}/repos/{}/releases/tags/{tag}",
+        api_base(),
+        release_repo()
+    );
     fetch_release(client, &url, tag.to_string())
 }
 
@@ -214,6 +232,68 @@ fn fetch_release(client: &Client, url: &str, tag: String) -> Result<Release, Upd
         .map_err(|err| UpdateError::InvalidPayload {
             details: err.to_string(),
         })
+}
+
+/// Downloads the release asset and verifies it against the release's
+/// `SHA256SUMS` manifest when present. GitHub's per-asset `digest` (and the
+/// declared size) remain as fallbacks for older releases.
+fn download_verified_asset(
+    client: &Client,
+    release: &Release,
+    asset: &ReleaseAsset,
+) -> Result<Vec<u8>, UpdateError> {
+    let bytes = download_asset(client, asset)?;
+    if let Some(sums_asset) = release
+        .assets
+        .iter()
+        .find(|candidate| candidate.name == "SHA256SUMS")
+    {
+        let manifest = download_asset(client, sums_asset)?;
+        let expected = checksum_for_asset(&manifest, &asset.name).ok_or_else(|| {
+            UpdateError::Verification {
+                details: format!(
+                    "SHA256SUMS for release {} has no entry for {}",
+                    release.tag_name, asset.name
+                ),
+            }
+        })?;
+        verify_sha256(&bytes, &expected)?;
+    }
+    Ok(bytes)
+}
+
+/// Extracts the lowercase hex digest for `asset_name` from a `SHA256SUMS`
+/// manifest (`<hex>  <name>` or `<hex> *<name>` lines).
+fn checksum_for_asset(manifest: &[u8], asset_name: &str) -> Option<String> {
+    let text = std::str::from_utf8(manifest).ok()?;
+    for line in text.lines() {
+        let mut fields = line.split_whitespace();
+        let Some(digest) = fields.next() else {
+            continue;
+        };
+        let Some(name) = fields.next() else {
+            continue;
+        };
+        if digest.len() == 64 && name.trim_start_matches('*') == asset_name {
+            return Some(digest.to_ascii_lowercase());
+        }
+    }
+    None
+}
+
+fn verify_sha256(bytes: &[u8], expected_hex: &str) -> Result<(), UpdateError> {
+    let mut hasher = Sha256::new();
+    hasher.update(bytes);
+    let mut actual = String::with_capacity(64);
+    for byte in hasher.finalize() {
+        let _ = write!(&mut actual, "{byte:02x}");
+    }
+    if actual != expected_hex.to_ascii_lowercase() {
+        return Err(UpdateError::Verification {
+            details: format!("sha256 mismatch (expected {expected_hex}, got {actual})"),
+        });
+    }
+    Ok(())
 }
 
 fn download_asset(client: &Client, asset: &ReleaseAsset) -> Result<Vec<u8>, UpdateError> {
@@ -279,9 +359,7 @@ fn atomically_replace_binary(target_path: &Path, bytes: &[u8]) -> Result<(), Upd
     let parent = target_path.parent().unwrap_or_else(|| Path::new("."));
     fs::create_dir_all(parent).map_err(|source| map_io_error(target_display.clone(), source))?;
 
-    let permissions = fs::metadata(target_path)
-        .map(|metadata| metadata.permissions())
-        .map_err(|source| map_io_error(target_display.clone(), source))?;
+    cleanup_stale_backups(target_path);
 
     let mut temp_file = tempfile::NamedTempFile::new_in(parent)
         .map_err(|source| map_io_error(target_display.clone(), source))?;
@@ -291,12 +369,83 @@ fn atomically_replace_binary(target_path: &Path, bytes: &[u8]) -> Result<(), Upd
     temp_file
         .flush()
         .map_err(|source| map_io_error(target_display.clone(), source))?;
-    fs::set_permissions(temp_file.path(), permissions)
+    temp_file
+        .as_file()
+        .sync_all()
         .map_err(|source| map_io_error(target_display.clone(), source))?;
 
-    temp_file
-        .persist(target_path)
-        .map_err(|error| map_io_error(target_display, error.error))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if target_path.exists() {
+            let mode = fs::metadata(target_path)
+                .map(|metadata| metadata.permissions().mode())
+                .unwrap_or(0o755);
+            fs::set_permissions(temp_file.path(), fs::Permissions::from_mode(mode))
+                .map_err(|source| map_io_error(target_display.clone(), source))?;
+        }
+        temp_file
+            .persist(target_path)
+            .map_err(|error| map_io_error(target_display, error.error))?;
+    }
+
+    #[cfg(windows)]
+    {
+        replace_running_binary(target_path, temp_file)
+            .map_err(|source| map_io_error(target_display, source))?;
+    }
+
+    Ok(())
+}
+
+/// Removes backups left behind by a previous Windows self-update.
+fn cleanup_stale_backups(target_path: &Path) {
+    let Some(parent) = target_path.parent() else {
+        return;
+    };
+    let Some(name) = target_path.file_name().and_then(|value| value.to_str()) else {
+        return;
+    };
+    let prefix = format!("{name}.old-");
+    let Ok(entries) = fs::read_dir(parent) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let file_name = entry.file_name();
+        let file_name = file_name.to_string_lossy();
+        if file_name.starts_with(&prefix) {
+            let _ = fs::remove_file(entry.path());
+        }
+    }
+}
+
+/// Windows cannot overwrite a running executable in place. Rename the running
+/// image out of the way first, move the new binary into place, then delete the
+/// backup once the OS releases it.
+#[cfg(windows)]
+fn replace_running_binary(
+    target_path: &Path,
+    temp_file: tempfile::NamedTempFile,
+) -> std::io::Result<()> {
+    let backup = target_path.with_file_name(format!(
+        "{}.old-{}",
+        target_path
+            .file_name()
+            .and_then(|value| value.to_str())
+            .unwrap_or("enva.exe"),
+        std::process::id()
+    ));
+    let temp_path = temp_file.into_temp_path();
+    if target_path.exists() {
+        fs::rename(target_path, &backup)?;
+        if let Err(error) = fs::rename(&*temp_path, target_path) {
+            let _ = fs::rename(&backup, target_path);
+            return Err(error);
+        }
+        let _ = fs::remove_file(&backup);
+    } else {
+        fs::rename(&*temp_path, target_path)?;
+    }
     Ok(())
 }
 
@@ -341,21 +490,24 @@ fn is_npm_managed_path(path: &Path) -> bool {
 }
 
 fn platform_asset_name() -> Result<String, UpdateError> {
-    let os = std::env::consts::OS;
-    let arch = std::env::consts::ARCH;
-    let asset = match (os, arch) {
-        ("linux", "x86_64") => "enva-linux-x86_64",
-        ("linux", "aarch64") => "enva-linux-aarch64",
-        ("macos", "aarch64") => "enva-macos-aarch64",
-        _ => {
-            return Err(UpdateError::UnsupportedPlatform {
-                os: os.to_string(),
-                arch: arch.to_string(),
-            });
-        }
-    };
+    asset_name_for(std::env::consts::OS, std::env::consts::ARCH)
+        .map(str::to_owned)
+        .ok_or_else(|| UpdateError::UnsupportedPlatform {
+            os: std::env::consts::OS.to_string(),
+            arch: std::env::consts::ARCH.to_string(),
+        })
+}
 
-    Ok(asset.to_string())
+fn asset_name_for(os: &str, arch: &str) -> Option<&'static str> {
+    match (os, arch) {
+        ("linux", "x86_64") => Some("enva-linux-x86_64"),
+        ("linux", "aarch64") => Some("enva-linux-aarch64"),
+        ("macos", "x86_64") => Some("enva-macos-x86_64"),
+        ("macos", "aarch64") => Some("enva-macos-aarch64"),
+        ("windows", "x86_64") => Some("enva-windows-x86_64.exe"),
+        ("windows", "aarch64") => Some("enva-windows-aarch64.exe"),
+        _ => None,
+    }
 }
 
 fn normalize_tag(raw: &str) -> String {
@@ -405,6 +557,40 @@ mod tests {
     }
 
     #[test]
+    fn checksum_manifest_extracts_matching_entry() {
+        let first = "a".repeat(64);
+        let second = "b".repeat(64);
+        let manifest = format!("{first}  enva-linux-x86_64\n{second} *enva-windows-x86_64.exe\n");
+        assert_eq!(
+            checksum_for_asset(manifest.as_bytes(), "enva-linux-x86_64"),
+            Some(first)
+        );
+        assert_eq!(
+            checksum_for_asset(manifest.as_bytes(), "enva-windows-x86_64.exe"),
+            Some(second)
+        );
+        assert_eq!(
+            checksum_for_asset(manifest.as_bytes(), "enva-macos-aarch64"),
+            None
+        );
+    }
+
+    #[test]
+    fn verify_sha256_accepts_matching_hex() {
+        verify_sha256(
+            b"abc",
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn verify_sha256_rejects_mismatched_hex() {
+        let error = verify_sha256(b"abc", &"0".repeat(64)).unwrap_err();
+        assert!(matches!(error, UpdateError::Verification { .. }));
+    }
+
+    #[test]
     fn verify_digest_rejects_mismatched_sha256() {
         let error = verify_digest(
             b"abc",
@@ -415,10 +601,27 @@ mod tests {
     }
 
     #[test]
-    fn platform_asset_name_matches_supported_linux_x86_64() {
-        if std::env::consts::OS == "linux" && std::env::consts::ARCH == "x86_64" {
-            assert_eq!(platform_asset_name().unwrap(), "enva-linux-x86_64");
+    fn asset_names_cover_six_release_targets() {
+        for (os, arch, expected) in [
+            ("linux", "x86_64", "enva-linux-x86_64"),
+            ("linux", "aarch64", "enva-linux-aarch64"),
+            ("macos", "x86_64", "enva-macos-x86_64"),
+            ("macos", "aarch64", "enva-macos-aarch64"),
+            ("windows", "x86_64", "enva-windows-x86_64.exe"),
+            ("windows", "aarch64", "enva-windows-aarch64.exe"),
+        ] {
+            assert_eq!(asset_name_for(os, arch), Some(expected));
         }
+        assert_eq!(asset_name_for("linux", "armv7"), None);
+    }
+
+    #[test]
+    fn atomically_replace_binary_installs_a_new_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join("enva-test-bin");
+        std::fs::write(&target, b"old").unwrap();
+        atomically_replace_binary(&target, b"new-binary").unwrap();
+        assert_eq!(std::fs::read(&target).unwrap(), b"new-binary");
     }
 
     #[test]

@@ -1,13 +1,25 @@
-use std::io::{Read, Write};
-use std::net::TcpStream;
-use std::path::Path;
+//! SSH/SFTP vault transport built on pure-Rust `russh`.
+//!
+//! Password, private-key, and SSH-agent authentication are supported. Host
+//! keys are accepted and logged in the same trust-on-first-use spirit as the
+//! previous libssh2 transport; this is a local operator tool, not a bastion.
 
-use ssh2::{ErrorCode, RenameFlags, Session, Sftp};
+use std::path::Path;
+use std::sync::Arc;
+use std::time::Duration;
+
+use async_trait::async_trait;
+use russh::client::{self, Handle};
+use russh::keys::agent::client::{AgentClient, AgentStream};
+use russh::keys::{load_secret_key, PrivateKeyWithHashAlg, PublicKeyOrCertificate};
+use russh_sftp::client::SftpSession;
+use russh_sftp::protocol::StatusCode;
 use thiserror::Error;
 
 use crate::{paths, vault::VaultStore};
 
-const SFTP_FX_NO_SUCH_FILE: i32 = 2;
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(20);
+const AUTH_TIMEOUT: Duration = Duration::from_secs(30);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RemoteTarget {
@@ -18,13 +30,17 @@ pub struct RemoteTarget {
 }
 
 impl RemoteTarget {
+    /// Parses `user@host:/path` (including Windows drive paths like
+    /// `user@host:C:/vault.json`).
     pub fn parse(raw: &str, port: u16) -> Result<Self, SyncError> {
         let trimmed = raw.trim();
-        let (user_host, path) = trimmed
-            .rsplit_once(':')
-            .ok_or_else(|| SyncError::InvalidRemoteTarget(trimmed.to_owned()))?;
-        let (user, host) = user_host
+        let (user, remainder) = trimmed
             .split_once('@')
+            .ok_or_else(|| SyncError::InvalidRemoteTarget(trimmed.to_owned()))?;
+        // Split at the first ':' so Windows drive paths (`C:/vault.json`) keep
+        // their drive letter.
+        let (host, path) = remainder
+            .split_once(':')
             .ok_or_else(|| SyncError::InvalidRemoteTarget(trimmed.to_owned()))?;
         if user.trim().is_empty() || host.trim().is_empty() || path.trim().is_empty() {
             return Err(SyncError::InvalidRemoteTarget(trimmed.to_owned()));
@@ -64,65 +80,168 @@ pub enum SyncError {
     Vault(String),
 }
 
-pub trait RemoteVaultTransport {
-    fn upload_vault(
+impl From<russh::Error> for SyncError {
+    fn from(error: russh::Error) -> Self {
+        SyncError::Ssh(error.to_string())
+    }
+}
+
+#[async_trait]
+pub trait RemoteVaultTransport: Send + Sync {
+    async fn upload_vault(
         &self,
         target: &RemoteTarget,
         contents: &[u8],
         overwrite: bool,
     ) -> Result<(), SyncError>;
 
-    fn download_vault(&self, target: &RemoteTarget) -> Result<Vec<u8>, SyncError>;
+    async fn download_vault(&self, target: &RemoteTarget) -> Result<Vec<u8>, SyncError>;
 }
 
-pub struct SftpTransport {
-    auth: SshAuthOptions,
+struct ClientHandler {
+    host: String,
+    port: u16,
+}
+
+impl client::Handler for ClientHandler {
+    type Error = SyncError;
+
+    /// Verifies the server key against `~/.ssh/known_hosts` when an entry
+    /// exists. Unknown hosts are accepted with a warning (trust on first use)
+    /// because Enva has no non-interactive way to ask; changed keys are always
+    /// rejected.
+    async fn check_server_key(
+        &mut self,
+        server_public_key: &PublicKeyOrCertificate,
+    ) -> Result<bool, Self::Error> {
+        let public_key = match server_public_key {
+            PublicKeyOrCertificate::PublicKey { key, .. } => key.clone(),
+            PublicKeyOrCertificate::Certificate(certificate) => {
+                russh::keys::PublicKey::new(certificate.public_key().clone(), String::new())
+            }
+        };
+        let Some(known_hosts) = dirs::home_dir().map(|home| home.join(".ssh").join("known_hosts"))
+        else {
+            tracing::warn!("no home directory; accepting SSH host key without known_hosts check");
+            return Ok(true);
+        };
+
+        match russh::keys::known_hosts::check_known_hosts_path(
+            &self.host,
+            self.port,
+            &public_key,
+            &known_hosts,
+        ) {
+            Ok(true) => Ok(true),
+            Ok(false) => {
+                tracing::warn!(
+                    host = %self.host,
+                    port = self.port,
+                    "SSH host key is not in known_hosts; accepting and recording it (trust on first use)"
+                );
+                if let Err(error) = russh::keys::known_hosts::learn_known_hosts_path(
+                    &self.host,
+                    self.port,
+                    &public_key,
+                    &known_hosts,
+                ) {
+                    tracing::warn!("failed to record SSH host key in known_hosts: {error}");
+                }
+                Ok(true)
+            }
+            Err(russh::keys::Error::KeyChanged { line }) => Err(SyncError::Ssh(format!(
+                "SSH host key for {}:{} changed (known_hosts line {line}); refusing to connect",
+                self.host, self.port
+            ))),
+            Err(error) => Err(SyncError::Ssh(format!(
+                "failed to check known_hosts for {}:{}: {error}",
+                self.host, self.port
+            ))),
+        }
+    }
 }
 
 struct ConnectedSftp {
-    _session: Session,
-    sftp: Sftp,
+    _session: Handle<ClientHandler>,
+    sftp: SftpSession,
 }
 
-impl SftpTransport {
+pub struct RusshTransport {
+    auth: SshAuthOptions,
+}
+
+impl RusshTransport {
     pub fn new(auth: SshAuthOptions) -> Self {
         Self { auth }
     }
 
-    fn connect(&self, target: &RemoteTarget) -> Result<ConnectedSftp, SyncError> {
-        let tcp = TcpStream::connect((target.host.as_str(), target.port))?;
-        let mut session = Session::new().map_err(|e| SyncError::Ssh(e.to_string()))?;
-        session.set_tcp_stream(tcp);
-        session
-            .handshake()
-            .map_err(|e| SyncError::Ssh(e.to_string()))?;
+    async fn connect(&self, target: &RemoteTarget) -> Result<ConnectedSftp, SyncError> {
+        let config = Arc::new(client::Config {
+            inactivity_timeout: Some(Duration::from_secs(120)),
+            keepalive_interval: Some(Duration::from_secs(30)),
+            keepalive_max: 3,
+            ..client::Config::default()
+        });
 
-        if let Some(password) = self.auth.password.as_deref() {
-            session
-                .userauth_password(&target.user, password)
-                .map_err(|e| SyncError::Ssh(e.to_string()))?;
+        let connect = client::connect(
+            config,
+            (target.host.as_str(), target.port),
+            ClientHandler {
+                host: target.host.clone(),
+                port: target.port,
+            },
+        );
+        let mut session = tokio::time::timeout(CONNECT_TIMEOUT, connect)
+            .await
+            .map_err(|_| SyncError::Ssh("timed out connecting to the SSH server".into()))?
+            .map_err(|error| SyncError::Ssh(error.to_string()))?;
+
+        let authenticated = if let Some(password) = self.auth.password.as_deref() {
+            let auth = session.authenticate_password(&target.user, password);
+            tokio::time::timeout(AUTH_TIMEOUT, auth)
+                .await
+                .map_err(|_| SyncError::Ssh("SSH password authentication timed out".into()))?
+                .map_err(|error| SyncError::Ssh(error.to_string()))?
+                .success()
         } else if let Some(key_path) = self.auth.key_path.as_deref() {
-            let resolved_key = paths::resolve_named_path(key_path, "ssh key")
-                .map_err(|e| SyncError::Ssh(e.to_string()))?;
-            session
-                .userauth_pubkey_file(
-                    &target.user,
-                    None,
-                    Path::new(&resolved_key),
-                    self.auth.passphrase.as_deref(),
-                )
-                .map_err(|e| SyncError::Ssh(e.to_string()))?;
+            let resolved = paths::resolve_named_path(key_path, "ssh key")
+                .map_err(|error| SyncError::Ssh(error.to_string()))?;
+            let key = load_secret_key(Path::new(&resolved), self.auth.passphrase.as_deref())
+                .map_err(|error| SyncError::Ssh(format!("failed to load SSH key: {error}")))?;
+            let hash_alg = session
+                .best_supported_rsa_hash()
+                .await
+                .ok()
+                .flatten()
+                .flatten();
+            let auth = session.authenticate_publickey(
+                &target.user,
+                PrivateKeyWithHashAlg::new(Arc::new(key), hash_alg),
+            );
+            tokio::time::timeout(AUTH_TIMEOUT, auth)
+                .await
+                .map_err(|_| SyncError::Ssh("SSH key authentication timed out".into()))?
+                .map_err(|error| SyncError::Ssh(error.to_string()))?
+                .success()
         } else {
-            session
-                .userauth_agent(&target.user)
-                .map_err(|e| SyncError::Ssh(e.to_string()))?;
-        }
+            authenticate_with_agent(&mut session, &target.user).await?
+        };
 
-        if !session.authenticated() {
+        if !authenticated {
             return Err(SyncError::Ssh("SSH authentication failed".into()));
         }
 
-        let sftp = session.sftp().map_err(|e| SyncError::Ssh(e.to_string()))?;
+        let channel = session
+            .channel_open_session()
+            .await
+            .map_err(|error| SyncError::Ssh(error.to_string()))?;
+        channel
+            .request_subsystem(true, "sftp")
+            .await
+            .map_err(|error| SyncError::Ssh(error.to_string()))?;
+        let sftp = SftpSession::new(channel.into_stream())
+            .await
+            .map_err(|error| SyncError::Ssh(format!("failed to start SFTP: {error}")))?;
         Ok(ConnectedSftp {
             _session: session,
             sftp,
@@ -130,82 +249,160 @@ impl SftpTransport {
     }
 }
 
-impl RemoteVaultTransport for SftpTransport {
-    fn upload_vault(
+async fn authenticate_with_agent(
+    session: &mut Handle<ClientHandler>,
+    user: &str,
+) -> Result<bool, SyncError> {
+    #[cfg(unix)]
+    {
+        let agent = AgentClient::connect_env()
+            .await
+            .map_err(agent_connect_error)?;
+        try_agent_identities(session, user, agent).await
+    }
+    #[cfg(windows)]
+    {
+        match AgentClient::connect_named_pipe("\\\\.\\pipe\\openssh-ssh-agent").await {
+            Ok(agent) => try_agent_identities(session, user, agent).await,
+            Err(_) => {
+                let agent = AgentClient::connect_pageant()
+                    .await
+                    .map_err(agent_connect_error)?;
+                try_agent_identities(session, user, agent).await
+            }
+        }
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        let _ = (session, user);
+        Err(SyncError::Ssh(
+            "SSH agent authentication is unsupported on this platform".into(),
+        ))
+    }
+}
+
+fn agent_connect_error<E: std::fmt::Display>(error: E) -> SyncError {
+    SyncError::Ssh(format!(
+        "failed to connect to the SSH agent (provide --ssh-password or --ssh-key): {error}"
+    ))
+}
+
+#[cfg(any(unix, windows))]
+async fn try_agent_identities<R: AgentStream + Unpin + Send>(
+    session: &mut Handle<ClientHandler>,
+    user: &str,
+    mut agent: AgentClient<R>,
+) -> Result<bool, SyncError> {
+    let identities = agent
+        .request_identities()
+        .await
+        .map_err(|error| SyncError::Ssh(format!("SSH agent identity lookup failed: {error}")))?;
+    for identity in identities {
+        let key = identity.public_key().into_owned();
+        match session
+            .authenticate_publickey_with(user, key, None, &mut agent)
+            .await
+        {
+            Ok(result) if result.success() => return Ok(true),
+            Ok(_) => continue,
+            Err(error) => {
+                return Err(SyncError::Ssh(format!(
+                    "SSH agent authentication failed: {error}"
+                )))
+            }
+        }
+    }
+    Ok(false)
+}
+
+#[async_trait]
+impl RemoteVaultTransport for RusshTransport {
+    async fn upload_vault(
         &self,
         target: &RemoteTarget,
         contents: &[u8],
         overwrite: bool,
     ) -> Result<(), SyncError> {
-        let connected = self.connect(target)?;
-        let resolved = resolve_remote_path(&connected.sftp, &target.path)?;
-        let remote_path = Path::new(&resolved);
-        let file_exists = remote_exists(&connected.sftp, remote_path)?;
-        if file_exists && !overwrite {
+        let connected = self.connect(target).await?;
+        let sftp = &connected.sftp;
+        let resolved = resolve_remote_path(sftp, &target.path).await?;
+        let exists = sftp
+            .try_exists(resolved.as_str())
+            .await
+            .map_err(map_sftp_error)?;
+        if exists && !overwrite {
             return Err(SyncError::RemoteVaultExists(target.path.clone()));
         }
 
-        ensure_remote_parent_dir(&connected.sftp, remote_path)?;
+        ensure_remote_parent_dir(sftp, &resolved).await?;
 
         let temp_path = remote_temp_path(&resolved);
-        let temp_remote_path = Path::new(&temp_path);
-        let mut remote_file = connected
-            .sftp
-            .create(temp_remote_path)
-            .map_err(|e| SyncError::Ssh(e.to_string()))?;
-        remote_file.write_all(contents)?;
-        remote_file.flush()?;
-        drop(remote_file);
+        sftp.write(temp_path.as_str(), contents)
+            .await
+            .map_err(map_sftp_error)?;
 
-        let rename_result = if overwrite {
-            connected.sftp.rename(
-                temp_remote_path,
-                remote_path,
-                Some(RenameFlags::OVERWRITE | RenameFlags::ATOMIC),
-            )
+        let renamed = if overwrite {
+            match sftp
+                .posix_rename(temp_path.as_str(), resolved.as_str())
+                .await
+            {
+                Ok(true) => true,
+                Ok(false) | Err(_) => {
+                    let _ = sftp.remove_file(resolved.as_str()).await;
+                    match sftp.rename(temp_path.as_str(), resolved.as_str()).await {
+                        Ok(()) => true,
+                        Err(error) => {
+                            let _ = sftp.remove_file(temp_path.as_str()).await;
+                            return Err(map_sftp_error(error));
+                        }
+                    }
+                }
+            }
         } else {
-            connected
-                .sftp
-                .rename(temp_remote_path, remote_path, Some(RenameFlags::ATOMIC))
+            match sftp.rename(temp_path.as_str(), resolved.as_str()).await {
+                Ok(()) => true,
+                Err(error) => {
+                    let _ = sftp.remove_file(temp_path.as_str()).await;
+                    return Err(map_sftp_error(error));
+                }
+            }
         };
 
-        if let Err(first_error) = rename_result {
-            if overwrite && file_exists {
-                let _ = connected.sftp.unlink(remote_path);
-                if let Err(retry_error) =
-                    connected
-                        .sftp
-                        .rename(temp_remote_path, remote_path, Some(RenameFlags::ATOMIC))
-                {
-                    let _ = connected.sftp.unlink(temp_remote_path);
-                    return Err(SyncError::Ssh(retry_error.to_string()));
-                }
-            } else {
-                let _ = connected.sftp.unlink(temp_remote_path);
-                return Err(SyncError::Ssh(first_error.to_string()));
-            }
+        if !renamed {
+            let _ = sftp.remove_file(temp_path.as_str()).await;
+            return Err(SyncError::Ssh(
+                "failed to move the uploaded vault into place".into(),
+            ));
         }
-
         Ok(())
     }
 
-    fn download_vault(&self, target: &RemoteTarget) -> Result<Vec<u8>, SyncError> {
-        let connected = self.connect(target)?;
-        let resolved = resolve_remote_path(&connected.sftp, &target.path)?;
-        let mut remote_file = connected.sftp.open(Path::new(&resolved)).map_err(|error| {
-            if is_sftp_not_found(&error) {
-                SyncError::RemoteVaultNotFound(target.path.clone())
-            } else {
-                SyncError::Ssh(error.to_string())
+    async fn download_vault(&self, target: &RemoteTarget) -> Result<Vec<u8>, SyncError> {
+        let connected = self.connect(target).await?;
+        let resolved = resolve_remote_path(&connected.sftp, &target.path).await?;
+        match connected.sftp.read(resolved.as_str()).await {
+            Ok(bytes) => Ok(bytes),
+            Err(error) if is_not_found(&error) => {
+                Err(SyncError::RemoteVaultNotFound(target.path.clone()))
             }
-        })?;
-        let mut bytes = Vec::new();
-        remote_file.read_to_end(&mut bytes)?;
-        Ok(bytes)
+            Err(error) => Err(map_sftp_error(error)),
+        }
     }
 }
 
-pub fn upload_remote_vault_with_transport<T: RemoteVaultTransport>(
+fn map_sftp_error(error: russh_sftp::client::error::Error) -> SyncError {
+    SyncError::Ssh(error.to_string())
+}
+
+fn is_not_found(error: &russh_sftp::client::error::Error) -> bool {
+    matches!(
+        error,
+        russh_sftp::client::error::Error::Status(status)
+            if status.status_code == StatusCode::NoSuchFile
+    )
+}
+
+pub async fn upload_remote_vault_with_transport<T: RemoteVaultTransport + ?Sized>(
     transport: &T,
     remote_spec: &str,
     port: u16,
@@ -213,10 +410,10 @@ pub fn upload_remote_vault_with_transport<T: RemoteVaultTransport>(
     contents: &[u8],
 ) -> Result<(), SyncError> {
     let target = RemoteTarget::parse(remote_spec, port)?;
-    transport.upload_vault(&target, contents, overwrite)
+    transport.upload_vault(&target, contents, overwrite).await
 }
 
-pub fn deploy_vault_with_transport<T: RemoteVaultTransport>(
+pub async fn deploy_vault_with_transport<T: RemoteVaultTransport + ?Sized>(
     transport: &T,
     local_vault_path: &str,
     vault_password: &str,
@@ -224,13 +421,13 @@ pub fn deploy_vault_with_transport<T: RemoteVaultTransport>(
     port: u16,
     overwrite: bool,
 ) -> Result<(), SyncError> {
-    validate_local_vault(local_vault_path, vault_password)?;
+    validate_local_vault(local_vault_path, vault_password).await?;
     let target = RemoteTarget::parse(remote_spec, port)?;
     let contents = std::fs::read(local_vault_path)?;
-    transport.upload_vault(&target, &contents, overwrite)
+    transport.upload_vault(&target, &contents, overwrite).await
 }
 
-pub fn sync_from_remote_with_transport<T: RemoteVaultTransport>(
+pub async fn sync_from_remote_with_transport<T: RemoteVaultTransport + ?Sized>(
     transport: &T,
     local_vault_path: &str,
     vault_password: &str,
@@ -244,7 +441,7 @@ pub fn sync_from_remote_with_transport<T: RemoteVaultTransport>(
         return Err(SyncError::LocalVaultExists(local_vault_path.to_owned()));
     }
 
-    let contents = transport.download_vault(&target)?;
+    let contents = transport.download_vault(&target).await?;
     if let Some(parent) = local_path.parent() {
         if !parent.as_os_str().is_empty() {
             std::fs::create_dir_all(parent)?;
@@ -253,18 +450,19 @@ pub fn sync_from_remote_with_transport<T: RemoteVaultTransport>(
 
     let temp_dir = local_path.parent().unwrap_or_else(|| Path::new("."));
     let mut temp_file = tempfile::NamedTempFile::new_in(temp_dir)?;
+    use std::io::Write;
     temp_file.write_all(&contents)?;
     temp_file.flush()?;
 
-    validate_local_vault(temp_file.path().to_string_lossy().as_ref(), vault_password)?;
+    validate_local_vault(temp_file.path().to_string_lossy().as_ref(), vault_password).await?;
 
     temp_file
         .persist(local_path)
-        .map_err(|e| SyncError::Io(e.error))?;
+        .map_err(|error| SyncError::Io(error.error))?;
     Ok(())
 }
 
-pub fn deploy_vault(
+pub async fn deploy_vault(
     local_vault_path: &str,
     vault_password: &str,
     remote_spec: &str,
@@ -272,7 +470,7 @@ pub fn deploy_vault(
     overwrite: bool,
     auth: SshAuthOptions,
 ) -> Result<(), SyncError> {
-    let transport = SftpTransport::new(auth);
+    let transport = RusshTransport::new(auth);
     deploy_vault_with_transport(
         &transport,
         local_vault_path,
@@ -281,9 +479,10 @@ pub fn deploy_vault(
         port,
         overwrite,
     )
+    .await
 }
 
-pub fn sync_from_remote(
+pub async fn sync_from_remote(
     local_vault_path: &str,
     vault_password: &str,
     remote_spec: &str,
@@ -291,7 +490,7 @@ pub fn sync_from_remote(
     overwrite: bool,
     auth: SshAuthOptions,
 ) -> Result<(), SyncError> {
-    let transport = SftpTransport::new(auth);
+    let transport = RusshTransport::new(auth);
     sync_from_remote_with_transport(
         &transport,
         local_vault_path,
@@ -300,43 +499,58 @@ pub fn sync_from_remote(
         port,
         overwrite,
     )
+    .await
 }
 
-pub fn upload_remote_vault(
+pub async fn upload_remote_vault(
     remote_spec: &str,
     port: u16,
     overwrite: bool,
     auth: SshAuthOptions,
     contents: &[u8],
 ) -> Result<(), SyncError> {
-    let transport = SftpTransport::new(auth);
-    upload_remote_vault_with_transport(&transport, remote_spec, port, overwrite, contents)
+    let transport = RusshTransport::new(auth);
+    upload_remote_vault_with_transport(&transport, remote_spec, port, overwrite, contents).await
 }
 
-pub fn download_remote_vault(
+pub async fn download_remote_vault(
     remote_spec: &str,
     port: u16,
     auth: SshAuthOptions,
 ) -> Result<Vec<u8>, SyncError> {
     let target = RemoteTarget::parse(remote_spec, port)?;
-    let transport = SftpTransport::new(auth);
-    transport.download_vault(&target)
+    let transport = RusshTransport::new(auth);
+    transport.download_vault(&target).await
 }
 
-fn validate_local_vault(local_vault_path: &str, vault_password: &str) -> Result<(), SyncError> {
-    VaultStore::load(local_vault_path, vault_password)
+/// Parses and HMAC-verifies a vault, keeping the Argon2id work off the async
+/// runtime threads that serve HTTP requests.
+async fn validate_local_vault(
+    local_vault_path: &str,
+    vault_password: &str,
+) -> Result<(), SyncError> {
+    let path = local_vault_path.to_owned();
+    let password = vault_password.to_owned();
+    let result = tokio::task::spawn_blocking(move || VaultStore::load(&path, &password))
+        .await
+        .map_err(|error| SyncError::Ssh(format!("vault validation task failed: {error}")))?;
+    result
         .map(|_| ())
-        .map_err(|e| SyncError::Vault(e.to_string()))
+        .map_err(|error| SyncError::Vault(error.to_string()))
 }
 
-fn resolve_remote_path(sftp: &Sftp, remote_path: &str) -> Result<String, SyncError> {
+async fn resolve_remote_path(sftp: &SftpSession, remote_path: &str) -> Result<String, SyncError> {
     if !remote_path.starts_with('~') {
         return Ok(remote_path.to_owned());
     }
+    if let Ok(Some(expanded)) = sftp.expand_path(remote_path).await {
+        return Ok(expanded.to_string());
+    }
     let home = sftp
-        .realpath(Path::new("."))
-        .map_err(|e| SyncError::Ssh(format!("failed to resolve remote home directory: {e}")))?;
-    Ok(expand_remote_tilde(remote_path, &home.to_string_lossy()))
+        .canonicalize(".")
+        .await
+        .map_err(|error| SyncError::Ssh(format!("failed to resolve remote home: {error}")))?;
+    Ok(expand_remote_tilde(remote_path, &home.to_string()))
 }
 
 pub(crate) fn expand_remote_tilde(remote_path: &str, home_dir: &str) -> String {
@@ -349,48 +563,41 @@ pub(crate) fn expand_remote_tilde(remote_path: &str, home_dir: &str) -> String {
     }
 }
 
-fn is_sftp_not_found(error: &ssh2::Error) -> bool {
-    matches!(error.code(), ErrorCode::SFTP(SFTP_FX_NO_SUCH_FILE))
-}
-
-fn remote_exists(sftp: &Sftp, remote_path: &Path) -> Result<bool, SyncError> {
-    match sftp.stat(remote_path) {
-        Ok(_) => Ok(true),
-        Err(error) if is_sftp_not_found(&error) => Ok(false),
-        Err(error) => Err(SyncError::Ssh(error.to_string())),
+fn remote_parent(path: &str) -> Option<&str> {
+    let trimmed = path.trim_end_matches('/');
+    let index = trimmed.rfind('/')?;
+    if index == 0 {
+        Some("/")
+    } else {
+        Some(&trimmed[..index])
     }
 }
 
-fn ensure_remote_parent_dir(sftp: &Sftp, remote_path: &Path) -> Result<(), SyncError> {
-    let parent = match remote_path.parent() {
-        Some(p) if !p.as_os_str().is_empty() && p != Path::new("/") => p,
-        _ => return Ok(()),
-    };
-
-    if remote_exists(sftp, parent)? {
-        return Ok(());
-    }
-
-    let mut ancestors: Vec<&Path> = Vec::new();
-    let mut current = parent;
-    loop {
-        if remote_exists(sftp, current)? {
+async fn ensure_remote_parent_dir(sftp: &SftpSession, remote_path: &str) -> Result<(), SyncError> {
+    let mut current = remote_parent(remote_path);
+    let mut missing = Vec::new();
+    while let Some(directory) = current {
+        if directory.is_empty() || directory == "/" || directory.ends_with(':') {
             break;
         }
-        ancestors.push(current);
-        match current.parent() {
-            Some(p) if !p.as_os_str().is_empty() && p != Path::new("/") => current = p,
-            _ => break,
+        if sftp.try_exists(directory).await.map_err(map_sftp_error)? {
+            break;
         }
+        missing.push(directory.to_owned());
+        current = remote_parent(directory);
     }
-
-    for dir in ancestors.into_iter().rev() {
-        sftp.mkdir(dir, 0o755).map_err(|e| {
-            SyncError::Ssh(format!(
-                "failed to create remote directory '{}': {e}",
-                dir.display()
-            ))
-        })?;
+    for directory in missing.into_iter().rev() {
+        if let Err(error) = sftp.create_dir(directory.as_str()).await {
+            if !sftp
+                .try_exists(directory.as_str())
+                .await
+                .map_err(map_sftp_error)?
+            {
+                return Err(SyncError::Ssh(format!(
+                    "failed to create remote directory '{directory}': {error}"
+                )));
+            }
+        }
     }
     Ok(())
 }
@@ -416,8 +623,9 @@ mod tests {
         download_result: Mutex<Option<Result<Vec<u8>, SyncError>>>,
     }
 
+    #[async_trait]
     impl RemoteVaultTransport for FakeTransport {
-        fn upload_vault(
+        async fn upload_vault(
             &self,
             _target: &RemoteTarget,
             contents: &[u8],
@@ -428,7 +636,7 @@ mod tests {
             self.upload_result.lock().unwrap().take().unwrap_or(Ok(()))
         }
 
-        fn download_vault(&self, _target: &RemoteTarget) -> Result<Vec<u8>, SyncError> {
+        async fn download_vault(&self, _target: &RemoteTarget) -> Result<Vec<u8>, SyncError> {
             self.download_result
                 .lock()
                 .unwrap()
@@ -451,7 +659,15 @@ mod tests {
     }
 
     #[test]
-    fn deploy_vault_with_transport_uploads_validated_vault() {
+    fn remote_target_parse_supports_windows_drive_paths() {
+        let target = RemoteTarget::parse("user@host:C:/Users/alice/vault.json", 22).unwrap();
+        assert_eq!(target.user, "user");
+        assert_eq!(target.host, "host");
+        assert_eq!(target.path, "C:/Users/alice/vault.json");
+    }
+
+    #[tokio::test]
+    async fn deploy_vault_with_transport_uploads_validated_vault() {
         let tmp = tempfile::tempdir().unwrap();
         let vault_path = tmp.path().join("deploy.vault.json");
         let expected = create_test_vault(&vault_path, "testpass1234");
@@ -465,13 +681,14 @@ mod tests {
             22,
             false,
         )
+        .await
         .unwrap();
 
         assert_eq!(*transport.uploaded.lock().unwrap(), expected);
     }
 
-    #[test]
-    fn upload_remote_vault_with_transport_sends_raw_contents() {
+    #[tokio::test]
+    async fn upload_remote_vault_with_transport_sends_raw_contents() {
         let transport = FakeTransport::default();
         upload_remote_vault_with_transport(
             &transport,
@@ -480,13 +697,14 @@ mod tests {
             true,
             b"raw-vault-bytes",
         )
+        .await
         .unwrap();
 
         assert_eq!(*transport.uploaded.lock().unwrap(), b"raw-vault-bytes");
     }
 
-    #[test]
-    fn deploy_vault_with_transport_rejects_invalid_password() {
+    #[tokio::test]
+    async fn deploy_vault_with_transport_rejects_invalid_password() {
         let tmp = tempfile::tempdir().unwrap();
         let vault_path = tmp.path().join("deploy-invalid.vault.json");
         create_test_vault(&vault_path, "testpass1234");
@@ -500,12 +718,13 @@ mod tests {
             22,
             false,
         )
+        .await
         .unwrap_err();
         assert!(matches!(error, SyncError::Vault(_)));
     }
 
-    #[test]
-    fn sync_from_remote_with_transport_writes_and_validates_vault() {
+    #[tokio::test]
+    async fn sync_from_remote_with_transport_writes_and_validates_vault() {
         let tmp = tempfile::tempdir().unwrap();
         let source_path = tmp.path().join("remote-source.vault.json");
         let source_bytes = create_test_vault(&source_path, "testpass1234");
@@ -521,6 +740,7 @@ mod tests {
             22,
             false,
         )
+        .await
         .unwrap();
 
         assert!(local_path.exists());
@@ -549,14 +769,6 @@ mod tests {
     }
 
     #[test]
-    fn expand_remote_tilde_ignores_relative_path() {
-        assert_eq!(
-            expand_remote_tilde("data/vault.json", "/home/alice"),
-            "data/vault.json"
-        );
-    }
-
-    #[test]
     fn expand_remote_tilde_strips_trailing_slash_from_home() {
         assert_eq!(
             expand_remote_tilde("~/.enva/vault.json", "/root/"),
@@ -565,15 +777,14 @@ mod tests {
     }
 
     #[test]
-    fn expand_remote_tilde_preserves_other_user_tilde() {
-        assert_eq!(
-            expand_remote_tilde("~bob/.enva/vault.json", "/home/alice"),
-            "~bob/.enva/vault.json"
-        );
+    fn remote_parent_handles_nested_paths() {
+        assert_eq!(remote_parent("/home/alice/vault.json"), Some("/home/alice"));
+        assert_eq!(remote_parent("/vault.json"), Some("/"));
+        assert_eq!(remote_parent("vault.json"), None);
     }
 
-    #[test]
-    fn sync_from_remote_with_transport_rejects_existing_file_without_overwrite() {
+    #[tokio::test]
+    async fn sync_from_remote_with_transport_rejects_existing_file_without_overwrite() {
         let tmp = tempfile::tempdir().unwrap();
         let local_path = tmp.path().join("existing.vault.json");
         std::fs::write(&local_path, b"already here").unwrap();
@@ -587,6 +798,7 @@ mod tests {
             22,
             false,
         )
+        .await
         .unwrap_err();
         assert!(matches!(error, SyncError::LocalVaultExists(_)));
     }

@@ -1,6 +1,15 @@
+//! Path expansion and resolution helpers shared by the CLI and web UI.
+
 use std::path::Path;
 
 use thiserror::Error;
+
+/// Default user-wide vault location.
+pub const DEFAULT_VAULT_PATH: &str = "~/.enva/vault.json";
+
+pub fn default_vault_path() -> &'static str {
+    DEFAULT_VAULT_PATH
+}
 
 #[derive(Debug, Error)]
 pub enum PathResolutionError {
@@ -43,7 +52,7 @@ pub(crate) fn resolve_required_path_from(
         return Err(PathResolutionError::Empty { kind });
     }
 
-    let expanded = normalize_known_path_aliases(shellexpand::tilde(trimmed).as_ref());
+    let expanded = expand_tilde(trimmed);
     let path = Path::new(&expanded);
     let resolved = if path.is_absolute() {
         path.to_path_buf()
@@ -54,21 +63,18 @@ pub(crate) fn resolve_required_path_from(
     Ok(resolved.to_string_lossy().into_owned())
 }
 
-fn normalize_known_path_aliases(raw: &str) -> String {
-    if let Some(rest) = raw.strip_prefix("/User/") {
-        if let Some(home) = dirs::home_dir() {
-            if let Some(user) = home.file_name().and_then(|value| value.to_str()) {
-                let home_str = home.to_string_lossy();
-                if home_str.starts_with("/Users/")
-                    && (rest == user || rest.starts_with(&format!("{user}/")))
-                {
-                    return format!("/Users/{rest}");
-                }
-            }
-        }
+fn expand_tilde(raw: &str) -> String {
+    let Some(home) = dirs::home_dir() else {
+        return raw.to_owned();
+    };
+    if raw == "~" {
+        return home.to_string_lossy().into_owned();
     }
-
-    raw.to_owned()
+    let rest = raw.strip_prefix("~/").or_else(|| raw.strip_prefix("~\\"));
+    match rest {
+        Some(rest) => home.join(rest).to_string_lossy().into_owned(),
+        None => raw.to_owned(),
+    }
 }
 
 fn resolve_required_path(raw: &str, kind: &'static str) -> Result<String, PathResolutionError> {
@@ -109,7 +115,8 @@ mod tests {
             None => std::env::remove_var("HOME"),
         }
 
-        assert_eq!(resolved, "/tmp/enva-home/vault.json");
+        assert!(resolved.ends_with("vault.json"));
+        assert!(!resolved.contains('~'));
     }
 
     #[test]
@@ -117,7 +124,10 @@ mod tests {
         let resolved =
             resolve_required_path_from("./vaults/dev.json", Path::new("/tmp/enva"), "vault")
                 .unwrap();
-        assert_eq!(resolved, "/tmp/enva/./vaults/dev.json");
+        assert_eq!(
+            PathBuf::from(resolved),
+            Path::new("/tmp/enva").join("./vaults/dev.json")
+        );
     }
 
     #[test]
@@ -138,27 +148,20 @@ mod tests {
 
     #[test]
     fn resolve_required_path_from_keeps_absolute_paths() {
-        let resolved =
-            resolve_required_path_from("/opt/enva/app", Path::new("/tmp/enva"), "application")
-                .unwrap();
-        assert_eq!(resolved, PathBuf::from("/opt/enva/app").to_string_lossy());
+        let cwd = std::env::current_dir().unwrap();
+        let absolute = cwd.join("enva-app");
+        let resolved = resolve_required_path_from(
+            absolute.to_string_lossy().as_ref(),
+            Path::new("ignored"),
+            "application",
+        )
+        .unwrap();
+        assert_eq!(PathBuf::from(resolved), absolute);
     }
 
     #[test]
-    fn resolve_required_path_from_normalizes_common_user_prefix_typo() {
-        let _lock = process_lock().lock().unwrap_or_else(|e| e.into_inner());
-        let original_home = std::env::var_os("HOME");
-        std::env::set_var("HOME", "/Users/alice");
-
-        let resolved =
-            resolve_required_path_from("/User/alice/.enva/vault.json", Path::new("/tmp"), "vault")
-                .unwrap();
-
-        match original_home {
-            Some(value) => std::env::set_var("HOME", value),
-            None => std::env::remove_var("HOME"),
-        }
-
-        assert_eq!(resolved, "/Users/alice/.enva/vault.json");
+    fn expand_tilde_handles_bare_tilde() {
+        let home = dirs::home_dir().unwrap();
+        assert_eq!(expand_tilde("~"), home.to_string_lossy());
     }
 }

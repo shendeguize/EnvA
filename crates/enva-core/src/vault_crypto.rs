@@ -4,10 +4,9 @@
 //! AES-256-GCM for per-value authenticated encryption. HMAC-SHA256
 //! provides file-level integrity verification.
 //!
-//! This module provides the core vault cryptographic operations and serves
-//! a fundamentally different purpose than [`crate::crypto`]: this module
-//! derives keys from user passwords (memory-hard), while `crypto` derives
-//! keys from existing key material via HKDF.
+//! Keys are always derived from a user password with Argon2id (memory-hard);
+//! the derived 64 bytes are split into a 32-byte encryption key and a 32-byte
+//! HMAC key.
 
 use aes_gcm::aead::{Aead, KeyInit, Payload};
 use aes_gcm::{Aes256Gcm, Nonce};
@@ -228,6 +227,19 @@ mod tests {
 
     fn fast_derive() -> ([u8; ENC_KEY_SIZE], [u8; HMAC_KEY_SIZE]) {
         derive_key(TEST_PASSWORD, &test_salt(), 1024, 1, 1).unwrap()
+    }
+
+    /// A ciphertext written by an earlier release must keep decrypting under
+    /// the same key and alias-bound AAD (deterministic AES-256-GCM KAT).
+    #[test]
+    fn aes_gcm_known_answer_decrypts() {
+        const CIPHERTEXT: &str = "ENC[AES256_GCM,data:CL/bEu/ERYP34HZ6suqKCDFnbWxH+Q==,iv:rMmyXwWuOGqzt239,tag:vXOPE2R4fJZYD+s+XamhQw==,type:str]";
+        let key = [0x42u8; ENC_KEY_SIZE];
+        assert_eq!(
+            decrypt_value(&key, CIPHERTEXT, "known-answer-alias").unwrap(),
+            "known-answer-plaintext"
+        );
+        assert!(decrypt_value(&key, CIPHERTEXT, "other-alias").is_err());
     }
 
     #[test]

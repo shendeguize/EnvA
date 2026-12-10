@@ -1,0 +1,19 @@
+{
+  "name": "@yorha-agents/enva-win32-x64",
+  "version": "1.4.5",
+  "description": "Enva native binary for Windows x64",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/YoRHa-Agents/EnvA.git"
+  },
+  "os": [
+    "win32"
+  ],
+  "cpu": [
+    "x64"
+  ],
+  "files": [
+    "bin/enva.exe"
+  ]
+}

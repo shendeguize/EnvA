@@ -2346,8 +2346,8 @@ function renderMergeTable(diff) {
   const tbody = document.getElementById('mergeTableBody');
   tbody.innerHTML = '';
   const allItems = [];
-  (diff.secrets || []).forEach(s => allItems.push({ ...s, type: 'Secret', diff_key: s.alias }));
-  (diff.apps || []).forEach(a => allItems.push({ ...a, type: 'App', diff_key: a.name, alias: a.name, local_key: null, remote_key: null }));
+  (diff.secrets || []).forEach(s => allItems.push({ ...s, type: 'Secret', diff_key: `Secret:${s.alias}` }));
+  (diff.apps || []).forEach(a => allItems.push({ ...a, type: 'App', diff_key: `App:${a.name}`, alias: a.name, local_key: null, remote_key: null }));
 
   const noConflict = document.getElementById('mergeNoConflicts');
   if (allItems.length === 0) {
@@ -2375,11 +2375,14 @@ function renderMergeTable(diff) {
     let resolutionCell = '';
     if (item.status === 'Modified') {
       const rid = item.diff_key;
-      mergeResolutions[rid] = mergeResolutions[rid] || 'KeepLocal';
+      const kind = item.type === 'App' ? 'app' : 'secret';
+      mergeResolutions[rid] = mergeResolutions[rid] || { kind, name: item.alias, choice: 'KeepLocal' };
+      const current = mergeResolutions[rid].choice;
+      const checked = value => current === value ? 'checked' : '';
       resolutionCell = `
-        <label style="margin-right:8px;cursor:pointer;"><input type="radio" name="res_${rid}" value="KeepLocal" checked onchange="mergeResolutions['${rid}']='KeepLocal'"> Local</label>
-        <label style="margin-right:8px;cursor:pointer;"><input type="radio" name="res_${rid}" value="KeepRemote" onchange="mergeResolutions['${rid}']='KeepRemote'"> Remote</label>
-        <label style="cursor:pointer;"><input type="radio" name="res_${rid}" value="KeepBoth" onchange="mergeResolutions['${rid}']='KeepBoth'"> Both</label>`;
+        <label style="margin-right:8px;cursor:pointer;"><input type="radio" name="res_${rid}" value="KeepLocal" ${checked('KeepLocal')} onchange="mergeResolutions['${rid}'].choice='KeepLocal'"> Local</label>
+        <label style="margin-right:8px;cursor:pointer;"><input type="radio" name="res_${rid}" value="KeepRemote" ${checked('KeepRemote')} onchange="mergeResolutions['${rid}'].choice='KeepRemote'"> Remote</label>
+        <label style="cursor:pointer;"><input type="radio" name="res_${rid}" value="KeepBoth" ${checked('KeepBoth')} onchange="mergeResolutions['${rid}'].choice='KeepBoth'"> Both</label>`;
     } else {
       resolutionCell = '<span style="color:var(--text-muted)">Auto</span>';
     }
@@ -2392,14 +2395,17 @@ function renderMergeTable(diff) {
 function setAllResolutions(choice) {
   const value = choice === 'local' ? 'KeepLocal' : 'KeepRemote';
   Object.keys(mergeResolutions).forEach(id => {
-    mergeResolutions[id] = value;
+    mergeResolutions[id].choice = value;
     const radio = document.querySelector(`input[name="res_${id}"][value="${value}"]`);
     if (radio) radio.checked = true;
   });
 }
 
 async function applyMerge() {
-  const resolutions = Object.entries(mergeResolutions).map(([key, kind]) => ({ [kind]: { key } }));
+  const resolutions = Object.values(mergeResolutions).map(item => ({
+    choice: item.choice,
+    target: { kind: item.kind, name: item.name }
+  }));
   try {
     await apiFetch('/ssh/sync-merge', {
       method: 'POST',
@@ -4020,59 +4026,6 @@ function setExportRowSelected(alias, selected) {
   updateExportPreview();
 }
 
-function bundleToYaml(bundle) {
-  return [
-    `schema: ${JSON.stringify(bundle.schema)}`,
-    `version: ${String(bundle.version)}`,
-    `secrets: ${JSON.stringify(bundle.secrets)}`,
-    `apps: ${JSON.stringify(bundle.apps)}`
-  ].join('\n');
-}
-
-function buildExportBundle(scope, entries) {
-  const selectedAliases = new Set(entries.map(entry => entry.alias));
-  const bundle = {
-    schema: 'enva-bundle',
-    version: 1,
-    secrets: entries.map(entry => ({
-      alias: entry.alias,
-      key: entry.originalKey,
-      value: entry.value,
-      description: entry.description || '',
-      tags: Array.isArray(entry.tags) ? entry.tags.slice() : []
-    })),
-    apps: []
-  };
-
-  const appNames = scope === 'all' ? Object.keys(APPS).sort() : (APPS[scope] ? [scope] : []);
-  for (const appName of appNames) {
-    const app = APPS[appName];
-    if (!app) {
-      continue;
-    }
-    const bindings = app.secrets
-      .filter(alias => selectedAliases.has(alias))
-      .map(alias => {
-        const entry = entries.find(item => item.alias === alias);
-        return {
-          alias,
-          injected_as: (app.overrides && app.overrides[alias]) || (entry ? entry.originalKey : SECRETS[alias].key)
-        };
-      });
-    if (bindings.length === 0) {
-      continue;
-    }
-    bundle.apps.push({
-      name: appName,
-      description: app.description || '',
-      app_path: app.app_path || '',
-      bindings
-    });
-  }
-
-  return bundle;
-}
-
 function doExport() {
   const scopeSel = document.getElementById('exportScope');
   scopeSel.innerHTML = '<option value="all">All Secrets (pool)</option>';
@@ -4101,45 +4054,23 @@ function doExport() {
 async function updateExportPreview() {
   const scope = document.getElementById('exportScope').value;
   const format = document.getElementById('exportFormat').value;
-  document.getElementById('exportPreview').value = 'Loading...';
+  const preview = document.getElementById('exportPreview');
+  preview.value = 'Loading...';
   const selectedAliases = aliasesForExportScope(scope).filter(alias => exportSelectionAliases.has(alias));
   if (selectedAliases.length === 0) {
-    document.getElementById('exportPreview').value = '';
+    preview.value = '';
     return;
   }
   try {
-    const app = scope !== 'all' ? APPS[scope] : null;
-    const entries = await Promise.all(
-      selectedAliases.map(alias =>
-        apiFetch(`/secrets/${encodeURIComponent(alias)}?reveal=true`).then(data => ({
-          alias,
-          key: app && app.overrides[alias] ? app.overrides[alias] : data.key,
-          originalKey: data.key,
-          value: data.value || '',
-          description: data.description || '',
-          tags: data.tags || []
-        }))
-      )
-    );
-
-    let output = '';
-    if (format === 'env') {
-      output = entries.map(entry => `${entry.key}=${entry.value}`).join('\n');
-    } else if (format === 'json') {
-      const payload = {};
-      for (const entry of entries) {
-        payload[entry.key] = entry.value;
-      }
-      output = JSON.stringify(payload, null, 2);
-    } else {
-      const bundle = buildExportBundle(scope, entries);
-      output = format === 'yaml'
-        ? bundleToYaml(bundle)
-        : JSON.stringify(bundle, null, 2);
-    }
-    document.getElementById('exportPreview').value = output;
+    // One server-side request renders the whole selection; no per-secret
+    // reveal round-trips and no client-side bundle assembly.
+    const output = await apiFetchText('/secrets/export', {
+      method: 'POST',
+      body: JSON.stringify({ scope, aliases: selectedAliases, format })
+    });
+    preview.value = output;
   } catch (err) {
-    document.getElementById('exportPreview').value = `Error: ${err.message}`;
+    preview.value = `Error: ${err.message}`;
   }
 }
 

@@ -6,15 +6,12 @@ use std::io::Write;
 use std::path::Path;
 
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
-use chrono::Utc;
 use enva_core::vault_crypto;
-use rand::Rng;
-use regex::Regex;
+use enva_core::vault_format::{self, APP_ID_PREFIX, FORMAT_VERSION, SECRET_ID_PREFIX};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
-const FORMAT_VERSION: &str = "2.1";
-const SECRET_ID_PREFIX: &str = "sec_";
-const APP_ID_PREFIX: &str = "app_";
+pub use enva_core::vault_format::{AppEntry, KdfParams, SecretEntry, VaultFile, VaultMeta};
 
 #[derive(Debug, thiserror::Error)]
 pub enum VaultError {
@@ -38,73 +35,6 @@ pub enum VaultError {
     Io(#[from] std::io::Error),
     #[error("json error: {0}")]
     Json(#[from] serde_json::Error),
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct KdfParams {
-    pub algorithm: String,
-    pub memory_cost: u32,
-    pub time_cost: u32,
-    pub parallelism: u32,
-}
-
-impl Default for KdfParams {
-    fn default() -> Self {
-        Self {
-            algorithm: "argon2id".into(),
-            memory_cost: 65536,
-            time_cost: 3,
-            parallelism: 4,
-        }
-    }
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct VaultMeta {
-    pub format_version: String,
-    pub kdf: KdfParams,
-    pub salt: String,
-    pub hmac: String,
-    pub created_at: String,
-    pub updated_at: String,
-    pub created_by: String,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct SecretEntry {
-    #[serde(default)]
-    pub id: String,
-    pub key: String,
-    pub value: String,
-    #[serde(default)]
-    pub description: String,
-    #[serde(default)]
-    pub tags: Vec<String>,
-    pub created_at: String,
-    pub updated_at: String,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct AppEntry {
-    #[serde(default)]
-    pub id: String,
-    #[serde(default)]
-    pub description: String,
-    #[serde(default)]
-    pub app_path: String,
-    #[serde(default)]
-    pub secrets: Vec<String>,
-    #[serde(default)]
-    pub overrides: BTreeMap<String, String>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-struct VaultFile {
-    _meta: VaultMeta,
-    #[serde(default)]
-    secrets: BTreeMap<String, SecretEntry>,
-    #[serde(default)]
-    apps: BTreeMap<String, AppEntry>,
 }
 
 pub struct SecretInfo {
@@ -164,12 +94,59 @@ pub struct VaultDiff {
     pub has_conflicts: bool,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+/// Which vault object a merge resolution applies to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MergeTargetKind {
+    Secret,
+    App,
+}
+
+/// Identifies the conflicting object a resolution was chosen for.
+///
+/// The kind keeps secrets and apps with the same name unambiguous.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct MergeTarget {
+    pub kind: MergeTargetKind,
+    pub name: String,
+}
+
+impl MergeTarget {
+    pub fn secret(name: impl Into<String>) -> Self {
+        Self {
+            kind: MergeTargetKind::Secret,
+            name: name.into(),
+        }
+    }
+
+    pub fn app(name: impl Into<String>) -> Self {
+        Self {
+            kind: MergeTargetKind::App,
+            name: name.into(),
+        }
+    }
+}
+
+/// How to resolve one conflicting object during a merge.
+///
+/// Wire format: `{"choice":"KeepLocal|KeepRemote|KeepBoth","target":{"kind":"secret|app","name":"..."}}`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "choice")]
 #[allow(clippy::enum_variant_names)]
 pub enum ConflictResolution {
-    KeepLocal { key: String },
-    KeepRemote { key: String },
-    KeepBoth { key: String },
+    KeepLocal { target: MergeTarget },
+    KeepRemote { target: MergeTarget },
+    KeepBoth { target: MergeTarget },
+}
+
+impl ConflictResolution {
+    fn target(&self) -> &MergeTarget {
+        match self {
+            Self::KeepLocal { target }
+            | Self::KeepRemote { target }
+            | Self::KeepBoth { target } => target,
+        }
+    }
 }
 
 pub struct AppSecretBindingInfo {
@@ -194,19 +171,7 @@ pub struct VaultStore {
 }
 
 fn now_iso() -> String {
-    Utc::now().to_rfc3339()
-}
-
-fn generate_prefixed_id(prefix: &str) -> String {
-    let mut bytes = [0u8; 16];
-    rand::rng().fill_bytes(&mut bytes);
-    let mut encoded = String::with_capacity(prefix.len() + bytes.len() * 2);
-    encoded.push_str(prefix);
-    for byte in bytes {
-        use std::fmt::Write as _;
-        let _ = write!(&mut encoded, "{byte:02x}");
-    }
-    encoded
+    Timestamp::now().to_string()
 }
 
 fn creator() -> String {
@@ -217,21 +182,35 @@ fn creator() -> String {
     format!("{user}@{host}")
 }
 
+fn is_alias_body_byte(byte: u8) -> bool {
+    byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_' || byte == b'-'
+}
+
+fn is_alias_start_byte(byte: u8) -> bool {
+    byte.is_ascii_lowercase() || byte.is_ascii_digit()
+}
+
+/// Hand-written equivalent of `^[a-z0-9][a-z0-9_-]{0,62}$`.
 fn validate_alias(alias: &str) -> Result<(), VaultError> {
-    use std::sync::OnceLock;
-    static ALIAS_RE: OnceLock<Regex> = OnceLock::new();
-    let re = ALIAS_RE.get_or_init(|| Regex::new(r"^[a-z0-9][a-z0-9_-]{0,62}$").unwrap());
-    if !re.is_match(alias) {
+    let bytes = alias.as_bytes();
+    let valid = !bytes.is_empty()
+        && bytes.len() <= 63
+        && is_alias_start_byte(bytes[0])
+        && bytes[1..].iter().all(|byte| is_alias_body_byte(*byte));
+    if !valid {
         return Err(VaultError::InvalidAlias(alias.into()));
     }
     Ok(())
 }
 
+/// Hand-written equivalent of `^[a-z][a-z0-9_-]{0,63}$`.
 fn validate_app_name(name: &str) -> Result<(), VaultError> {
-    use std::sync::OnceLock;
-    static APP_RE: OnceLock<Regex> = OnceLock::new();
-    let re = APP_RE.get_or_init(|| Regex::new(r"^[a-z][a-z0-9_-]{0,63}$").unwrap());
-    if !re.is_match(name) {
+    let bytes = name.as_bytes();
+    let valid = !bytes.is_empty()
+        && bytes.len() <= 64
+        && bytes[0].is_ascii_lowercase()
+        && bytes[1..].iter().all(|byte| is_alias_body_byte(*byte));
+    if !valid {
         return Err(VaultError::AppNotFound(format!(
             "invalid app name '{}': must match ^[a-z][a-z0-9_-]{{0,63}}$",
             name
@@ -241,15 +220,6 @@ fn validate_app_name(name: &str) -> Result<(), VaultError> {
 }
 
 impl VaultStore {
-    fn next_unique_id(prefix: &str, used: &mut HashSet<String>) -> String {
-        loop {
-            let candidate = generate_prefixed_id(prefix);
-            if used.insert(candidate.clone()) {
-                return candidate;
-            }
-        }
-    }
-
     fn next_secret_id(&self) -> String {
         let mut used: HashSet<String> = self
             .data
@@ -263,7 +233,7 @@ impl VaultStore {
                 }
             })
             .collect();
-        Self::next_unique_id(SECRET_ID_PREFIX, &mut used)
+        vault_format::next_unique_id(SECRET_ID_PREFIX, &mut used)
     }
 
     fn next_app_id(&self) -> String {
@@ -279,25 +249,67 @@ impl VaultStore {
                 }
             })
             .collect();
-        Self::next_unique_id(APP_ID_PREFIX, &mut used)
+        vault_format::next_unique_id(APP_ID_PREFIX, &mut used)
     }
 
-    fn find_secret_by_ref(&self, secret_ref: &str) -> Option<(&str, &SecretEntry)> {
-        if let Some((alias, entry)) = self.data.secrets.get_key_value(secret_ref) {
-            return Some((alias.as_str(), entry));
-        }
-
-        self.data
+    /// Builds the single `secret reference -> alias` lookup every read path
+    /// must reuse, replacing repeated linear scans over `secrets`.
+    ///
+    /// Both ids and aliases are inserted; an exact alias wins over another
+    /// secret's id, which matches the historical `find_secret_by_ref` order.
+    fn secret_ref_index(&self) -> BTreeMap<String, String> {
+        let mut index: BTreeMap<String, String> = self
+            .data
             .secrets
             .iter()
-            .find(|(_, entry)| entry.id == secret_ref)
-            .map(|(alias, entry)| (alias.as_str(), entry))
+            .filter(|(_, entry)| !entry.id.is_empty())
+            .map(|(alias, entry)| (entry.id.clone(), alias.clone()))
+            .collect();
+        for alias in self.data.secrets.keys() {
+            index.insert(alias.clone(), alias.clone());
+        }
+        index
     }
 
-    fn app_references_secret(app: &AppEntry, alias: &str, secret_id: &str) -> bool {
-        app.secrets
+    fn resolve_alias<'a>(index: &'a BTreeMap<String, String>, secret_ref: &str) -> Option<&'a str> {
+        index.get(secret_ref).map(String::as_str)
+    }
+
+    /// Maps each alias to the apps binding it, in app-name order.
+    ///
+    /// This reproduces the historical `list()` behavior, where an app counted
+    /// as referencing a secret if it carried either its alias or its id.
+    fn alias_usage_index(&self) -> BTreeMap<String, Vec<String>> {
+        let id_to_alias: BTreeMap<&str, &str> = self
+            .data
+            .secrets
             .iter()
-            .any(|secret_ref| secret_ref == alias || secret_ref == secret_id)
+            .filter(|(_, entry)| !entry.id.is_empty())
+            .map(|(alias, entry)| (entry.id.as_str(), alias.as_str()))
+            .collect();
+        let mut usage: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        for (app_name, app) in &self.data.apps {
+            let mut seen: HashSet<&str> = HashSet::new();
+            for secret_ref in &app.secrets {
+                if self.data.secrets.contains_key(secret_ref.as_str())
+                    && seen.insert(secret_ref.as_str())
+                {
+                    usage
+                        .entry(secret_ref.clone())
+                        .or_default()
+                        .push(app_name.clone());
+                }
+                if let Some(alias) = id_to_alias.get(secret_ref.as_str()) {
+                    if seen.insert(alias) {
+                        usage
+                            .entry((*alias).to_owned())
+                            .or_default()
+                            .push(app_name.clone());
+                    }
+                }
+            }
+        }
+        usage
     }
 
     fn app_override_for_secret<'a>(
@@ -310,72 +322,9 @@ impl VaultStore {
             .or_else(|| app.overrides.get(alias))
     }
 
-    fn migrate_in_place(&mut self) -> Result<(), VaultError> {
-        let mut used_secret_ids = HashSet::new();
-        for entry in self.data.secrets.values_mut() {
-            if entry.id.is_empty() {
-                entry.id = Self::next_unique_id(SECRET_ID_PREFIX, &mut used_secret_ids);
-            } else if !used_secret_ids.insert(entry.id.clone()) {
-                return Err(VaultError::Corrupted(format!(
-                    "duplicate secret id '{}'",
-                    entry.id
-                )));
-            }
-        }
-
-        let alias_to_id: BTreeMap<String, String> = self
-            .data
-            .secrets
-            .iter()
-            .map(|(alias, entry)| (alias.clone(), entry.id.clone()))
-            .collect();
-
-        let mut used_app_ids = HashSet::new();
-        for app in self.data.apps.values_mut() {
-            if app.id.is_empty() {
-                app.id = Self::next_unique_id(APP_ID_PREFIX, &mut used_app_ids);
-            } else if !used_app_ids.insert(app.id.clone()) {
-                return Err(VaultError::Corrupted(format!(
-                    "duplicate app id '{}'",
-                    app.id
-                )));
-            }
-
-            let mut seen_refs = HashSet::new();
-            let mut normalized_refs = Vec::with_capacity(app.secrets.len());
-            for secret_ref in &app.secrets {
-                let normalized = alias_to_id
-                    .get(secret_ref)
-                    .cloned()
-                    .unwrap_or_else(|| secret_ref.clone());
-                if seen_refs.insert(normalized.clone()) {
-                    normalized_refs.push(normalized);
-                }
-            }
-            app.secrets = normalized_refs;
-
-            let mut normalized_overrides = BTreeMap::new();
-            for (secret_ref, env_name) in &app.overrides {
-                let normalized = alias_to_id
-                    .get(secret_ref)
-                    .cloned()
-                    .unwrap_or_else(|| secret_ref.clone());
-                if let Some(existing) = normalized_overrides.get(&normalized) {
-                    if existing != env_name {
-                        return Err(VaultError::Corrupted(format!(
-                            "conflicting override values for secret reference '{}'",
-                            normalized
-                        )));
-                    }
-                    continue;
-                }
-                normalized_overrides.insert(normalized, env_name.clone());
-            }
-            app.overrides = normalized_overrides;
-        }
-
-        self.data._meta.format_version = FORMAT_VERSION.into();
-        Ok(())
+    fn migrate(&mut self) -> Result<(), VaultError> {
+        vault_format::migrate_in_place(&mut self.data)
+            .map_err(|error| VaultError::Corrupted(error.to_string()))
     }
 
     pub fn create(
@@ -399,7 +348,7 @@ impl VaultStore {
 
         let now = now_iso();
         let data = VaultFile {
-            _meta: VaultMeta {
+            meta: VaultMeta {
                 format_version: FORMAT_VERSION.into(),
                 kdf,
                 salt: B64.encode(&salt),
@@ -434,35 +383,19 @@ impl VaultStore {
     }
 
     fn load_from_raw(raw: &str, path: &str, password: &str) -> Result<Self, VaultError> {
-        let data: VaultFile = serde_json::from_str(raw)
-            .map_err(|e| VaultError::Corrupted(format!("invalid JSON: {e}")))?;
-
-        if !data._meta.format_version.starts_with('2') {
-            return Err(VaultError::Corrupted(format!(
-                "unsupported format version: {}",
-                data._meta.format_version
-            )));
-        }
-
-        if data._meta.kdf.memory_cost < 8192 {
-            return Err(VaultError::Corrupted(format!(
-                "kdf.memory_cost {} is below minimum 8192",
-                data._meta.kdf.memory_cost
-            )));
-        }
-
-        let salt = B64
-            .decode(&data._meta.salt)
-            .map_err(|e| VaultError::Corrupted(format!("bad salt: {e}")))?;
+        let parsed = vault_format::parse_str(raw)
+            .map_err(|error| VaultError::Corrupted(error.to_string()))?;
+        let data = parsed.file;
+        let salt = parsed.salt;
 
         let (enc_key, hmac_key) = vault_crypto::derive_key(
             password,
             &salt,
-            data._meta.kdf.memory_cost,
-            data._meta.kdf.time_cost,
-            data._meta.kdf.parallelism,
+            data.meta.kdf.memory_cost,
+            data.meta.kdf.time_cost,
+            data.meta.kdf.parallelism,
         )
-        .map_err(|e| VaultError::Auth(e.to_string()))?;
+        .map_err(|error| VaultError::Auth(error.to_string()))?;
 
         let mut store = Self {
             path: path.into(),
@@ -471,33 +404,54 @@ impl VaultStore {
             hmac_key: zeroize::Zeroizing::new(hmac_key),
         };
 
-        if store.data._meta.hmac.is_empty() {
-            return Err(VaultError::Corrupted(
-                "missing HMAC — vault integrity cannot be verified".into(),
-            ));
-        }
-        let stored = B64
-            .decode(&store.data._meta.hmac)
-            .map_err(|e| VaultError::Corrupted(format!("bad hmac: {e}")))?;
-        let canonical = store.canonical_data();
+        // A missing HMAC, a failed HMAC check, or an unreadable key means the
+        // caller cannot authenticate the vault; malformed fields stay
+        // `Corrupted` so callers can distinguish auth failures from format
+        // errors without matching on message text.
+        let stored = match vault_format::decode_hmac(&store.data) {
+            Ok(stored) => stored,
+            Err(vault_format::VaultFormatError::MissingHmac) => {
+                return Err(VaultError::Auth(
+                    "missing HMAC — vault integrity cannot be verified".into(),
+                ));
+            }
+            Err(error) => return Err(VaultError::Corrupted(error.to_string())),
+        };
+        let canonical = vault_format::canonical_data(&store.data);
         if !vault_crypto::verify_hmac(&store.hmac_key, &canonical, &stored)
-            .map_err(|e| VaultError::Crypto(e.to_string()))?
+            .map_err(|error| VaultError::Auth(error.to_string()))?
         {
-            return Err(VaultError::Corrupted("HMAC verification failed".into()));
+            return Err(VaultError::Auth("HMAC verification failed".into()));
         }
 
-        store.migrate_in_place()?;
+        store.migrate()?;
         Ok(store)
     }
 
     pub fn save(&mut self) -> Result<(), VaultError> {
         let content = self.export_bytes()?;
-        let dir = Path::new(&self.path).parent().unwrap_or(Path::new("."));
+        Self::write_atomic(Path::new(&self.path), &content)
+    }
+
+    /// Durably writes `content` to `path` through a same-directory temp file:
+    /// fsync the data, restrict permissions to the owner on Unix, then persist.
+    fn write_atomic(path: &Path, content: &[u8]) -> Result<(), VaultError> {
+        let dir = match path.parent() {
+            Some(parent) if !parent.as_os_str().is_empty() => parent,
+            _ => Path::new("."),
+        };
         fs::create_dir_all(dir)?;
         let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
-        tmp.write_all(&content)?;
-        tmp.persist(&self.path)
-            .map_err(|e| VaultError::Io(e.error))?;
+        tmp.write_all(content)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            tmp.as_file()
+                .set_permissions(fs::Permissions::from_mode(0o600))?;
+        }
+        tmp.as_file().sync_all()?;
+        tmp.persist(path)
+            .map_err(|error| VaultError::Io(error.error))?;
         Ok(())
     }
 
@@ -606,6 +560,7 @@ impl VaultStore {
     }
 
     pub fn list(&self, app: Option<&str>) -> Result<Vec<SecretInfo>, VaultError> {
+        let index = self.secret_ref_index();
         let filter_aliases: Option<HashSet<String>> = match app {
             Some(name) => {
                 let ad = self
@@ -617,35 +572,28 @@ impl VaultStore {
                     ad.secrets
                         .iter()
                         .filter_map(|secret_ref| {
-                            self.find_secret_by_ref(secret_ref)
-                                .map(|(alias, _)| alias.to_owned())
+                            Self::resolve_alias(&index, secret_ref).map(str::to_owned)
                         })
                         .collect(),
                 )
             }
             None => None,
         };
-        let mut result = Vec::new();
+        let usage = self.alias_usage_index();
+        let mut result = Vec::with_capacity(self.data.secrets.len());
         for (alias, entry) in &self.data.secrets {
             if let Some(ref filter) = filter_aliases {
                 if !filter.contains(alias) {
                     continue;
                 }
             }
-            let apps_using: Vec<String> = self
-                .data
-                .apps
-                .iter()
-                .filter(|(_, ad)| Self::app_references_secret(ad, alias, &entry.id))
-                .map(|(name, _)| name.clone())
-                .collect();
             result.push(SecretInfo {
                 id: entry.id.clone(),
                 alias: alias.clone(),
                 key: entry.key.clone(),
                 description: entry.description.clone(),
                 tags: entry.tags.clone(),
-                apps: apps_using,
+                apps: usage.get(alias).cloned().unwrap_or_default(),
                 updated_at: entry.updated_at.clone(),
             });
         }
@@ -766,30 +714,36 @@ impl VaultStore {
     }
 
     pub fn get_app_secret_bindings(&self, app: &str) -> Result<Vec<AppSecretBinding>, VaultError> {
+        let index = self.secret_ref_index();
         let ad = self
             .data
             .apps
             .get(app)
             .ok_or_else(|| VaultError::AppNotFound(app.into()))?;
-        let mut bindings = Vec::new();
+        let mut bindings = Vec::with_capacity(ad.secrets.len());
         for secret_ref in &ad.secrets {
-            if let Some((alias, entry)) = self.find_secret_by_ref(secret_ref) {
-                let injected_as = Self::app_override_for_secret(ad, alias, &entry.id)
-                    .cloned()
-                    .unwrap_or_else(|| entry.key.clone());
-                bindings.push(AppSecretBinding {
-                    secret_id: entry.id.clone(),
-                    alias: alias.to_owned(),
-                    key: entry.key.clone(),
-                    injected_as,
-                });
-            }
+            let Some(alias) = Self::resolve_alias(&index, secret_ref) else {
+                continue;
+            };
+            let Some(entry) = self.data.secrets.get(alias) else {
+                continue;
+            };
+            let injected_as = Self::app_override_for_secret(ad, alias, &entry.id)
+                .cloned()
+                .unwrap_or_else(|| entry.key.clone());
+            bindings.push(AppSecretBinding {
+                secret_id: entry.id.clone(),
+                alias: alias.to_owned(),
+                key: entry.key.clone(),
+                injected_as,
+            });
         }
         Ok(bindings)
     }
 
-    #[allow(dead_code)] // Kept for direct resolved lookups in tests and future call sites.
+    #[cfg(test)]
     pub fn get_app_secrets(&self, app: &str) -> Result<BTreeMap<String, String>, VaultError> {
+        let index = self.secret_ref_index();
         let ad = self
             .data
             .apps
@@ -797,32 +751,41 @@ impl VaultStore {
             .ok_or_else(|| VaultError::AppNotFound(app.into()))?;
         let mut result = BTreeMap::new();
         for secret_ref in &ad.secrets {
-            if let Some((alias, entry)) = self.find_secret_by_ref(secret_ref) {
-                let env_name =
-                    Self::app_override_for_secret(ad, alias, &entry.id).unwrap_or(&entry.key);
-                let plaintext = vault_crypto::decrypt_value(&self.enc_key, &entry.value, alias)
-                    .map_err(|e| VaultError::Crypto(e.to_string()))?;
-                result.insert(env_name.clone(), plaintext);
-            }
+            let Some(alias) = Self::resolve_alias(&index, secret_ref) else {
+                continue;
+            };
+            let Some(entry) = self.data.secrets.get(alias) else {
+                continue;
+            };
+            let env_name =
+                Self::app_override_for_secret(ad, alias, &entry.id).unwrap_or(&entry.key);
+            let plaintext = vault_crypto::decrypt_value(&self.enc_key, &entry.value, alias)
+                .map_err(|e| VaultError::Crypto(e.to_string()))?;
+            result.insert(env_name.clone(), plaintext);
         }
         Ok(result)
     }
 
     pub fn get_app_secrets_ordered(&self, app: &str) -> Result<Vec<(String, String)>, VaultError> {
+        let index = self.secret_ref_index();
         let ad = self
             .data
             .apps
             .get(app)
             .ok_or_else(|| VaultError::AppNotFound(app.into()))?;
-        let mut result = Vec::new();
+        let mut result = Vec::with_capacity(ad.secrets.len());
         for secret_ref in &ad.secrets {
-            if let Some((alias, entry)) = self.find_secret_by_ref(secret_ref) {
-                let env_name =
-                    Self::app_override_for_secret(ad, alias, &entry.id).unwrap_or(&entry.key);
-                let plaintext = vault_crypto::decrypt_value(&self.enc_key, &entry.value, alias)
-                    .map_err(|e| VaultError::Crypto(e.to_string()))?;
-                result.push((env_name.clone(), plaintext));
-            }
+            let Some(alias) = Self::resolve_alias(&index, secret_ref) else {
+                continue;
+            };
+            let Some(entry) = self.data.secrets.get(alias) else {
+                continue;
+            };
+            let env_name =
+                Self::app_override_for_secret(ad, alias, &entry.id).unwrap_or(&entry.key);
+            let plaintext = vault_crypto::decrypt_value(&self.enc_key, &entry.value, alias)
+                .map_err(|e| VaultError::Crypto(e.to_string()))?;
+            result.push((env_name.clone(), plaintext));
         }
         Ok(result)
     }
@@ -914,7 +877,6 @@ impl VaultStore {
         Ok(())
     }
 
-    #[allow(dead_code)] // Exercised in unit tests; reserved for future CLI
     pub fn delete_app(&mut self, app: &str) -> Result<(), VaultError> {
         if self.data.apps.remove(app).is_none() {
             return Err(VaultError::AppNotFound(app.into()));
@@ -953,22 +915,46 @@ impl VaultStore {
     }
 
     pub fn list_all_metadata(&self) -> Result<VaultMetadataSnapshot, VaultError> {
-        let secrets: Vec<SecretInfo> = self.list(None)?;
+        // Build the id/alias index once: the per-app binding lookups used to
+        // rebuild it for every app, which made this O(apps x secrets).
+        let index = self.secret_ref_index();
+        let usage = self.alias_usage_index();
+        let mut secrets = Vec::with_capacity(self.data.secrets.len());
+        for (alias, entry) in &self.data.secrets {
+            secrets.push(SecretInfo {
+                id: entry.id.clone(),
+                alias: alias.clone(),
+                key: entry.key.clone(),
+                description: entry.description.clone(),
+                tags: entry.tags.clone(),
+                apps: usage.get(alias).cloned().unwrap_or_default(),
+                updated_at: entry.updated_at.clone(),
+            });
+        }
+
         let apps = self.list_apps();
         let mut bindings = Vec::new();
-        for app_info in &apps {
-            if let Ok(app_bindings) = self.get_app_secret_bindings(&app_info.name) {
-                for binding in app_bindings {
-                    bindings.push(AppSecretBindingInfo {
-                        app_name: app_info.name.clone(),
-                        secret_id: binding.secret_id,
-                        alias: binding.alias,
-                        key: binding.key,
-                        injected_as: binding.injected_as,
-                    });
-                }
+        for (app_name, app) in &self.data.apps {
+            for secret_ref in &app.secrets {
+                let Some(alias) = Self::resolve_alias(&index, secret_ref) else {
+                    continue;
+                };
+                let Some(entry) = self.data.secrets.get(alias) else {
+                    continue;
+                };
+                let injected_as = Self::app_override_for_secret(app, alias, &entry.id)
+                    .cloned()
+                    .unwrap_or_else(|| entry.key.clone());
+                bindings.push(AppSecretBindingInfo {
+                    app_name: app_name.clone(),
+                    secret_id: entry.id.clone(),
+                    alias: alias.to_owned(),
+                    key: entry.key.clone(),
+                    injected_as,
+                });
             }
         }
+
         Ok(VaultMetadataSnapshot {
             secrets,
             apps,
@@ -977,12 +963,12 @@ impl VaultStore {
     }
 
     pub fn export_bytes(&mut self) -> Result<Vec<u8>, VaultError> {
-        self.migrate_in_place()?;
-        let canonical = self.canonical_data();
+        self.migrate()?;
+        let canonical = vault_format::canonical_data(&self.data);
         let mac = vault_crypto::compute_hmac(&self.hmac_key, &canonical)
             .map_err(|e| VaultError::Crypto(e.to_string()))?;
-        self.data._meta.hmac = B64.encode(&mac);
-        self.data._meta.updated_at = now_iso();
+        self.data.meta.hmac = B64.encode(&mac);
+        self.data.meta.updated_at = now_iso();
         serde_json::to_vec_pretty(&self.data).map_err(Into::into)
     }
 
@@ -992,7 +978,7 @@ impl VaultStore {
         selected_app_names: &HashSet<String>,
         include_bindings: bool,
     ) -> Result<Self, VaultError> {
-        let id_to_alias = self.secret_id_to_alias_map();
+        let index = self.secret_ref_index();
         let mut included_aliases = selected_secret_aliases.clone();
 
         for app_name in selected_app_names {
@@ -1003,24 +989,20 @@ impl VaultStore {
                 .ok_or_else(|| VaultError::AppNotFound(app_name.clone()))?;
             if include_bindings {
                 for secret_ref in &app.secrets {
-                    let alias = self
-                        .resolve_alias_for_secret_ref(secret_ref, &id_to_alias)
-                        .ok_or_else(|| {
-                            VaultError::Corrupted(format!(
-                                "app '{app_name}' references unknown secret '{secret_ref}'",
-                            ))
-                        })?;
-                    included_aliases.insert(alias);
+                    let alias = Self::resolve_alias(&index, secret_ref).ok_or_else(|| {
+                        VaultError::Corrupted(format!(
+                            "app '{app_name}' references unknown secret '{secret_ref}'",
+                        ))
+                    })?;
+                    included_aliases.insert(alias.to_owned());
                 }
                 for secret_ref in app.overrides.keys() {
-                    let alias = self
-                        .resolve_alias_for_secret_ref(secret_ref, &id_to_alias)
-                        .ok_or_else(|| {
-                            VaultError::Corrupted(format!(
-                                "app '{app_name}' references unknown secret '{secret_ref}'",
-                            ))
-                        })?;
-                    included_aliases.insert(alias);
+                    let alias = Self::resolve_alias(&index, secret_ref).ok_or_else(|| {
+                        VaultError::Corrupted(format!(
+                            "app '{app_name}' references unknown secret '{secret_ref}'",
+                        ))
+                    })?;
+                    included_aliases.insert(alias.to_owned());
                 }
             }
         }
@@ -1045,13 +1027,13 @@ impl VaultStore {
             let mut cloned = app.clone();
             if include_bindings {
                 cloned.secrets.retain(|secret_ref| {
-                    self.resolve_alias_for_secret_ref(secret_ref, &id_to_alias)
-                        .map(|alias| included_aliases.contains(&alias))
+                    Self::resolve_alias(&index, secret_ref)
+                        .map(|alias| included_aliases.contains(alias))
                         .unwrap_or(false)
                 });
                 cloned.overrides.retain(|secret_ref, _| {
-                    self.resolve_alias_for_secret_ref(secret_ref, &id_to_alias)
-                        .map(|alias| included_aliases.contains(&alias))
+                    Self::resolve_alias(&index, secret_ref)
+                        .map(|alias| included_aliases.contains(alias))
                         .unwrap_or(false)
                 });
             } else {
@@ -1064,69 +1046,15 @@ impl VaultStore {
         let mut subset = Self {
             path: self.path.clone(),
             data: VaultFile {
-                _meta: self.data._meta.clone(),
+                meta: self.data.meta.clone(),
                 secrets,
                 apps,
             },
             enc_key: self.enc_key.clone(),
             hmac_key: self.hmac_key.clone(),
         };
-        subset.migrate_in_place()?;
+        subset.migrate()?;
         Ok(subset)
-    }
-
-    fn canonical_data(&self) -> Vec<u8> {
-        let mut parts = Vec::new();
-        parts.push(format!(
-            "_meta:format_version={}",
-            self.data._meta.format_version
-        ));
-        parts.push(format!(
-            "_meta:kdf.algorithm={}",
-            self.data._meta.kdf.algorithm
-        ));
-        parts.push(format!(
-            "_meta:kdf.memory_cost={}",
-            self.data._meta.kdf.memory_cost
-        ));
-        parts.push(format!(
-            "_meta:kdf.time_cost={}",
-            self.data._meta.kdf.time_cost
-        ));
-        parts.push(format!(
-            "_meta:kdf.parallelism={}",
-            self.data._meta.kdf.parallelism
-        ));
-        for (alias, s) in &self.data.secrets {
-            if !s.id.is_empty() {
-                parts.push(format!("secrets:{alias}:id={}", s.id));
-            }
-            parts.push(format!("secrets:{alias}:key={}", s.key));
-            parts.push(format!("secrets:{alias}:value={}", s.value));
-            parts.push(format!("secrets:{alias}:description={}", s.description));
-            let mut sorted_tags = s.tags.clone();
-            sorted_tags.sort();
-            parts.push(format!("secrets:{alias}:tags={}", sorted_tags.join(",")));
-        }
-        for (app_name, ad) in &self.data.apps {
-            if !ad.id.is_empty() {
-                parts.push(format!("apps:{app_name}:id={}", ad.id));
-            }
-            let mut sorted_secret_refs = ad.secrets.clone();
-            sorted_secret_refs.sort();
-            parts.push(format!(
-                "apps:{app_name}:secrets={}",
-                sorted_secret_refs.join(",")
-            ));
-            parts.push(format!("apps:{app_name}:description={}", ad.description));
-            parts.push(format!("apps:{app_name}:app_path={}", ad.app_path));
-            let mut sorted_ovr: Vec<_> = ad.overrides.iter().collect();
-            sorted_ovr.sort_by_key(|(k, _)| (*k).clone());
-            let ovr_str: Vec<String> = sorted_ovr.iter().map(|(k, v)| format!("{k}={v}")).collect();
-            parts.push(format!("apps:{app_name}:overrides={}", ovr_str.join(",")));
-        }
-        parts.sort();
-        parts.join("\n").into_bytes()
     }
 
     pub fn diff(&self, other: &VaultStore) -> VaultDiff {
@@ -1234,17 +1162,21 @@ impl VaultStore {
     ) -> Result<(), VaultError> {
         let diff = self.diff(other);
 
-        let resolution_map: BTreeMap<&str, &ConflictResolution> = resolutions
-            .iter()
-            .map(|r| {
-                let key = match r {
-                    ConflictResolution::KeepLocal { key }
-                    | ConflictResolution::KeepRemote { key }
-                    | ConflictResolution::KeepBoth { key } => key.as_str(),
-                };
-                (key, r)
-            })
-            .collect();
+        // Secrets and apps are resolved independently so a secret and an app
+        // that happen to share a name cannot shadow each other's resolution.
+        let mut secret_resolutions: BTreeMap<&str, &ConflictResolution> = BTreeMap::new();
+        let mut app_resolutions: BTreeMap<&str, &ConflictResolution> = BTreeMap::new();
+        for resolution in resolutions {
+            let target = resolution.target();
+            match target.kind {
+                MergeTargetKind::Secret => {
+                    secret_resolutions.insert(target.name.as_str(), resolution);
+                }
+                MergeTargetKind::App => {
+                    app_resolutions.insert(target.name.as_str(), resolution);
+                }
+            }
+        }
 
         for item in &diff.secrets {
             let alias = &item.alias;
@@ -1278,7 +1210,7 @@ impl VaultStore {
                 }
                 DiffStatus::OnlyLocal => {}
                 DiffStatus::Modified => {
-                    let resolution = resolution_map.get(alias.as_str()).ok_or_else(|| {
+                    let resolution = secret_resolutions.get(alias.as_str()).ok_or_else(|| {
                         VaultError::Corrupted(format!(
                             "missing resolution for conflicting secret '{alias}'",
                         ))
@@ -1362,7 +1294,7 @@ impl VaultStore {
                 }
                 DiffStatus::OnlyLocal => {}
                 DiffStatus::Modified => {
-                    let resolution = resolution_map.get(name.as_str()).ok_or_else(|| {
+                    let resolution = app_resolutions.get(name.as_str()).ok_or_else(|| {
                         VaultError::Corrupted(format!(
                             "missing resolution for conflicting app '{name}'",
                         ))
@@ -1389,32 +1321,6 @@ impl VaultStore {
         }
 
         Ok(())
-    }
-
-    fn secret_id_to_alias_map(&self) -> BTreeMap<String, String> {
-        self.data
-            .secrets
-            .iter()
-            .filter_map(|(alias, entry)| {
-                if entry.id.is_empty() {
-                    None
-                } else {
-                    Some((entry.id.clone(), alias.clone()))
-                }
-            })
-            .collect()
-    }
-
-    fn resolve_alias_for_secret_ref(
-        &self,
-        secret_ref: &str,
-        id_to_alias: &BTreeMap<String, String>,
-    ) -> Option<String> {
-        if self.data.secrets.contains_key(secret_ref) {
-            Some(secret_ref.to_string())
-        } else {
-            id_to_alias.get(secret_ref).cloned()
-        }
     }
 }
 
@@ -1457,6 +1363,14 @@ mod tests {
     use super::*;
     use zeroize::Zeroizing;
 
+    /// Extracts the error from a result without requiring `T: Debug`.
+    fn expect_err<T>(result: Result<T, VaultError>) -> VaultError {
+        match result {
+            Ok(_) => panic!("expected Err"),
+            Err(error) => error,
+        }
+    }
+
     fn fast_kdf() -> KdfParams {
         KdfParams {
             algorithm: "argon2id".into(),
@@ -1468,23 +1382,18 @@ mod tests {
 
     fn rewrite_vault_with_valid_hmac(path: &str, password: &str, raw: serde_json::Value) {
         let mut data: VaultFile = serde_json::from_value(raw).unwrap();
-        let salt = B64.decode(&data._meta.salt).unwrap();
-        let (enc_key, hmac_key) = vault_crypto::derive_key(
+        let salt = B64.decode(&data.meta.salt).unwrap();
+        let (_enc_key, hmac_key) = vault_crypto::derive_key(
             password,
             &salt,
-            data._meta.kdf.memory_cost,
-            data._meta.kdf.time_cost,
-            data._meta.kdf.parallelism,
+            data.meta.kdf.memory_cost,
+            data.meta.kdf.time_cost,
+            data.meta.kdf.parallelism,
         )
         .unwrap();
-        let store = VaultStore {
-            path: path.into(),
-            data: data.clone(),
-            enc_key: Zeroizing::new(enc_key),
-            hmac_key: Zeroizing::new(hmac_key),
-        };
-        let mac = vault_crypto::compute_hmac(&store.hmac_key, &store.canonical_data()).unwrap();
-        data._meta.hmac = B64.encode(&mac);
+        let canonical = vault_format::canonical_data(&data);
+        let mac = vault_crypto::compute_hmac(&Zeroizing::new(hmac_key), &canonical).unwrap();
+        data.meta.hmac = B64.encode(&mac);
         std::fs::write(path, serde_json::to_string_pretty(&data).unwrap()).unwrap();
     }
 
@@ -1751,7 +1660,7 @@ mod tests {
         std::fs::write(&path, b"not json at all!!! {{{").unwrap();
         let result = VaultStore::load(path.to_str().unwrap(), "pw");
         assert!(result.is_err());
-        let err_msg = result.err().expect("expected Err").to_string();
+        let err_msg = expect_err(result).to_string();
         assert!(err_msg.contains("invalid JSON"), "got: {err_msg}");
     }
 
@@ -1767,7 +1676,7 @@ mod tests {
         std::fs::write(&ps, serde_json::to_string_pretty(&raw).unwrap()).unwrap();
         let result = VaultStore::load(&ps, "pw");
         assert!(result.is_err());
-        let err_msg = result.err().expect("expected Err").to_string();
+        let err_msg = expect_err(result).to_string();
         assert!(
             err_msg.contains("unsupported format version"),
             "got: {err_msg}"
@@ -1786,7 +1695,7 @@ mod tests {
         std::fs::write(&ps, serde_json::to_string_pretty(&raw).unwrap()).unwrap();
         let result = VaultStore::load(&ps, "pw");
         assert!(result.is_err());
-        let err_msg = result.err().expect("expected Err").to_string();
+        let err_msg = expect_err(result).to_string();
         assert!(err_msg.contains("below minimum"), "got: {err_msg}");
     }
 
@@ -1802,7 +1711,7 @@ mod tests {
         std::fs::write(&ps, serde_json::to_string_pretty(&raw).unwrap()).unwrap();
         let result = VaultStore::load(&ps, "pw");
         assert!(result.is_err());
-        let err_msg = result.err().expect("expected Err").to_string();
+        let err_msg = expect_err(result).to_string();
         assert!(err_msg.contains("missing HMAC"), "got: {err_msg}");
     }
 
@@ -1820,7 +1729,7 @@ mod tests {
         std::fs::write(&ps, serde_json::to_string_pretty(&raw).unwrap()).unwrap();
         let result = VaultStore::load(&ps, "pw");
         assert!(result.is_err());
-        let err_msg = result.err().expect("expected Err").to_string();
+        let err_msg = expect_err(result).to_string();
         assert!(
             err_msg.contains("HMAC verification failed"),
             "got: {err_msg}"
@@ -1839,7 +1748,7 @@ mod tests {
         std::fs::write(&ps, serde_json::to_string_pretty(&raw).unwrap()).unwrap();
         let result = VaultStore::load(&ps, "pw");
         assert!(result.is_err());
-        let err_msg = result.err().expect("expected Err").to_string();
+        let err_msg = expect_err(result).to_string();
         assert!(err_msg.contains("bad salt"), "got: {err_msg}");
     }
 
@@ -2041,7 +1950,7 @@ mod tests {
         store.create_app("myapp", "desc", "").unwrap();
         let result = store.create_app("myapp", "other", "");
         assert!(result.is_err());
-        let err_msg = result.err().expect("expected Err").to_string();
+        let err_msg = expect_err(result).to_string();
         assert!(err_msg.contains("already exists"), "got: {err_msg}");
     }
 
@@ -2289,7 +2198,9 @@ mod tests {
         let alias = diff.secrets[0].alias.clone();
         s1.merge_from(
             &s2,
-            &[ConflictResolution::KeepLocal { key: alias }],
+            &[ConflictResolution::KeepLocal {
+                target: MergeTarget::secret(alias),
+            }],
             None,
             None,
         )
@@ -2318,7 +2229,9 @@ mod tests {
         let alias = diff.secrets[0].alias.clone();
         s1.merge_from(
             &s2,
-            &[ConflictResolution::KeepRemote { key: alias }],
+            &[ConflictResolution::KeepRemote {
+                target: MergeTarget::secret(alias),
+            }],
             None,
             None,
         )
@@ -2347,7 +2260,9 @@ mod tests {
         let alias = diff.secrets[0].alias.clone();
         s1.merge_from(
             &s2,
-            &[ConflictResolution::KeepBoth { key: alias }],
+            &[ConflictResolution::KeepBoth {
+                target: MergeTarget::secret(alias),
+            }],
             None,
             None,
         )
@@ -2491,5 +2406,344 @@ mod tests {
             .get_app_secret_bindings("backend")
             .unwrap()
             .is_empty());
+    }
+
+    #[test]
+    fn alias_validator_accepts_and_rejects_edge_cases() {
+        for valid in [
+            "a",
+            "0",
+            "a-b",
+            "a_b",
+            "my-key",
+            "key-123",
+            "a1",
+            &"a".repeat(63),
+        ] {
+            assert!(validate_alias(valid).is_ok(), "should accept {valid:?}");
+        }
+        for invalid in [
+            "",
+            "-a",
+            "_a",
+            "A",
+            "a b",
+            "a.b",
+            "a/",
+            "é",
+            "a-b-C",
+            &"a".repeat(64),
+        ] {
+            assert!(
+                validate_alias(invalid).is_err(),
+                "should reject {invalid:?}"
+            );
+        }
+        // Only the start is restricted; trailing separator characters are fine.
+        assert!(validate_alias("a-").is_ok());
+        assert!(validate_alias("a_").is_ok());
+    }
+
+    #[test]
+    fn app_validator_accepts_and_rejects_edge_cases() {
+        for valid in ["a", "app", "my-app", "app_1", &"a".repeat(64)] {
+            assert!(validate_app_name(valid).is_ok(), "should accept {valid:?}");
+        }
+        for invalid in [
+            "",
+            "1app",
+            "-app",
+            "_app",
+            "App",
+            "has space",
+            "a.b",
+            &"a".repeat(65),
+            &format!("a{}", "-".repeat(64)),
+        ] {
+            assert!(
+                validate_app_name(invalid).is_err(),
+                "should reject {invalid:?}"
+            );
+        }
+        assert!(validate_app_name("a-").is_ok());
+        assert!(validate_app_name("a_").is_ok());
+    }
+
+    #[test]
+    fn conflict_resolution_wire_format_is_internally_tagged() {
+        let secret = ConflictResolution::KeepRemote {
+            target: MergeTarget::secret("db"),
+        };
+        assert_eq!(
+            serde_json::to_value(&secret).unwrap(),
+            serde_json::json!({
+                "choice": "KeepRemote",
+                "target": {"kind": "secret", "name": "db"}
+            })
+        );
+        let app = ConflictResolution::KeepBoth {
+            target: MergeTarget::app("backend"),
+        };
+        assert_eq!(
+            serde_json::to_value(&app).unwrap(),
+            serde_json::json!({
+                "choice": "KeepBoth",
+                "target": {"kind": "app", "name": "backend"}
+            })
+        );
+        for value in [
+            serde_json::json!({"choice": "KeepLocal", "target": {"kind": "secret", "name": "db"}}),
+            serde_json::json!({"choice": "KeepRemote", "target": {"kind": "app", "name": "be"}}),
+            serde_json::json!({"choice": "KeepBoth", "target": {"kind": "secret", "name": "x"}}),
+        ] {
+            let parsed: ConflictResolution = serde_json::from_value(value.clone()).unwrap();
+            let round_trip = serde_json::to_value(&parsed).unwrap();
+            assert_eq!(round_trip["choice"], value["choice"]);
+            assert_eq!(round_trip["target"], value["target"]);
+        }
+    }
+
+    #[test]
+    fn merge_resolves_same_named_secret_and_app_independently() {
+        let dir = tempfile::tempdir().unwrap();
+        let p1 = dir.path().join("local.json").to_str().unwrap().to_string();
+        let p2 = dir.path().join("remote.json").to_str().unwrap().to_string();
+        let mut local = VaultStore::create(&p1, "pw", Some(fast_kdf())).unwrap();
+        local.set("api", "API_KEY", "local-value", "", &[]).unwrap();
+        local.create_app("api", "local app", "").unwrap();
+        local.save().unwrap();
+        std::fs::copy(&p1, &p2).unwrap();
+
+        let mut remote = VaultStore::load(&p2, "pw").unwrap();
+        remote
+            .edit("api", None, Some("remote-value"), None, None)
+            .unwrap();
+        remote.get_app_entry_mut("api").unwrap().description = "remote app".into();
+        remote.save().unwrap();
+
+        let mut local = VaultStore::load(&p1, "pw").unwrap();
+        let remote = VaultStore::load(&p2, "pw").unwrap();
+        let diff = local.diff(&remote);
+        assert_eq!(
+            diff.secrets
+                .iter()
+                .filter(|item| item.status == DiffStatus::Modified)
+                .count(),
+            1
+        );
+        assert_eq!(
+            diff.apps
+                .iter()
+                .filter(|item| item.status == DiffStatus::Modified)
+                .count(),
+            1
+        );
+
+        local
+            .merge_from(
+                &remote,
+                &[
+                    ConflictResolution::KeepRemote {
+                        target: MergeTarget::secret("api"),
+                    },
+                    ConflictResolution::KeepLocal {
+                        target: MergeTarget::app("api"),
+                    },
+                ],
+                None,
+                None,
+            )
+            .unwrap();
+        local.save().unwrap();
+
+        let loaded = VaultStore::load(&p1, "pw").unwrap();
+        assert_eq!(loaded.get("api").unwrap(), "remote-value");
+        assert_eq!(loaded.list_apps()[0].description, "local app");
+    }
+
+    #[test]
+    fn merge_requires_resolution_for_each_target_kind() {
+        let dir = tempfile::tempdir().unwrap();
+        let p1 = dir.path().join("local.json").to_str().unwrap().to_string();
+        let p2 = dir.path().join("remote.json").to_str().unwrap().to_string();
+        let mut local = VaultStore::create(&p1, "pw", Some(fast_kdf())).unwrap();
+        local.set("api", "API_KEY", "local-value", "", &[]).unwrap();
+        local.create_app("api", "local app", "").unwrap();
+        local.save().unwrap();
+        std::fs::copy(&p1, &p2).unwrap();
+
+        let mut remote = VaultStore::load(&p2, "pw").unwrap();
+        remote
+            .edit("api", None, Some("remote-value"), None, None)
+            .unwrap();
+        remote.get_app_entry_mut("api").unwrap().description = "remote app".into();
+        remote.save().unwrap();
+
+        let mut local = VaultStore::load(&p1, "pw").unwrap();
+        let remote = VaultStore::load(&p2, "pw").unwrap();
+        let result = local.merge_from(
+            &remote,
+            &[ConflictResolution::KeepLocal {
+                target: MergeTarget::secret("api"),
+            }],
+            None,
+            None,
+        );
+        assert!(result.is_err());
+        assert!(result
+            .unwrap_err()
+            .to_string()
+            .contains("missing resolution for conflicting app 'api'"));
+    }
+
+    #[test]
+    fn merge_keep_both_for_same_named_secret_and_app() {
+        let dir = tempfile::tempdir().unwrap();
+        let p1 = dir.path().join("local.json").to_str().unwrap().to_string();
+        let p2 = dir.path().join("remote.json").to_str().unwrap().to_string();
+        let mut local = VaultStore::create(&p1, "pw", Some(fast_kdf())).unwrap();
+        local.set("api", "API_KEY", "local-value", "", &[]).unwrap();
+        local.create_app("api", "local app", "").unwrap();
+        local.save().unwrap();
+        std::fs::copy(&p1, &p2).unwrap();
+
+        let mut remote = VaultStore::load(&p2, "pw").unwrap();
+        remote
+            .edit("api", None, Some("remote-value"), None, None)
+            .unwrap();
+        remote.get_app_entry_mut("api").unwrap().description = "remote app".into();
+        remote.save().unwrap();
+
+        let mut local = VaultStore::load(&p1, "pw").unwrap();
+        let remote = VaultStore::load(&p2, "pw").unwrap();
+        local
+            .merge_from(
+                &remote,
+                &[
+                    ConflictResolution::KeepBoth {
+                        target: MergeTarget::secret("api"),
+                    },
+                    ConflictResolution::KeepBoth {
+                        target: MergeTarget::app("api"),
+                    },
+                ],
+                None,
+                None,
+            )
+            .unwrap();
+        local.save().unwrap();
+
+        let loaded = VaultStore::load(&p1, "pw").unwrap();
+        assert_eq!(loaded.get("api").unwrap(), "local-value");
+        assert_eq!(loaded.get("api-remote").unwrap(), "remote-value");
+        let apps: Vec<_> = loaded.list_apps();
+        assert_eq!(apps.len(), 2);
+        let names: Vec<_> = apps.iter().map(|app| app.name.as_str()).collect();
+        assert_eq!(names, vec!["api", "api-remote"]);
+        assert_eq!(apps[0].description, "local app");
+        assert_eq!(apps[1].description, "remote app");
+        assert_ne!(apps[0].id, apps[1].id);
+    }
+
+    #[test]
+    fn list_and_bindings_resolve_references_by_id_and_alias() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("v.json").to_str().unwrap().to_string();
+        let mut store = VaultStore::create(&path, "pw", Some(fast_kdf())).unwrap();
+        store.set("db", "DB_URL", "v1", "", &[]).unwrap();
+        store.set("api", "API_KEY", "v2", "", &[]).unwrap();
+        store.create_app("backend", "", "").unwrap();
+        store.assign("backend", "db", None).unwrap();
+        store
+            .assign("backend", "api", Some("API_OVERRIDE"))
+            .unwrap();
+        store.create_app("worker", "", "").unwrap();
+        store.assign("worker", "db", None).unwrap();
+
+        let by_id = store.get_app_secret_bindings("backend").unwrap();
+        assert_eq!(
+            by_id.iter().map(|b| b.alias.as_str()).collect::<Vec<_>>(),
+            vec!["db", "api"]
+        );
+        assert_eq!(by_id[1].injected_as, "API_OVERRIDE");
+        let filtered = store.list(Some("backend")).unwrap();
+        assert_eq!(filtered.len(), 2, "app filter resolves id references");
+        assert!(filtered.iter().any(|secret| secret.alias == "api"));
+        let all = store.list(None).unwrap();
+        let db = all.iter().find(|secret| secret.alias == "db").unwrap();
+        assert_eq!(db.apps, vec!["backend".to_string(), "worker".to_string()]);
+        let api = all.iter().find(|secret| secret.alias == "api").unwrap();
+        assert_eq!(api.apps, vec!["backend".to_string()]);
+
+        // Rewrite the binding references to aliases; reads must be unchanged.
+        store.get_app_entry_mut("backend").unwrap().secrets =
+            vec!["db".to_string(), "api".to_string()];
+        let by_alias = store.get_app_secret_bindings("backend").unwrap();
+        assert_eq!(by_alias.len(), by_id.len());
+        assert_eq!(by_alias[0].alias, by_id[0].alias);
+        assert_eq!(by_alias[1].injected_as, "API_OVERRIDE");
+        assert_eq!(
+            store.list(Some("backend")).unwrap().len(),
+            2,
+            "app filter resolves alias references"
+        );
+        let ordered = store.get_app_secrets_ordered("backend").unwrap();
+        assert_eq!(ordered[0].0, "DB_URL");
+        assert_eq!(ordered[1].0, "API_OVERRIDE");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn save_writes_owner_only_permissions_and_creates_parent_dirs() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("nested").join("v.json");
+        let ps = path.to_str().unwrap().to_string();
+        let mut store = VaultStore::create(&ps, "pw", Some(fast_kdf())).unwrap();
+        store.set("k", "K", "v", "", &[]).unwrap();
+        store.save().unwrap();
+        let mode = std::fs::metadata(&ps).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600, "vault file must be owner-only");
+        let loaded = VaultStore::load(&ps, "pw").unwrap();
+        assert_eq!(loaded.get("k").unwrap(), "v");
+    }
+
+    #[test]
+    fn load_classifies_auth_versus_format_errors() {
+        let dir = tempfile::tempdir().unwrap();
+        let ps = dir.path().join("v.json").to_str().unwrap().to_string();
+        let mut store = VaultStore::create(&ps, "pw", Some(fast_kdf())).unwrap();
+        store.set("k", "K", "v", "", &[]).unwrap();
+        store.save().unwrap();
+        drop(store);
+
+        let wrong_password = expect_err(VaultStore::load(&ps, "wrong"));
+        assert!(
+            matches!(wrong_password, VaultError::Auth(_)),
+            "wrong password should be an auth error, got {wrong_password:?}"
+        );
+        assert!(wrong_password
+            .to_string()
+            .contains("HMAC verification failed"));
+
+        let mut raw: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&ps).unwrap()).unwrap();
+        raw["secrets"]["k"]["key"] = serde_json::Value::String("TAMPERED".into());
+        std::fs::write(&ps, serde_json::to_string_pretty(&raw).unwrap()).unwrap();
+        let tampered = expect_err(VaultStore::load(&ps, "pw"));
+        assert!(matches!(tampered, VaultError::Auth(_)));
+
+        let mut raw: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&ps).unwrap()).unwrap();
+        raw["_meta"]["hmac"] = serde_json::Value::String(String::new());
+        std::fs::write(&ps, serde_json::to_string_pretty(&raw).unwrap()).unwrap();
+        let missing = expect_err(VaultStore::load(&ps, "pw"));
+        assert!(matches!(missing, VaultError::Auth(_)));
+        assert!(missing.to_string().contains("missing HMAC"));
+
+        std::fs::write(&ps, b"not json").unwrap();
+        let malformed = expect_err(VaultStore::load(&ps, "pw"));
+        assert!(matches!(malformed, VaultError::Corrupted(_)));
+        assert!(malformed.to_string().contains("invalid JSON"));
     }
 }

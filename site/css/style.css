@@ -575,7 +575,7 @@ code, .mono { font-family: var(--font-mono); }
   .nav-logo { font-size: 16px; }
 }
 
-/* --- RustWebAppCommon restyle override -------------------------------- */
+/* --- Shared documentation-shell restyle overrides --------------------- */
 :root {
   --bg-canvas: #111111;
   --bg-panel: #1b1a17;

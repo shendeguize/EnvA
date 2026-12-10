@@ -13,7 +13,8 @@ permissions:
 
 jobs:
   test:
-    runs-on: macos-14
+    runs-on: macos-15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Download release binary
@@ -26,7 +27,5 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --pattern 'enva-macos-aarch64' \
             --dir release
-      - name: Run macOS end-to-end suite
-        run: |
-          chmod +x release/enva-macos-aarch64
-          ./scripts/test-macos.sh release/enva-macos-aarch64
+      - name: Run product smoke test
+        run: bash ./scripts/smoke.sh release/enva-macos-aarch64

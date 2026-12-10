@@ -1,258 +1,259 @@
 # Enva
 
-Encrypted environment variable manager with a local-first vault, app-aware
-injection, an embedded web UI, and a parity-checked GitHub Pages demo.
+Enva is a local-first encrypted environment-variable manager. Secrets live in
+one AES-256-GCM vault on disk; apps receive only the secrets assigned to them,
+injected into the exact child process that needs them.
 
-Front door:
-- [Live demo](https://yorha-agents.github.io/EnvA/demo.html)
-- [Pages landing](https://yorha-agents.github.io/EnvA/)
-- [Docs index](docs/README.md)
-- [Agent index](docs/agent-index.md)
-- [Common alignment](docs/design/en/common_alignment.md)
-- [Migration adoption](docs/design/en/migration_adoption.md)
+- **Encrypted vault** — AES-256-GCM values, Argon2id key derivation,
+  HMAC-SHA256 integrity check over the whole file, alias-bound ciphertexts.
+- **App-aware injection** — each app gets only its assigned secrets; per-app
+  overrides change the injected variable name without touching the secret.
+- **Embedded web UI** — browse, edit, assign, import/export, manage SSH hosts,
+  and run remote vault sync from a single self-contained executable.
+- **SSH transfer** — deploy or pull a vault over SSH, preview diffs, and merge
+  changes from the CLI or the web UI.
+- **Self-update** — `enva update` verifies and atomically replaces the binary;
+  the web UI has the same update flow.
+- **Six native release targets** — Linux and macOS on x86_64/aarch64, Windows on
+  x86_64/aarch64.
+
+Front door: [project site](https://yorha-agents.github.io/EnvA/) ·
+[interactive demo](https://yorha-agents.github.io/EnvA/demo.html) ·
+[docs](docs/README.md) · [agent index](docs/agent-index.md)
 
 ---
 
-> Enva stores secrets in a local AES-256-GCM encrypted vault,
-> derives keys with Argon2id, verifies integrity with HMAC-SHA256, and injects resolved values
-> into the exact application process that needs them. Designed for operators who prefer a
-> local-first workflow, strong crypto defaults, a fast CLI, and a clean web UI over passing
-> `.env` files by hand.
+## Supported platforms
 
-## Features
+Prebuilt release assets (see [docs/deployment.md](docs/deployment.md)):
 
-- **Encrypted Vault** — AES-256-GCM at rest, Argon2id key derivation, HMAC-SHA256 integrity
-  checks on every load.
-- **App-Aware Injection** — Each application receives only the secret aliases assigned to it.
-  Override env var names per-app without modifying the secret itself.
-- **Built-in Web UI** — Browse, edit, rename, assign, import, and export secrets through an
-  embedded web interface. No external dependencies.
-- **Self-Update** — `enva update` or the web UI Settings panel fetches the latest
-  compatible binary from GitHub Releases, verifies download size plus any SHA256 digest shipped in release metadata, and atomically replaces the installed executable.
-- **SSH Remote Sync** — Read `~/.ssh/config`, preview remote vault contents, and run selective
-  deploy/sync operations from the web UI.
-- **Cross-Platform** — Pre-built binaries for Linux x86_64, Linux aarch64, and macOS Apple
-  Silicon. Single static binary, zero runtime dependencies.
-
-## Demo
-
-**[Try the interactive demo →](https://yorha-agents.github.io/EnvA/demo.html)**
-
-Experience the full vault workflow in your browser — unlock, browse secrets, edit, assign to
-apps, import/export — all running client-side with no backend required.
-
-The demo now uses the same neutral shell language as `RustWebAppCommon` while
-keeping Enva's product-specific flows and parity hooks:
-- vault browse, edit, assign, import, and export
-- CLI simulation snippets and review-friendly status panels
-- the same import/export selection hooks guarded by `static_pages.rs`
-
-## Supported Platforms
-
-| Platform | Architecture | Binary Name |
-|----------|-------------|-------------|
+| OS | Architecture | Asset |
+|----|--------------|-------|
 | Linux | x86_64 | `enva-linux-x86_64` |
 | Linux | aarch64 | `enva-linux-aarch64` |
-| macOS | Apple Silicon | `enva-macos-aarch64` |
+| macOS | x86_64 (Intel) | `enva-macos-x86_64` |
+| macOS | aarch64 (Apple Silicon) | `enva-macos-aarch64` |
+| Windows | x86_64 | `enva-windows-x86_64.exe` |
+| Windows | aarch64 | `enva-windows-aarch64.exe` |
+
+Assets are built natively on their target OS/architecture, shipped with a
+`SHA256SUMS` manifest, and verified by the installers and by `enva update`.
 
 ## Installation
 
-### Option A: Install Script (recommended)
+### Linux / macOS: install script
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/YoRHa-Agents/EnvA/main/scripts/install.sh | bash
 ```
 
-The binary is installed to `~/.local/bin/enva` by default. Override with:
+Installs to `~/.local/bin/enva` (override with `INSTALL_DIR=/usr/local/bin`),
+verifies `SHA256SUMS`, and runs `enva vault self-test`. Pin a release with
+`ENVA_RELEASE_TAG=<tag>`.
 
-```bash
-INSTALL_DIR=/usr/local/bin bash install.sh
+### Windows: PowerShell script
+
+```powershell
+irm https://raw.githubusercontent.com/YoRHa-Agents/EnvA/main/scripts/install.ps1 | iex
 ```
 
-### Option B: Build from Source
+Installs to `%LOCALAPPDATA%\Enva\bin\enva.exe`, verifies `SHA256SUMS` with
+`Get-FileHash`, and runs `enva vault self-test`.
 
-Requires [Rust](https://rustup.rs/) 1.98.0 or later. The repository pins the
-toolchain in `rust-toolchain.toml`.
+Releases published from a fork: set `ENVA_RELEASE_REPO=owner/EnvA` (and
+optionally `ENVA_RELEASE_TAG=vX.Y.Z`) before running either installer.
 
-```bash
-git clone https://github.com/YoRHa-Agents/EnvA.git && cd EnvA
-cargo build --release
-sudo cp target/release/enva /usr/local/bin/
-```
-
-### Option C: Build Release Packages
-
-```bash
-./build.sh linux-x86_64
-./build.sh all
-```
-
-### Option D: Install from npm
+### npm
 
 ```bash
 npm install -g @yorha-agents/enva
 ```
 
-The npm package selects the matching native binary for Linux x86_64, Linux
-aarch64, or macOS Apple Silicon. npm releases are published with provenance;
-the native package is the source of the binary, so use `npm update -g
-@yorha-agents/enva` to upgrade an npm installation.
+The launcher resolves a platform package for all six targets (Linux, macOS, and
+Windows on x64/arm64). Upgrade with `npm update -g @yorha-agents/enva`; running
+`enva update` on an npm-managed binary warns and points at npm.
 
-### Verify Installation
+### From source
+
+Requires the Rust toolchain pinned in `rust-toolchain.toml` (1.98.0 with
+`clippy`, `rustfmt`, and `llvm-tools-preview`).
 
 ```bash
+git clone https://github.com/YoRHa-Agents/EnvA.git
+cd EnvA
+cargo build --release
+# Linux/macOS:
+install -m 0755 target/release/enva ~/.local/bin/enva
+# Windows (PowerShell):
+# Copy-Item target\release\enva.exe "$env:LOCALAPPDATA\Enva\bin\enva.exe"
+enva vault self-test
+```
+
+### Build release packages
+
+```bash
+./scripts/package-release.sh            # host target
+./scripts/package-release.sh <triple>   # one of the six release triples
+```
+
+Artifacts land in `release/` under the asset names above.
+
+### Verify
+
+```bash
+enva --version
 enva vault self-test
 enva update --help
 ```
 
-## Quick Start
+## Quick start
 
 ```bash
-# 1. Create a vault
-enva vault init --vault ./my.vault.json
+# 1. Create a vault (password prompted twice)
+enva vault init --vault ~/.enva/vault.json
 
-# 2. Store a secret
+# 2. Store a secret: alias is stable, --key is the injected variable name
 enva vault set db-url -k DATABASE_URL -V "postgres://user:pass@host/db"
 
-# 3. Assign the secret to an app
+# 3. Assign it to an app
 enva vault assign db-url --app backend
 
-# 4. Run a command with secrets injected
+# 4. Run a command with the app environment injected
 enva --cmd "printenv DATABASE_URL" backend
 
-# 5. Dry-run: see what would be injected
+# 5. Dry run: show the redacted variables an app would receive
 enva backend
 ```
 
-### Web UI
+If the app has an `app_path` configured (in the vault or project config),
+`enva backend [ARGS...]` launches it directly with the environment injected and
+arguments forwarded.
+
+For scripts and CI, pipe the password instead of using a flag:
 
 ```bash
-enva                                     # opens browser, port from config or last used
-enva serve --port 3000 --host 0.0.0.0   # custom bind, opens browser
-enva serve --port 3000 --no-open        # custom bind, no browser
+printf '%s\n' "$VAULT_PW" | enva --password-stdin --cmd "./run-tests.sh" backend
 ```
 
-The web UI also supports self-update: open Settings and click **Check for Updates** to
-download and apply updates directly without the command line.
+`--cmd` injects into a child shell only; the parent shell and its history never
+see the plaintext values.
 
-The web UI includes SSH remote management: reads `~/.ssh/config`, supports web-managed hosts
-via `~/.enva/ssh_hosts.json`, remote vault preview, selective sync/deploy, diff/merge review,
-and legacy whole-vault deploy/sync-from actions.
+### App injection notes
 
-### Self Update
+- Assignment order matters: when two bindings resolve to the same environment
+  variable name, the later binding in the app's list wins.
+- `$NAME` / `${NAME}` references inside secret values are interpolated from
+  earlier injected values (use `\$` for a literal dollar sign).
+- By default an existing parent-environment variable is not overwritten; set
+  `apps.<name>.override_system: true` to force the vault value.
+
+## Web UI
 
 ```bash
-enva update                              # update via CLI
-enva update --version v1.2.0             # specific version
-enva update --force                      # force reinstall or downgrade
+enva                        # start server, reuse last port or config default, open browser
+enva serve --port 3000      # explicit port, open browser
+enva serve --no-open        # do not open a browser
 ```
 
-Updates can also be triggered from the embedded web UI via **Settings → Check for Updates**.
+The UI is embedded in the binary and served on `127.0.0.1:8080` by default. It
+manages secrets and apps, imports/exports, manages SSH hosts, previews remote
+vault diffs, and applies updates. Sign in with the vault password; the session
+lasts `web.session_timeout` (default 30 minutes) and the key is derived once at
+login, so requests are fast.
 
-### App Injection
+## SSH remote vaults
 
 ```bash
-# launch the configured app_path with forwarded argv
-enva backend --host 0.0.0.0 --port 8080
-enva worker --queue critical
+# Upload the vault to a remote path
+enva vault deploy --to user@host:/srv/enva/vault.json --ssh-key ~/.ssh/id_ed25519
 
-# run an arbitrary command with injected envs
-enva --cmd "./start-server" backend
-enva --cmd "node worker.js" worker
+# Pull a remote vault (replace local)
+enva vault sync-from --from user@host:/srv/enva/vault.json --overwrite
+
+# Pull and merge with conflict resolution
+enva vault sync-from --from user@host:/srv/enva/vault.json --merge
 ```
 
-Dry-run (when no `app_path` is configured):
+The web UI reads `~/.ssh/config` and a web-managed host list, supports remote
+preview, selective deploy/sync, diff preview, and merge. See
+[docs/cli.md](docs/cli.md) and [docs/api.md](docs/api.md).
+
+## Self-update
 
 ```bash
-enva backend
+enva update                    # latest release
+enva update --version <tag>    # a specific tag
+enva update --force            # reinstall current version / allow downgrade
 ```
 
-For CI/scripting:
-
-```bash
-echo "$VAULT_PASSWORD" | enva --password-stdin --cmd "./start-server" backend
-```
-
-### Global Options
-
-| Flag | Env Var | Description |
-|------|---------|-------------|
-| `--vault <PATH>` | `ENVA_VAULT_PATH` | Path to vault file |
-| `--config <PATH>` | `ENVA_CONFIG` | Path to config file |
-| `--password-stdin` | | Read password from stdin |
-| `-q, --quiet` | | Suppress non-essential output |
-| `-v, --verbose` | | Enable debug-level logging |
-
-### Vault Management
-
-```bash
-enva vault init --vault ./project.vault.json
-enva vault set <alias> -k <KEY> -V <value> [-d <desc>] [-t <tags>]
-enva vault edit <alias> [--key <KEY>] [--value <val>] [--description <d>] [--tags <t>]
-enva vault get <alias>
-enva vault list [--app <name>]
-enva vault delete <alias> [--yes]
-enva vault assign <alias> --app <name> [--as <OVERRIDE_KEY>]
-enva vault unassign <alias> --app <name>
-enva vault export [--app <name>] [--format env|json|enva-json|yaml]
-enva vault import --from <file> [--format env|json|enva-json|yaml] [--app <name>]
-enva vault deploy --to user@host:/path/to/vault.json [--ssh-port 22] [--ssh-key ~/.ssh/id_ed25519] [--overwrite]
-enva vault sync-from --from user@host:/path/to/vault.json [--ssh-port 22] [--ssh-password ...] [--overwrite]
-enva vault self-test
-```
-
-`json` keeps the existing resolved key/value export. `enva-json` and `yaml` export portable Enva bundles that can be re-imported with `enva vault import`. `enva vault import-env` remains available as a compatibility alias for `.env`-style workflows.
+`enva update` downloads the asset for the current OS/architecture (including the
+Windows `.exe`), verifies size and the release-provided SHA-256 digest, and
+replaces the running binary atomically. The web UI exposes the same check/apply
+flow under Settings. Exit codes for update failures are documented in
+[docs/cli.md](docs/cli.md#exit-codes).
 
 ## Configuration
 
-### Global Config (`~/.enva/config.yaml`)
+Configuration is optional layered YAML plus a few environment variables.
 
-User-wide defaults for vault path, password caching, KDF parameters, shell integration, web UI
-settings, and logging. See [`config/enva.example.yaml`](config/enva.example.yaml).
+- Global: `~/.enva/config.yaml` (or `$ENVA_CONFIG_DIR/config.yaml`)
+- Project: `.enva.yaml` discovered upward from the current directory
+- Environment overlay: `.enva.<env>.yaml` selected with `--env <name>`
+- Explicit: `--config <path>` / `ENVA_CONFIG`
+- Vault override: `--vault` / `ENVA_VAULT_PATH`
 
-### Project Config (`.enva.yaml`)
-
-Per-project app definitions and vault path override. Committed to version control (no secrets).
-See [`config/enva.project.example.yaml`](config/enva.project.example.yaml).
-
-### Environment Variables
-
-| Variable | Description |
-|----------|-------------|
-| `ENVA_VAULT_PATH` | Override vault file path |
-| `ENVA_CONFIG` | Override config file path |
-| `ENVA_APP` | Override default app name |
+Supported keys: `vault_path`, `defaults.kdf`, `web.{host,port,session_timeout}`,
+`logging.level`, and `apps.{description,app_path,override_system}`. Secret
+bindings and per-app injection names live in the vault (`enva vault assign`),
+not in config. See [docs/configuration.md](docs/configuration.md) and the example files
+[config/enva.example.yaml](config/enva.example.yaml) and
+[config/enva.project.example.yaml](config/enva.project.example.yaml).
 
 ## Architecture
 
-| Crate | Description |
-|-------|-------------|
-| `enva-core` | Core library: AES-256-GCM, HKDF, Argon2id KDF, HMAC-SHA256, vault crypto, secret types, resolution |
-| `enva` | CLI binary (clap) plus embedded Axum web UI |
+| Crate | Responsibility |
+|-------|----------------|
+| `enva-core` | Library: Argon2id KDF, AES-256-GCM value crypto, HMAC-SHA256, vault format 2.1 types and canonical HMAC input |
+| `enva` | Binary: clap CLI, layered config, `VaultStore`, import/export, SSH transfer, self-update, embedded Axum web UI |
+
+One executable provides both the CLI and the web server; the UI is compiled into
+the binary. See [docs/architecture.md](docs/architecture.md) for module layout,
+the session cache, and vault/transfer data flows.
 
 ## Development
 
 ```bash
-cargo test --workspace
-cargo bench
 cargo fmt --all -- --check
-cargo clippy --workspace -- -D warnings
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace --all-targets
+cargo deny check
+./scripts/check-coverage.sh
+cargo bench --workspace --no-run
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the full contribution guide.
+CI runs these gates on Linux, macOS, and Windows. See
+[CONTRIBUTING.md](CONTRIBUTING.md) for prerequisites and the full workflow, and
+[AGENTS.md](AGENTS.md) for the engineering contract.
 
 ## Documentation
 
-- **[GitHub Pages](https://yorha-agents.github.io/EnvA/)** — Project site with interactive demo
-- **[docs/](docs/)** — Design docs, API specs, vault format, deployment guides
-- **[docs/agent-index.md](docs/agent-index.md)** — Structured command reference for LLM consumption
-- **[docs/design/en/common_alignment.md](docs/design/en/common_alignment.md)** — Common-base reimplementation map against `RustWebAppCommon`
-- **[docs/design/en/migration_adoption.md](docs/design/en/migration_adoption.md)** — Tracked Enva adoption guide for common-side validation seams
-
-Last updated: `2026-04-07`
+| Document | Contents |
+|----------|----------|
+| [docs/README.md](docs/README.md) | Documentation index and quick start |
+| [docs/architecture.md](docs/architecture.md) | Crate/module layout, data flows, web session cache |
+| [docs/vault-format.md](docs/vault-format.md) | Vault format 2.1, ENC encoding, KDF, canonical HMAC, migration, KATs |
+| [docs/cli.md](docs/cli.md) | Commands, flags, exit codes |
+| [docs/api.md](docs/api.md) | HTTP endpoints, auth, rate limiting, error shape |
+| [docs/configuration.md](docs/configuration.md) | Config layers, keys, environment variables |
+| [docs/deployment.md](docs/deployment.md) | Six assets, installers, SHA256SUMS, self-update, CI |
+| [docs/releasing.md](docs/releasing.md) | Release runbook, dry run, npm publishing, recovery |
+| [docs/performance.md](docs/performance.md) | Benchmark methodology and result tables |
+| [docs/verification.md](docs/verification.md) | Executed E2E, cross-platform, fuzz, and gate matrix |
+| [docs/security.md](docs/security.md) | Crypto, file permissions, hardening, limitations |
+| [docs/agent-index.md](docs/agent-index.md) | Machine-readable command/API reference |
 
 ## License
 
 MIT
 
----
+Last updated: 2026-12-10

@@ -1,14 +1,8 @@
-//! Enva core library — encrypted secret storage and cryptographic primitives.
+//! Enva core library — vault format and cryptographic primitives.
 //!
-//! Provides AES-256-GCM encrypted secret storage with HKDF-SHA256
-//! per-secret key derivation, a file-based backend, multi-profile
-//! credential resolution, and audit logging.
+//! Provides the AES-256-GCM + Argon2id + HMAC-SHA256 vault engine
+//! ([`vault_crypto`]) and the on-disk vault file model, canonical integrity
+//! payload, and legacy migration helpers ([`vault_format`]).
 
-pub mod audit;
-pub mod crypto;
-pub mod file_backend;
-pub mod profile;
-pub mod resolver;
-pub mod store;
-pub mod types;
 pub mod vault_crypto;
+pub mod vault_format;

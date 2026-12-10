@@ -1,9 +1,8 @@
 mod common;
 
-use common::{
-    create_test_vault, enva_cmd, rename_app_in_vault, rename_secret_in_vault, vault_assign,
-    vault_assign_with_override, vault_set,
-};
+use common::{create_test_vault, enva_cmd, vault_assign, vault_assign_with_override, vault_set};
+#[cfg(unix)]
+use common::{rename_app_in_vault, rename_secret_in_vault};
 use mockito::Server;
 use predicates::prelude::*;
 use sha2::{Digest, Sha256};
@@ -43,6 +42,7 @@ fn vault_init_creates_file() {
     assert!(parsed.get("apps").is_some());
 }
 
+#[cfg(unix)]
 #[test]
 fn vault_init_expands_tilde_path() {
     let tmp = tempfile::tempdir().unwrap();
@@ -64,6 +64,38 @@ fn vault_init_expands_tilde_path() {
         .success();
 
     assert!(home.join("tilde.vault.json").exists());
+}
+
+#[test]
+fn vault_init_uses_configured_kdf_parameters() {
+    let tmp = tempfile::tempdir().unwrap();
+    let config = tmp.path().join("config.yaml");
+    fs::write(
+        &config,
+        "defaults:\n  kdf:\n    memory_cost: 8192\n    time_cost: 1\n    parallelism: 1\n",
+    )
+    .unwrap();
+    let vault_path = tmp.path().join("kdf.vault.json");
+
+    enva_cmd()
+        .args([
+            "vault",
+            "init",
+            "--vault",
+            vault_path.to_str().unwrap(),
+            "--config",
+            config.to_str().unwrap(),
+            "--password-stdin",
+        ])
+        .write_stdin("testpass123\n")
+        .assert()
+        .success();
+
+    let parsed: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&vault_path).unwrap()).unwrap();
+    assert_eq!(parsed["_meta"]["kdf"]["memory_cost"], 8192);
+    assert_eq!(parsed["_meta"]["kdf"]["time_cost"], 1);
+    assert_eq!(parsed["_meta"]["kdf"]["parallelism"], 1);
 }
 
 #[test]
@@ -743,7 +775,7 @@ fn vault_export_yaml_format() {
         .stdout
         .clone();
 
-    let parsed: serde_yaml::Value = serde_yaml::from_slice(&output).unwrap();
+    let parsed: serde_norway::Value = serde_norway::from_slice(&output).unwrap();
     assert_eq!(parsed["schema"].as_str().unwrap(), "enva-bundle");
     assert_eq!(parsed["version"].as_i64().unwrap(), 1);
 }
@@ -1203,7 +1235,10 @@ fn current_platform_asset() -> Option<&'static str> {
     match (std::env::consts::OS, std::env::consts::ARCH) {
         ("linux", "x86_64") => Some("enva-linux-x86_64"),
         ("linux", "aarch64") => Some("enva-linux-aarch64"),
+        ("macos", "x86_64") => Some("enva-macos-x86_64"),
         ("macos", "aarch64") => Some("enva-macos-aarch64"),
+        ("windows", "x86_64") => Some("enva-windows-x86_64.exe"),
+        ("windows", "aarch64") => Some("enva-windows-aarch64.exe"),
         _ => None,
     }
 }
@@ -1275,7 +1310,7 @@ fn update_downloads_requested_release_into_override_binary_path() {
         .mock("GET", asset_path.as_str())
         .with_status(200)
         .with_header("content-type", "application/octet-stream")
-        .with_body(downloaded.to_vec())
+        .with_body(*downloaded)
         .create();
 
     enva_cmd()
@@ -1322,7 +1357,7 @@ fn update_downloads_release_without_digest_when_size_matches() {
         .mock("GET", asset_path.as_str())
         .with_status(200)
         .with_header("content-type", "application/octet-stream")
-        .with_body(downloaded.to_vec())
+        .with_body(downloaded.as_slice())
         .create();
 
     enva_cmd()
@@ -1332,6 +1367,167 @@ fn update_downloads_release_without_digest_when_size_matches() {
         .assert()
         .success()
         .stdout(predicate::str::contains("Updated enva to v2.0.0"));
+
+    assert_eq!(fs::read(&binary_path).unwrap(), downloaded);
+}
+
+#[test]
+fn update_verifies_release_sha256sums_manifest() {
+    let Some(asset_name) = current_platform_asset() else {
+        return;
+    };
+    let tmp = tempfile::tempdir().unwrap();
+    let binary_path = tmp.path().join("enva");
+    write_test_binary(&binary_path);
+
+    let mut server = Server::new();
+    let downloaded = b"sha256sums-verified-binary";
+    let asset_path = format!("/downloads/{asset_name}");
+    let sums_path = "/downloads/SHA256SUMS";
+    let sums_body = format!("{}  {asset_name}\n", sha256_hex(downloaded));
+    let release_body = serde_json::json!({
+        "tag_name": "v2.0.0",
+        "html_url": format!("{}/releases/v2.0.0", server.url()),
+        "assets": [
+            {
+                "name": asset_name,
+                "browser_download_url": format!("{}{}", server.url(), asset_path),
+                "size": downloaded.len()
+            },
+            {
+                "name": "SHA256SUMS",
+                "browser_download_url": format!("{}{}", server.url(), sums_path),
+                "size": sums_body.len()
+            }
+        ]
+    });
+    let _release = server
+        .mock("GET", "/repos/YoRHa-Agents/EnvA/releases/tags/v2.0.0")
+        .with_status(200)
+        .with_header("content-type", "application/json")
+        .with_body(release_body.to_string())
+        .create();
+    let _sums = server
+        .mock("GET", sums_path)
+        .with_status(200)
+        .with_body(sums_body)
+        .create();
+    let _asset = server
+        .mock("GET", asset_path.as_str())
+        .with_status(200)
+        .with_body(downloaded.as_slice())
+        .create();
+
+    enva_cmd()
+        .args(["update", "--version", "v2.0.0"])
+        .env("ENVA_UPDATE_API_BASE", server.url())
+        .env("ENVA_UPDATE_BIN_PATH", &binary_path)
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Updated enva to v2.0.0"));
+
+    assert_eq!(fs::read(&binary_path).unwrap(), downloaded);
+}
+
+#[test]
+fn update_rejects_release_when_sha256sums_do_not_match() {
+    let Some(asset_name) = current_platform_asset() else {
+        return;
+    };
+    let tmp = tempfile::tempdir().unwrap();
+    let binary_path = tmp.path().join("enva");
+    write_test_binary(&binary_path);
+
+    let mut server = Server::new();
+    let downloaded = b"tampered-binary";
+    let asset_path = format!("/downloads/{asset_name}");
+    let sums_path = "/downloads/SHA256SUMS";
+    let sums_body = format!("{}  {asset_name}\n", "0".repeat(64));
+    let release_body = serde_json::json!({
+        "tag_name": "v2.0.0",
+        "html_url": format!("{}/releases/v2.0.0", server.url()),
+        "assets": [
+            {
+                "name": asset_name,
+                "browser_download_url": format!("{}{}", server.url(), asset_path),
+                "size": downloaded.len()
+            },
+            {
+                "name": "SHA256SUMS",
+                "browser_download_url": format!("{}{}", server.url(), sums_path),
+                "size": sums_body.len()
+            }
+        ]
+    });
+    let _release = server
+        .mock("GET", "/repos/YoRHa-Agents/EnvA/releases/tags/v2.0.0")
+        .with_status(200)
+        .with_header("content-type", "application/json")
+        .with_body(release_body.to_string())
+        .create();
+    let _sums = server
+        .mock("GET", sums_path)
+        .with_status(200)
+        .with_body(sums_body)
+        .create();
+    let _asset = server
+        .mock("GET", asset_path.as_str())
+        .with_status(200)
+        .with_body(downloaded.as_slice())
+        .create();
+
+    enva_cmd()
+        .args(["update", "--version", "v2.0.0"])
+        .env("ENVA_UPDATE_API_BASE", server.url())
+        .env("ENVA_UPDATE_BIN_PATH", &binary_path)
+        .assert()
+        .failure()
+        .code(8)
+        .stderr(predicate::str::contains("verification failed"));
+
+    assert_eq!(fs::read(&binary_path).unwrap(), b"old-binary");
+}
+
+#[test]
+fn update_uses_repository_override_for_api_path() {
+    let Some(asset_name) = current_platform_asset() else {
+        return;
+    };
+    let tmp = tempfile::tempdir().unwrap();
+    let binary_path = tmp.path().join("enva");
+    write_test_binary(&binary_path);
+
+    let mut server = Server::new();
+    let downloaded = b"fork-release-binary";
+    let asset_path = format!("/downloads/{asset_name}");
+    let release_body = serde_json::json!({
+        "tag_name": "v2.0.0",
+        "html_url": format!("{}/releases/v2.0.0", server.url()),
+        "assets": [{
+            "name": asset_name,
+            "browser_download_url": format!("{}{}", server.url(), asset_path),
+            "size": downloaded.len()
+        }]
+    });
+    let _release = server
+        .mock("GET", "/repos/example/fork/releases/tags/v2.0.0")
+        .with_status(200)
+        .with_header("content-type", "application/json")
+        .with_body(release_body.to_string())
+        .create();
+    let _asset = server
+        .mock("GET", asset_path.as_str())
+        .with_status(200)
+        .with_body(downloaded.as_slice())
+        .create();
+
+    enva_cmd()
+        .args(["update", "--version", "v2.0.0"])
+        .env("ENVA_UPDATE_API_BASE", server.url())
+        .env("ENVA_UPDATE_REPO", "example/fork")
+        .env("ENVA_UPDATE_BIN_PATH", &binary_path)
+        .assert()
+        .success();
 
     assert_eq!(fs::read(&binary_path).unwrap(), downloaded);
 }

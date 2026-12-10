@@ -6,6 +6,37 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- **Six native release targets**: macOS x86_64 (`enva-macos-x86_64`) and Windows x86_64/aarch64 (`enva-windows-x86_64.exe`, `enva-windows-aarch64.exe`) join the existing Linux and macOS aarch64 assets. `release-targets.json` is the single source of truth, and CI builds each target natively (no cross-compilation or zig step).
+- **Windows installer and self-update**: `scripts/install.ps1` verifies `SHA256SUMS` with `Get-FileHash`, installs to `%LOCALAPPDATA%\Enva\bin`, and runs `enva vault self-test`; `enva update` now resolves the Windows `.exe` assets. npm gains `darwin-x64`, `win32-x64`, and `win32-arm64` platform packages.
+- **Web session cache**: the vault key is derived once at login; authenticated requests reuse the cached store instead of re-running Argon2id and reloading the vault on every request. The cache reloads on vault mtime/size changes and is cleared on logout or vault-path change.
+- **`POST /api/secrets/export`**: server-side export of a selected scope (`scope`, optional `aliases`, `format`) returning `env`, `json`, `enva-json`, or `yaml` text; the UI no longer assembles export bundles client-side.
+- **Vault benchmarks**: criterion benches for vault load/export, listing, indexed app-binding resolution, metadata snapshots, selection cloning, and merge alongside the existing crypto benches.
+- **Release pipeline rehearsal and verification**: `scripts/release-rehearsal.sh` builds/packages every locally buildable target, generates and verifies `SHA256SUMS`, installs through a local HTTP mirror, and validates npm packaging; `scripts/generate-checksums.sh` / `scripts/verify-release-assets.sh` are shared by CI and local rehearsals. `release.yml` gains a `dry_run` dispatch input and a post-publish `verify-install` matrix that installs the published release through both installers. `enva update` now verifies the release `SHA256SUMS` asset, and release binaries embed the publishing repository (`ENVA_RELEASE_REPO`) so forks self-update from their own releases; installers accept `ENVA_RELEASE_REPO` and `ENVA_RELEASE_BASE_URL`. The full runbook is in `docs/releasing.md`.
+- **End-to-end verification suite**: `scripts/e2e.sh` exercises 48 CLI + web API checks (including UTF-8 interpolation, export/import formats, session-cache behavior, concurrent writes, CORS and graceful shutdown) and optionally a real SSH deploy/sync transport. It runs in CI on Linux/macOS and against release artifacts; `docs/verification.md` records the executed macOS/Linux/Windows build and test matrix plus fuzz runs.
+
+### Performance
+
+- **Web requests no longer derive the vault key**: one Argon2id derivation per login instead of one per request. Measured `GET /api/secrets` p50 on the benchmark machine: 78.92 ms → 0.25 ms (~317x), p95 81.69 ms → 0.29 ms.
+- **Single-pass vault indexing**: `list`, app-binding resolution, ordered injection, `clone_selected`, and `list_all_metadata` build the id/alias and app-usage indexes once per call instead of rescanning secrets per app/reference. The 100-app metadata snapshot dropped from 18.55 ms to 1.08 ms on a 1,000-secret fixture.
+- **Faster release profile**: `opt-level = 3` with fat LTO (from `opt-level = "s"`); measured crypto primitives became 1.5x–2.9x faster and the stripped binary shrank 8.86 MB → 7.21 MB because unused dependency stacks were removed.
+- **Dependency removal**: `jsonwebtoken`/RSA/ECDSA, `chrono`, `regex`, `shellexpand`, and the `ssh2`/libssh2/OpenSSL stack were replaced with a small HS256 implementation, `jiff`, hand-written validators, and pure-Rust `russh`. `cargo deny check` now passes advisories, bans, licenses, and sources.
+
+### Changed
+
+- **Breaking: `enva-core` public API**: unused modules (`crypto`, `profile`, `resolver`, `store`, `file_backend`, `audit`, `types`) were removed; vault-file types, canonical HMAC input, and in-place migration now live in `enva_core::vault_format`; `vault_crypto` keeps the KDF/value/HMAC primitives. Canonical HMAC bytes are pinned by new known-answer tests.
+- **Breaking: web conflict-resolution body**: `POST /api/ssh/sync-merge` now takes `{"host_alias","remote_path","resolutions":[{"choice":"KeepLocal|KeepRemote|KeepBoth","target":{"kind":"secret"|"app","name":"…"}}]}` so same-named secrets and apps resolve unambiguously.
+- **Breaking: JWT lifetime follows configuration**: `expires_in` and the token expiry now equal `web.session_timeout` (default 1800s) instead of a fixed 30 minutes; tokens remain bound to the vault path and are invalidated when it changes.
+- **Breaking: configuration surface narrowed to implemented keys**: documentation and examples now cover only `vault_path`, `defaults.kdf`, `web.{host,port,session_timeout}`, `logging.level`, and `apps.{description,app_path,override_system}`. Previously documented but unimplemented settings (shell integration and hook paths, password cache/timeout, CORS/rate-limit overrides, audit log path, default app / `ENVA_APP`, and per-app `secrets`/`overrides` in config) are no longer part of the supported surface and have no effect — bindings and injection names live in the vault.
+- **SSH rate limiting**: login attempts are now limited by the TCP peer address rather than `X-Forwarded-For`/`X-Real-IP` headers, and the web error envelope is produced by one centralized mapping.
+- **Release tooling**: `build.sh`, `scripts/test-macos.sh`, and the Apple SDK shim were replaced by `scripts/package-release.sh` (host/target packaging), `scripts/smoke.sh`, and `scripts/smoke.ps1`; `SHA256SUMS` is generated from `release-targets.json`; `RWC_POST_INSTALL_HOOK` / `RWC_*` installer aliases were dropped in favor of `ENVA_*`.
+- **Documentation**: design drafts, screenshots, and upstream-base alignment notes were removed; `docs/` now documents the current CLI, API, vault format 2.1, configuration, deployment, performance methodology, and security model. `AGENTS.md` is hand-maintained, and the generated `.rules/` directory was deleted.
+
+### Removed
+
+- `crates/enva/tests/reimplementation_oracle.rs` and its references to deleted design documents, replaced by `crates/enva/tests/release_contract.rs`, which checks documentation links, release-target consistency, installer coverage, and the real CI gates.
+
 ## [1.4.5] - 2026-09-01
 
 ### Fixed

@@ -1,8 +1,12 @@
 use assert_cmd::Command;
+#[cfg(unix)]
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
+#[cfg(unix)]
 use enva_core::vault_crypto;
+#[cfg(unix)]
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+#[cfg(unix)]
 use zeroize::Zeroizing;
 
 pub fn enva_cmd() -> Command {
@@ -47,6 +51,7 @@ pub fn vault_assign_with_override(vps: &str, pw: &str, alias: &str, app: &str, o
         .success();
 }
 
+#[cfg(unix)]
 fn canonical_data(raw: &serde_json::Value) -> Vec<u8> {
     let mut parts = Vec::new();
     let meta = &raw["_meta"];
@@ -155,6 +160,7 @@ fn canonical_data(raw: &serde_json::Value) -> Vec<u8> {
     parts.join("\n").into_bytes()
 }
 
+#[cfg(unix)]
 fn rewrite_vault_with_hmac(vps: &str, pw: &str, raw: &serde_json::Value) {
     let salt = B64.decode(raw["_meta"]["salt"].as_str().unwrap()).unwrap();
     let memory_cost = raw["_meta"]["kdf"]["memory_cost"].as_u64().unwrap() as u32;
@@ -171,6 +177,7 @@ fn rewrite_vault_with_hmac(vps: &str, pw: &str, raw: &serde_json::Value) {
     std::fs::write(vps, serde_json::to_string_pretty(&updated).unwrap()).unwrap();
 }
 
+#[cfg(unix)]
 pub fn rename_secret_in_vault(vps: &str, pw: &str, old_alias: &str, new_alias: &str) {
     let mut raw: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(vps).unwrap()).unwrap();
@@ -220,6 +227,7 @@ pub fn rename_secret_in_vault(vps: &str, pw: &str, old_alias: &str, new_alias: &
     rewrite_vault_with_hmac(vps, pw, &raw);
 }
 
+#[cfg(unix)]
 pub fn rename_app_in_vault(vps: &str, pw: &str, old_name: &str, new_name: &str) {
     let mut raw: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(vps).unwrap()).unwrap();

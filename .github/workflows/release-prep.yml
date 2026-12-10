@@ -34,7 +34,7 @@ jobs:
           # Cargo.lock records the workspace versions, and CI checks it with
           # --locked, so the refreshed lock has to travel with the bump.
           git add Cargo.toml Cargo.lock CHANGELOG.md site/index.html site/demo.html \
-            crates/enva/web/index.html npm/
+            crates/enva/Cargo.toml crates/enva/web/index.html npm/
           git -c user.name="github-actions[bot]" \
             -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit -m "release: prepare v${VERSION#v}"

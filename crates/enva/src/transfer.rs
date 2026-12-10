@@ -1,5 +1,5 @@
 use crate::{
-    resolve_ordered_env_pairs,
+    inject::resolve_ordered_env_pairs,
     vault::{AppInfo, SecretInfo, VaultError, VaultStore},
 };
 use serde::{Deserialize, Serialize};
@@ -43,6 +43,8 @@ pub struct ExportOptions<'a> {
     pub format: TransferFormat,
     pub app: Option<&'a str>,
     pub shell_prefix: bool,
+    /// Optional explicit alias selection. `None` exports the whole scope.
+    pub aliases: Option<&'a [String]>,
 }
 
 #[derive(Debug)]
@@ -91,7 +93,7 @@ pub enum TransferError {
     #[error("json error: {0}")]
     Json(#[from] serde_json::Error),
     #[error("yaml error: {0}")]
-    Yaml(#[from] serde_yaml::Error),
+    Yaml(#[from] serde_norway::Error),
     #[error("{0}")]
     Vault(#[from] VaultError),
 }
@@ -147,21 +149,58 @@ pub fn export_text(
 ) -> Result<String, TransferError> {
     match options.format {
         TransferFormat::Env => Ok(format_env(
-            resolved_pairs(store, options.app)?,
+            resolved_selected_pairs(store, options.app, options.aliases)?,
             options.shell_prefix,
         )),
         TransferFormat::Json => Ok(serde_json::to_string_pretty(&pairs_to_map(
-            resolved_pairs(store, options.app)?,
+            resolved_selected_pairs(store, options.app, options.aliases)?,
         ))?),
         TransferFormat::EnvaJson => {
-            let bundle = export_bundle(store, options.app)?;
+            let bundle = export_bundle(store, options.app, options.aliases)?;
             Ok(serde_json::to_string_pretty(&bundle)?)
         }
         TransferFormat::Yaml => {
-            let bundle = export_bundle(store, options.app)?;
+            let bundle = export_bundle(store, options.app, options.aliases)?;
             bundle_to_yaml(&bundle)
         }
     }
+}
+
+fn resolved_selected_pairs(
+    store: &VaultStore,
+    app: Option<&str>,
+    aliases: Option<&[String]>,
+) -> Result<Vec<(String, String)>, TransferError> {
+    let Some(aliases) = aliases else {
+        return resolved_pairs(store, app);
+    };
+
+    let selected: BTreeSet<&str> = aliases
+        .iter()
+        .map(String::as_str)
+        .filter(|alias| !alias.is_empty())
+        .collect();
+    if let Some(app_name) = app {
+        let bindings = store.get_app_secret_bindings(app_name)?;
+        let mut pairs = Vec::new();
+        for binding in bindings {
+            if selected.contains(binding.alias.as_str()) {
+                pairs.push((binding.injected_as, store.get(&binding.alias)?));
+            }
+        }
+        return Ok(pairs);
+    }
+
+    let infos = all_secret_info(store)?;
+    let mut pairs = Vec::new();
+    for alias in aliases {
+        let info = infos
+            .get(alias)
+            .ok_or_else(|| VaultError::AliasNotFound(alias.clone()))?;
+        pairs.push((info.key.clone(), store.get(alias)?));
+    }
+    pairs.sort_by(|left, right| left.0.cmp(&right.0).then(left.1.cmp(&right.1)));
+    Ok(pairs)
 }
 
 pub fn import_text(
@@ -194,7 +233,7 @@ pub fn import_text(
             if options.target_app.is_some() {
                 return Err(TransferError::BundleTargetAppUnsupported);
             }
-            let bundle: PortableBundle = serde_yaml::from_str(text)?;
+            let bundle: PortableBundle = serde_norway::from_str(text)?;
             import_bundle(store, bundle, format)
         }
     }
@@ -286,16 +325,30 @@ fn bundle_to_yaml(bundle: &PortableBundle) -> Result<String, TransferError> {
     .join("\n"))
 }
 
-fn export_bundle(store: &VaultStore, app: Option<&str>) -> Result<PortableBundle, TransferError> {
+fn export_bundle(
+    store: &VaultStore,
+    app: Option<&str>,
+    selection: Option<&[String]>,
+) -> Result<PortableBundle, TransferError> {
     let secrets_by_alias = all_secret_info(store)?;
     let apps = selected_apps(store, app)?;
+    let selected: Option<BTreeSet<&str>> = selection.map(|aliases| {
+        aliases
+            .iter()
+            .map(String::as_str)
+            .filter(|alias| !alias.is_empty())
+            .collect()
+    });
+
     let mut aliases = BTreeSet::new();
     let portable_apps = apps
         .into_iter()
-        .map(|info| build_portable_app(store, &info, &mut aliases))
+        .map(|info| build_portable_app(store, &info, &mut aliases, selected.as_ref()))
         .collect::<Result<Vec<_>, _>>()?;
 
-    if app.is_none() {
+    if let Some(selected) = &selected {
+        aliases.retain(|alias| selected.contains(alias.as_str()));
+    } else if app.is_none() {
         aliases.extend(secrets_by_alias.keys().cloned());
     }
 
@@ -356,10 +409,16 @@ fn build_portable_app(
     store: &VaultStore,
     app: &AppInfo,
     aliases: &mut BTreeSet<String>,
+    selection: Option<&BTreeSet<&str>>,
 ) -> Result<PortableApp, TransferError> {
     let bindings = store
         .get_app_secret_bindings(&app.name)?
         .into_iter()
+        .filter(|binding| {
+            selection
+                .map(|selected| selected.contains(binding.alias.as_str()))
+                .unwrap_or(true)
+        })
         .map(|binding| {
             aliases.insert(binding.alias.clone());
             PortableBinding {
@@ -685,6 +744,7 @@ mod tests {
                 format: TransferFormat::EnvaJson,
                 app: Some("backend"),
                 shell_prefix: true,
+                aliases: None,
             },
         )
         .unwrap();
@@ -719,6 +779,7 @@ mod tests {
                 format: TransferFormat::Yaml,
                 app: Some("backend"),
                 shell_prefix: false,
+                aliases: None,
             },
         )
         .unwrap();

@@ -1,4 +1,5 @@
 # Coverage floors are line percentages. Refresh with:
 #   ./scripts/check-coverage.sh --baseline
-global_lines=70
-enva_core_lines=75
+# Raised after the 2026 refactor baseline: measured global 84.06%, enva-core 95.44%.
+global_lines=80
+enva_core_lines=90

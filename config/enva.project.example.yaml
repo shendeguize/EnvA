@@ -1,124 +1,62 @@
 # =============================================================================
-# Enva — 项目配置 (Project Config)
+# Enva — project configuration example
 # =============================================================================
-# 文件位置: <项目根目录>/.enva.yaml
-# 作用域:   当前项目
-# 文档:     docs/design/en/config_reference.md
+# Location: <project-root>/.enva.yaml
+# Docs:     docs/configuration.md
 #
-# 此文件可提交到版本控制（不含任何 secret 值，仅定义注入行为）
-# 实际 vault 文件 (*.vault.json) 应加入 .gitignore
+# This file is discovered by walking up from the current directory to the home
+# directory. It contains no secret values and is safe to commit; the vault file
+# itself (*.vault.json) must stay out of version control.
 #
-# 数据模型: 基于 alias 的引用模型
-# - vault 中每个 secret 有唯一 alias（如 prod-db）和 key（环境变量名，如 DATABASE_URL）
-# - app 通过 alias 引用 secret，可共享，可 override 注入时的环境变量名
+# The vault is the authoritative source for which secrets an app receives:
+# bindings and their order are managed with `enva vault assign` (or the web UI).
+# Project config only supplies CLI launch behavior (`app_path`,
+# `override_system`) plus human-readable descriptions.
 # =============================================================================
 
-# 项目专用的 vault 文件路径（覆盖全局 defaults.vault_path）
+# Project vault path (relative paths resolve from the current directory).
 vault_path: "./vault/project.vault.json"
 
-# 默认 --app 值（CLI 未指定 --app 时使用此值）
-default_app: "backend"
-
 # ---------------------------------------------------------------------------
-# apps — 应用定义（alias 引用模型）
+# apps — per-application launch definitions
 # ---------------------------------------------------------------------------
-# 每个 app 通过 secrets 列表引用 vault 中的 alias
-# 注入时: env[overrides.get(alias, secret.key)] = decrypt(secret.value)
-#
-# 示例: enva run --app backend -- python manage.py runserver
-#   → 解析 backend.secrets 中的每个 alias
-#   → 查找 vault 中对应 secret 的 key 和 value
-#   → 若 overrides 中有该 alias 的映射，使用 override 的变量名注入
+# Run with:
+#   enva --cmd "./bin/backend" backend
+#   enva backend            # uses app_path when configured
 # ---------------------------------------------------------------------------
 apps:
-
-  # --- 后端 API 服务 ---
   backend:
-    description: "后端 API 服务"
-    # 直接执行 `enva backend` 时的可执行路径。
-    # 支持 `~`、相对路径或绝对路径；相对路径按运行 enva 时的当前工作目录解析。
+    description: "Backend API service"
+
+    # Executable launched by `enva backend [ARGS...]`. `~` is expanded;
+    # relative paths resolve from the current working directory.
     app_path: "./bin/backend"
 
-    # 引用 vault 中的 secret alias 列表
-    # 这些 alias 必须在 vault.json 的 secrets{} 中存在
-    secrets:
-      - "prod-db"          # key=DATABASE_URL → 注入 DATABASE_URL
-      - "redis-prod"       # key=REDIS_URL → 注入 REDIS_URL
-      - "jwt-secret"       # key=JWT_SECRET → 注入 JWT_SECRET
-      - "shared-sentry"    # key=SENTRY_DSN → 注入 SENTRY_DSN
-      - "shared-api-key"   # key=API_KEY → 注入 API_KEY
-
-    # 注入时的环境变量名覆盖（alias → 自定义变量名）
-    # 不在此 map 中的 alias 使用 secret 自身的 key 作为变量名
-    overrides: {}
-
-    # 当系统环境中已存在同名变量时，是否用 vault 值覆盖
+    # false: do not overwrite variables already set in the parent environment.
+    # true:  vault values always win for this app.
     override_system: false
 
-  # --- 前端构建 ---
-  # 演示 overrides: 同一个 secret 在前端注入为不同的环境变量名
   frontend:
-    description: "前端构建环境"
+    description: "Frontend build environment"
     app_path: "./scripts/frontend-dev.sh"
-
-    # 前端与后端共享 shared-sentry 和 shared-api-key，无需重复存储
-    secrets:
-      - "shared-sentry"    # key=SENTRY_DSN → 通过 override 注入为 NEXT_PUBLIC_SENTRY_DSN
-      - "shared-api-key"   # key=API_KEY → 通过 override 注入为 NEXT_PUBLIC_API_KEY
-
-    # 前端需要带 NEXT_PUBLIC_ 前缀的变量名
-    overrides:
-      shared-sentry: "NEXT_PUBLIC_SENTRY_DSN"
-      shared-api-key: "NEXT_PUBLIC_API_KEY"
-
     override_system: false
 
-  # --- 异步 Worker ---
-  # 演示: 与 backend 共享多个 secret，额外引用 worker 专用 secret
   worker:
-    description: "Celery 异步任务 worker"
+    description: "Background worker"
     app_path: "./bin/worker"
-    secrets:
-      - "prod-db"          # 共享: 与 backend 相同的数据库
-      - "jwt-secret"       # 共享: 与 backend 相同的 JWT 密钥
-      - "redis-prod"       # 共享: 与 backend 相同的 Redis
-      - "celery-broker"    # worker 专用: CELERY_BROKER_URL
-    overrides: {}
     override_system: true
 
-  # --- Staging 环境 ---
-  # 演示: 使用不同 alias 指向同名 key 的不同值
-  staging:
-    description: "Staging 测试环境"
-    app_path: "./scripts/staging.sh"
-    secrets:
-      - "staging-db"       # key=DATABASE_URL（与 prod-db 同 key，不同 alias/值）
-      - "jwt-secret"       # 共享: 与生产环境相同的 JWT 密钥
-      - "shared-sentry"    # 共享: 相同的 Sentry DSN
-    overrides: {}
-    override_system: false
-
 # =============================================================================
-# 环境覆盖示例
+# Environment overlays
 # =============================================================================
-# 项目目录下可放置 `.enva.<env>.yaml`（如 `.enva.staging.yaml`），与基础 `.enva.yaml`
-# 深度合并后，再运行例如:
-#   enva run --app backend -- python manage.py runserver
-#
-# 对应的环境覆盖文件 `.enva.staging.yaml` 示例:
+# Place `.enva.<env>.yaml` next to this file and run `enva --env <env> ...`.
+# Example `.enva.staging.yaml`:
 #
 #   vault_path: "./vault/staging.vault.json"
 #   apps:
 #     backend:
-#       secrets:
-#         - "staging-db"         # 替换 prod-db 为 staging-db
-#         - "jwt-secret"
-#         - "shared-sentry"
-#       override_system: true
+#       app_path: "./bin/backend-staging"
 #
-# 合并规则: 环境覆盖文件深度合并到项目配置之上
-# - 标量字段: 直接覆盖
-# - map 字段 (apps): 逐 key 递归合并
-# - list 字段 (secrets): 整体替换（不做元素级合并）
-# - map 字段 (overrides): 逐 key 合并
+# Overlay semantics: scalars overwrite; sections (`defaults`, `web`, `logging`)
+# merge field-by-field; `apps` entries merge by app name.
 # =============================================================================

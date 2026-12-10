@@ -5,6 +5,12 @@ on:
   push:
     branches: [main]
 
+# One run per branch/PR; superseded PR runs are cancelled, main runs are kept so
+# every commit on main has a complete validation record.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
@@ -16,39 +22,93 @@ jobs:
   fmt:
     name: fmt
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - name: Install Rust
-        run: rustup toolchain install --profile minimal
+      - name: Install Rust toolchain from rust-toolchain.toml
+        run: rustup toolchain install --profile minimal --component rustfmt
       - run: cargo fmt --all -- --check
       # A stale lockfile still builds, because cargo silently rewrites it, so
       # the drift only shows up as an unexpected modification in everyone's
       # tree. --locked is the only thing that actually refuses.
       - name: Check Cargo.lock is up to date
         run: cargo metadata --locked --format-version 1 > /dev/null
+      - name: Validate release targets manifest
+        run: |
+          python3 - <<'PY'
+          import json
+          import pathlib
 
-  clippy:
-    name: clippy
-    runs-on: ubuntu-latest
+          manifest = json.loads(pathlib.Path("release-targets.json").read_text())
+          targets = manifest["targets"]
+          if len(targets) != 6:
+              raise SystemExit(f"release-targets.json must contain 6 targets, found {len(targets)}")
+
+          required = {"os", "arch", "triple", "asset", "runner"}
+          expected_pairs = {
+              ("linux", "x86_64"),
+              ("linux", "aarch64"),
+              ("macos", "x86_64"),
+              ("macos", "aarch64"),
+              ("windows", "x86_64"),
+              ("windows", "aarch64"),
+          }
+          seen_pairs = set()
+          seen_triples = set()
+          seen_assets = set()
+          for target in targets:
+              missing = required - set(target)
+              if missing:
+                  raise SystemExit(f"release target {target} is missing fields {sorted(missing)}")
+              pair = (target["os"], target["arch"])
+              seen_pairs.add(pair)
+              seen_triples.add(target["triple"])
+              seen_assets.add(target["asset"])
+              if not target["runner"]:
+                  raise SystemExit(f"release target {target} has an empty runner")
+              if target["os"] == "windows":
+                  if not target["asset"].endswith(".exe"):
+                      raise SystemExit(f"Windows asset must end in .exe: {target['asset']}")
+                  if "windows-msvc" not in target["triple"]:
+                      raise SystemExit(f"unexpected Windows triple: {target['triple']}")
+              else:
+                  if target["asset"].endswith(".exe"):
+                      raise SystemExit(f"non-Windows asset must not end in .exe: {target['asset']}")
+              if target["arch"] not in target["triple"]:
+                  raise SystemExit(f"triple {target['triple']} does not contain {target['arch']}")
+
+          if seen_pairs != expected_pairs:
+              raise SystemExit(f"unexpected os/arch pairs: {sorted(seen_pairs)}")
+          if len(seen_triples) != 6 or len(seen_assets) != 6:
+              raise SystemExit("release target triples and assets must be unique")
+          print("release-targets.json valid: 6 unique targets")
+          PY
+
+  lint-test:
+    name: lint-test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15, windows-latest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - name: Install Rust
-        run: rustup toolchain install --profile minimal
-      - run: rustup component add clippy
-      - run: cargo clippy --workspace -- -D warnings
-
-  test:
-    name: test
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - name: Install Rust
-        run: rustup toolchain install --profile minimal
-      - run: cargo test --workspace
+      - name: Install Rust toolchain from rust-toolchain.toml
+        run: rustup toolchain install --profile minimal --component clippy --component rustfmt
+      - name: Cache cargo registry and build output
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: "."
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Test
+        run: cargo test --workspace --all-targets
 
   pages-lint:
     name: pages-lint
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Validate HTML
@@ -57,9 +117,10 @@ jobs:
   deny:
     name: deny
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - name: Install Rust
+      - name: Install Rust toolchain from rust-toolchain.toml
         run: rustup toolchain install --profile minimal
       - name: Install cargo-deny
         run: cargo install cargo-deny --locked
@@ -68,14 +129,16 @@ jobs:
   coverage:
     name: coverage
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - name: Install Rust
-        run: rustup toolchain install --profile minimal
+      - name: Install Rust toolchain from rust-toolchain.toml
+        run: rustup toolchain install --profile minimal --component llvm-tools-preview
       - name: Install LLVM coverage tooling
-        run: |
-          rustup component add llvm-tools-preview
-          cargo install cargo-llvm-cov --locked
+        run: cargo install cargo-llvm-cov --locked
+      # check-coverage.sh runs cargo llvm-cov exactly once, writes
+      # target/coverage/lcov.info, parses LF/LH for the global and enva-core
+      # floors, and enforces .coverage-thresholds without rewriting it.
       - name: Generate coverage report and enforce floors
         run: ./scripts/check-coverage.sh
       - name: Upload coverage reports
@@ -85,20 +148,46 @@ jobs:
           path: target/coverage/
           if-no-files-found: error
 
+  e2e:
+    name: e2e (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Install Rust toolchain from rust-toolchain.toml
+        run: rustup toolchain install --profile minimal
+      - name: Cache cargo registry and build output
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: "."
+      - name: Build release binary
+        run: cargo build --release --locked -p enva
+      - name: Run end-to-end suite
+        run: bash ./scripts/e2e.sh target/release/enva
+
   bench-compile:
     name: bench-compile
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - name: Install Rust
+      - name: Install Rust toolchain from rust-toolchain.toml
         run: rustup toolchain install --profile minimal
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: "."
       - run: cargo bench --workspace --no-run
 
   CI-status:
     name: CI status
     if: always()
-    needs: [fmt, clippy, test, pages-lint, deny, coverage, bench-compile]
+    needs: [fmt, lint-test, pages-lint, deny, coverage, bench-compile, e2e]
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Check required jobs
         env:
