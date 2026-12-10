@@ -1,0 +1,19 @@
+{
+  "name": "@yorha-agents/enva-darwin-x64",
+  "version": "2.0.0",
+  "description": "Enva native binary for macOS Intel",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/YoRHa-Agents/EnvA.git"
+  },
+  "os": [
+    "darwin"
+  ],
+  "cpu": [
+    "x64"
+  ],
+  "files": [
+    "bin/enva"
+  ]
+}

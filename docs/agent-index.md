@@ -1,242 +1,180 @@
-# Enva — Agent Reference Index
+# Enva — Agent Index
 
-Enva is an encrypted environment variable manager. It stores secrets in a local
-AES-256-GCM vault (Argon2id KDF) and injects them as env vars into applications.
-Single static binary, zero runtime dependencies.
+Machine-readable quick reference for automated agents. Everything below is the
+current shipped contract; for detail, follow the linked documents.
 
----
+## Identity
 
-## Reimplementation Base
+- Binary: `enva` (Rust, workspace crates `enva-core` + `enva`)
+- Vault: single encrypted JSON file, format `2.1`
+- Crypto: Argon2id KDF, AES-256-GCM values, HMAC-SHA256 file integrity
+- Web: embedded Axum server + single-file UI, loopback by default
+- No telemetry; no external services required at runtime
 
-- Enva keeps its product behavior and CLI words, but the current reimplementation
-  plan reuses `RustWebAppCommon` patterns for docs/site structure, Pages,
-  release/install/update-check contracts, and adapter boundaries.
-- Keep vault crypto, secret/app domain logic, web routes, and SSH sync flows in
-  Enva's `app_owned` layer instead of widening `common_core`.
-- If a reusable gap appears, record it in
-  `/home/agent/workspace/RustWebAppCommon/doc_auto/enva_gap_requirements.md`
-  before changing the common base.
-- The current web surfaces also share the same neutral shell language used by
-  `RustWebAppCommon`: centered `shell`, `masthead`, `topnav`, status cards, and
-  bordered panels. Embedded web keeps its product DOM and route behavior while
-  adopting the same token and typography system.
-- For tracked downstream adoption notes, use `docs/design/en/migration_adoption.md`
-  instead of relying on `.local/` task notes.
+## Commands
 
----
-
-## Install
-
-```bash
-# One-liner (Linux x86_64, Linux aarch64, macOS aarch64)
-curl -fsSL https://raw.githubusercontent.com/YoRHa-Agents/EnvA/main/scripts/install.sh | bash
-
-# From source
-cargo build --release && cp target/release/enva ~/.local/bin/
-
-# Verify
+```text
+enva                                  Start web UI (opens browser, reuses last port)
+enva <APP> [ARGS...]                  Launch app_path with injected env
+enva --cmd "<command>" <APP>          Inject env and run a shell command
+enva serve [-p N] [--host H] [--no-open]
+enva update [--version <tag>] [--force]
+enva vault init --vault <path>
+enva vault set <alias> -k <KEY> -V <VALUE> [-d desc] [-t tags]
+enva vault edit <alias> [--key K] [--value V] [--description D] [--tags T]
+enva vault get <alias>
+enva vault list [--app <name>]
+enva vault delete <alias> [--yes]
+enva vault assign <alias> --app <name> [--as <ENV_NAME>]
+enva vault unassign <alias> --app <name>
+enva vault export [--app <name>] [--format env|json|enva-json|yaml]
+enva vault import --from <file> [--format F] [--app <name>]
+enva vault deploy --to user@host:/path/vault.json [--ssh-port 22] [--ssh-key PATH] [--overwrite]
+enva vault sync-from --from user@host:/path/vault.json [--overwrite | --merge [--prefer-local | --prefer-remote]]
 enva vault self-test
 ```
 
-For installer validation reuse:
+## Global flags
 
-```bash
-ENVA_POST_INSTALL_HOOK='bash scripts/post_install_smoke.sh' bash scripts/install.sh
+```text
+--vault <PATH>          ENVA_VAULT_PATH      vault file
+--config <PATH>         ENVA_CONFIG          explicit config layer
+--env <NAME>            (none)               load .enva.<NAME>.yaml
+-P, --password <VALUE>  ENVA_PASSWORD        vault password
+--password-stdin        (none)               read password from stdin (preferred)
+--cmd <COMMAND>         (none)               run command with app env
+-q, --quiet             (none)
+-v, --verbose           (none)
 ```
 
----
+SSH flags: `--ssh-password` (`ENVA_SSH_PASSWORD`), `--ssh-passphrase`
+(`ENVA_SSH_PASSPHRASE`), `--ssh-key`.
 
-## Command Reference
+## Exit codes
 
-### Top-level
-
-| Command | Description | Interactive? |
-|---------|-------------|-------------|
-| `enva` | Start web UI (auto-opens browser; port from last used or config, default 8080) | No |
-| `enva <APP> [ARGS...]` | Launch configured `app_path` with forwarded args; if no args and no `app_path`, show the dry-run env list | Yes (password) |
-| `enva --cmd "<command>" <APP>` | Inject env vars and run an arbitrary shell command | Yes (password) |
-| `enva serve [--port N] [--host H] [--no-open]` | Start web UI (explicit alias; `--no-open` skips browser) | No |
-| `enva update [--version <tag>] [--force]` | Fetch the matching release asset, verify download size and any provided digest, then replace the installed binary (also available in web UI Settings) | No |
-
-### Vault management: `enva vault <subcommand>`
-
-| Subcommand | Syntax | Description | Interactive? |
-|------------|--------|-------------|-------------|
-| `init` | `enva vault init --vault <path>` | Create a new encrypted vault | Yes (set + confirm password) |
-| `set` | `enva vault set <alias> -k <KEY> -V <value> [-d desc] [-t tags]` | Add or update a secret | Yes (password) |
-| `edit` | `enva vault edit <alias> [--key K] [--value V] [--description D] [--tags T]` | Update individual fields of an existing secret | Yes (password) |
-| `get` | `enva vault get <alias>` | Decrypt and print secret value to stdout | Yes (password) |
-| `list` | `enva vault list [--app <name>]` | List secrets (optionally filtered by app) | Yes (password) |
-| `delete` | `enva vault delete <alias> [--yes]` | Delete a secret (`--yes` skips confirm) | Yes (password + confirm) |
-| `assign` | `enva vault assign <alias> --app <name> [--as <KEY>]` | Assign secret to app (auto-creates app) | Yes (password) |
-| `unassign` | `enva vault unassign <alias> --app <name>` | Remove secret from app | Yes (password) |
-| `export` | `enva vault export [--app <name>] [--format env\|json\|enva-json\|yaml]` | Export resolved secrets or portable bundles | Yes (password) |
-| `import` | `enva vault import --from <file> [--format env\|json\|enva-json\|yaml] [--app <name>]` | Import flat env/json files or portable bundles (`import-env` remains an alias) | Yes (password) |
-| `deploy` | `enva vault deploy --to user@host:/path/to/vault.json [--ssh-port 22] [--ssh-key ~/.ssh/id_ed25519] [--overwrite]` | Deploy the local vault to a remote path over SSH | Yes (password) |
-| `sync-from` | `enva vault sync-from --from user@host:/path/to/vault.json [--ssh-port 22] [--overwrite\|--merge] [--prefer-local\|--prefer-remote]` | Pull a remote vault, then overwrite or merge with local state | Yes (password) |
-| `self-test` | `enva vault self-test` | Verify crypto primitives work | No |
-
-### Global flags (all commands)
-
-| Flag | Env Var | Default | Description |
-|------|---------|---------|-------------|
-| `--vault <PATH>` | `ENVA_VAULT_PATH` | `~/.enva/vault.json` | Path to vault file |
-| `--config <PATH>` | `ENVA_CONFIG` | `~/.enva/config.yaml` | Path to config file |
-| `--env <name>` | — | unset | Load `.enva.<env>.yaml` as the highest project overlay |
-| `-P, --password <value>` | `ENVA_PASSWORD` | unset | Pass the vault password directly when interactive input is not desired |
-| `--password-stdin` | — | `false` | Read password from stdin (use this for non-interactive / CI) |
-| `-q, --quiet` | — | `false` | Suppress non-essential output |
-| `-v, --verbose` | — | `false` | Enable debug logging |
-
-> **For non-interactive use (CI, agents):** Always pass `--password-stdin` and
-> pipe the password. Example: `echo "$PW" | enva --password-stdin vault get my-secret`
-
----
-
-## Configuration
-
-### File locations (priority order, last wins)
-
-| Priority | Path | Scope |
-|----------|------|-------|
-| 1 (lowest) | `~/.enva/config.yaml` | Global user defaults |
-| 2 | XDG: `$XDG_CONFIG_HOME/enva/config.yaml` | Global (XDG fallback) |
-| 3 | `.enva.yaml` (walk up from cwd to home) | Project |
-| 4 | `.enva.<env>.yaml` (next to project config) | Environment overlay |
-| 5 | `--config <path>` CLI flag | Explicit override |
-| 6 (highest) | `ENVA_VAULT_PATH`, `ENVA_CONFIG`, `ENVA_APP` env vars | Environment |
-
-### Environment variables
-
-| Variable | Description |
-|----------|-------------|
-| `ENVA_VAULT_PATH` | Override vault file path |
-| `ENVA_CONFIG` | Override config file path |
-| `ENVA_CONFIG_DIR` | Override config directory |
-| `ENVA_APP` | Override default app name |
-
----
-
-## Agent Workflow Examples
-
-### 1. Initialize vault, add secret, inject into app
-
-```bash
-# Create vault (non-interactive)
-echo "my-vault-password" | enva --password-stdin vault init --vault ./project.vault.json
-
-# Add a secret
-echo "my-vault-password" | enva --password-stdin --vault ./project.vault.json \
-  vault set db-url -k DATABASE_URL -V "postgres://user:pass@localhost/mydb"
-
-# Assign to app
-echo "my-vault-password" | enva --password-stdin --vault ./project.vault.json \
-  vault assign db-url --app backend
-
-# Run with injection
-echo "my-vault-password" | enva --password-stdin --vault ./project.vault.json \
-  backend -- printenv DATABASE_URL
-# Output: postgres://user:pass@localhost/mydb
+```text
+0  success
+1  general error (invalid args, I/O, unsupported update platform, downgrade, init mismatch)
+2  authentication/HMAC/password failure
+3  alias or app not found
+4  update network/API failure
+5  update release not found
+6  update asset missing for platform
+7  update permission denied
+8  update verification failure
 ```
 
-### 2. CI pipeline with `--password-stdin`
+## Web API
 
-```bash
-export ENVA_VAULT_PATH="./secrets/ci.vault.json"
+Base URL `http://127.0.0.1:8080/api`; errors are `{"error":"..."}`; auth is
+`Authorization: Bearer <jwt>` except public endpoints.
 
-# All commands read password from VAULT_PW variable
-echo "$VAULT_PW" | enva --password-stdin backend -- ./run-tests.sh
-echo "$VAULT_PW" | enva --password-stdin backend -- ./deploy.sh
+```text
+POST   /auth/login              public   {"password","vault_path"?} -> {"token","expires_in","vault_path"}
+POST   /auth/logout             auth
+GET    /version                 public
+GET    /update/check            auth
+POST   /update/apply            auth     {"version"?,"force"?}
+POST   /paths/resolve           public   {"kind":"vault"|"app","path"} -> {"resolved_path"}
+GET    /session/settings        public
+PUT    /session/settings        auth     {"vault_path"}
+POST   /vault/init              public   {"password","vault_path"?}
+GET    /secrets                 auth     ?app=<name>
+GET    /secrets/export          auth     ?app=<name>&format=env|json|enva-json|yaml
+POST   /secrets/export          auth     {"scope":"all"|<app>,"aliases"?[],"format"} -> raw text
+POST   /secrets/import          auth     multipart: file, format?, app?
+GET    /secrets/{alias}         auth     ?reveal=true
+PUT    /secrets/{alias}         auth     {"key","value","description"?,"tags"?}
+PATCH  /secrets/{alias}         auth     {"alias"?,"key"?,"value"?,"description"?,"tags"?}
+DELETE /secrets/{alias}         auth
+GET    /apps                    auth
+POST   /apps                    auth     {"name","description"?,"app_path"?}
+PUT    /apps/{app}              auth     {"name"?,"description"?,"app_path"?}
+DELETE /apps/{app}              auth
+GET    /apps/{app}/secrets      auth
+PUT    /apps/{app}/secrets      auth     {"secrets":[],"overrides":{}}
+PUT    /apps/{app}/secrets/order auth    {"secrets":[]}
+DELETE /apps/{app}/secrets/{alias} auth
+GET    /ssh/hosts               auth
+POST   /ssh/hosts               auth     {"alias","hostname","user","port"?,"identity_file"?}
+PUT    /ssh/hosts/{alias}       auth
+DELETE /ssh/hosts/{alias}       auth
+POST   /ssh/refresh             auth
+POST   /ssh/remote-preview      auth     {"host_alias","remote_path","remote_password","reveal"?}
+POST   /ssh/selective-deploy    auth     {"host_alias","remote_path","selected_secrets","selected_apps","include_bindings"}
+POST   /ssh/selective-sync      auth     same as selective-deploy
+POST   /ssh/sync-preview        auth     {"host_alias","remote_path"} -> VaultDiff
+POST   /ssh/sync-merge          auth     {"host_alias","remote_path","resolutions":[{"choice":"KeepLocal|KeepRemote|KeepBoth","target":{"kind":"secret"|"app","name":"..."}}]}
+POST   /ssh/deploy              auth     {"host_alias","remote_path","overwrite"}
+POST   /ssh/sync-from           auth     {"host_alias","remote_path","overwrite"}
 ```
 
-### 3. Dry-run: inspect injected variables
+Auth: HS256 JWT signed with a per-process random secret; `exp` =
+`web.session_timeout` (default 1800s); token bound to vault path; login rate
+limit 5 failures / 300s per peer address. One session per server process; the
+vault is loaded once at login and the store is cached (reloaded on file
+mtime/size change).
 
-```bash
-echo "my-vault-password" | enva --password-stdin --vault ./project.vault.json backend
-# Output:
-#   Environment variables for app 'backend':
-#     DATABASE_URL=<redacted>
-#     REDIS_URL=<redacted>
-#
-#   Run an arbitrary command with: enva --cmd "<command>" backend
-#   Tip: set app_path to launch directly with: enva backend [ARGS...]
+## Configuration keys
+
+```text
+vault_path
+defaults.kdf.algorithm | memory_cost | time_cost | parallelism
+web.host | port | session_timeout
+logging.level
+apps.<name>.description | app_path | override_system
 ```
 
-### 4. Start web configuration UI
+Layers (later wins): global (`$ENVA_CONFIG_DIR/config.yaml` or
+`~/.enva/config.yaml` / XDG fallback) → discovered `.enva.yaml` →
+`.enva.<env>.yaml` → `--config` → `ENVA_VAULT_PATH`.
 
-```bash
-enva                              # auto-opens browser; uses last port or config default
-enva serve --port 3000            # custom port, opens browser
-enva serve --port 3000 --no-open  # custom port, no browser
-```
+## Vault format 2.1 (summary)
 
-### 5. Import from .env file
-
-```bash
-echo "my-vault-password" | enva --password-stdin --vault ./project.vault.json \
-  vault import --from .env --app backend
-
-# Verify import
-echo "my-vault-password" | enva --password-stdin --vault ./project.vault.json \
-  vault list --app backend
-```
-
----
-
-## Vault Format (v2.0)
-
-Single JSON file with three sections:
-
-```
+```json
 {
-  "_meta": {
-    "format_version": "2.0",
-    "kdf": { "algorithm": "argon2id", "memory_cost": 65536, "time_cost": 3, "parallelism": 4 },
-    "salt": "<base64>",
-    "hmac": "<base64>",
-    "created_at": "ISO8601",
-    "updated_at": "ISO8601"
-  },
-  "secrets": {
-    "<alias>": {
-      "key": "<ENV_VAR_NAME>",
-      "value": "ENC[AES256_GCM,data:<b64>,iv:<b64>,tag:<b64>,type:str]",
-      "description": "...",
-      "tags": ["..."]
-    }
-  },
-  "apps": {
-    "<app_name>": {
-      "secrets": ["<alias1>", "<alias2>"],
-      "overrides": { "<alias>": "<CUSTOM_KEY>" }
-    }
-  }
+  "_meta": {"format_version":"2.1","kdf":{"algorithm":"argon2id","memory_cost":65536,"time_cost":3,"parallelism":4},"salt":"b64-32B","hmac":"b64-32B","created_at":"RFC3339","updated_at":"RFC3339","created_by":"user@host"},
+  "secrets": {"<alias>": {"id":"sec_<32hex>","key":"ENV_NAME","value":"ENC[AES256_GCM,data:…,iv:…,tag:…,type:str]","description":"","tags":[],"created_at":"…","updated_at":"…"}},
+  "apps": {"<name>": {"id":"app_<32hex>","description":"","app_path":"","secrets":["sec_…"],"overrides":{"sec_…":"ENV_NAME"}}}
 }
 ```
 
-- `_meta.kdf`: self-describing KDF parameters (no external config needed to decrypt)
-- `secrets.<alias>.value`: AES-256-GCM ciphertext in SOPS-like `ENC[...]` format
-- `apps.<app>.overrides`: optional alias → custom env var name mapping
+- Aliases `^[a-z0-9][a-z0-9_-]{0,62}$`; app names `^[a-z][a-z0-9_-]{0,63}$`.
+- Secret values: AES-256-GCM, 12-byte random IV, 16-byte tag, AAD
+  `secrets:<alias>`.
+- Canonical HMAC input: sorted `key=value` lines joined by `\n` covering
+  `_meta` format/KDF fields plus secret id/key/value/description/sorted tags and
+  app id/sorted refs/description/app_path/overrides. Excludes `_meta.hmac`,
+  salt, and timestamps. HMAC tag stored Base64 in `_meta.hmac`; verified before
+  decryption.
+- 2.0 files are migrated in memory on load (ids generated, app refs normalized
+  to ids) and written as 2.1 on the next save.
 
----
+## Invariants for automated contributors
 
-## Error Reference
+- Never weaken crypto defaults, HMAC coverage, or format compatibility without a
+  format-version bump and KAT update.
+- Keep the canonical HMAC byte sequence stable; KATs live in
+  `crates/enva-core/tests/vault_format_kat.rs` and
+  `crates/enva-core/tests/crypto_known_answers.rs`.
+- Keep release asset names in sync with `release-targets.json`,
+  `scripts/install.sh`, `scripts/install.ps1`, and npm platform packages.
+- Do not commit vault files, passwords, tokens, or generated build output.
+- Docs/config/site describe only implemented behavior; no upstream-base
+  alignment notes.
 
-| Error Message | Cause | Fix |
-|---------------|-------|-----|
-| `alias not found: <x>` | Secret alias doesn't exist in vault | Check alias with `enva vault list` |
-| `app not found: <x>` | App doesn't exist (only for `unassign`, `export`) | Use `enva vault assign` first (auto-creates app) |
-| `wrong password` | Incorrect vault password provided | Re-enter password or check `--password-stdin` input |
-| `vault file not found` | Vault path doesn't resolve to a file | Check `--vault` flag, `ENVA_VAULT_PATH`, or config |
-| `HMAC verification failed` | Vault file was tampered with or corrupted | Restore from backup; do not modify vault JSON manually |
-| `Passwords do not match` | Init confirm password didn't match | Re-run `enva vault init` |
-| `Permission denied` | Can't read/write vault file | Check file permissions |
+## Verification commands
 
----
-
-## Crate Structure
-
+```bash
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace --all-targets
+cargo deny check
+./scripts/check-coverage.sh
+cargo bench --workspace --no-run
 ```
-enva-core   (library)   AES-256-GCM, Argon2id, HMAC-SHA256, vault crypto, types, store trait
-enva        (binary)    CLI (clap), config loader, web UI (Axum + rust-embed)
-```
+
+See [README.md](../README.md), [architecture.md](architecture.md),
+[vault-format.md](vault-format.md), [cli.md](cli.md), [api.md](api.md),
+[configuration.md](configuration.md), [deployment.md](deployment.md),
+[performance.md](performance.md), and [security.md](security.md).

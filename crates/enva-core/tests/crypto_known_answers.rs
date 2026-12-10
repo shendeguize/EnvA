@@ -7,13 +7,10 @@
 //! these passing; if one fails, the upgrade is format-breaking and needs a
 //! vault migration rather than a version bump.
 
-use enva_core::crypto::SecretsCrypto;
 use enva_core::vault_crypto;
-use secrecy::SecretString;
 
 const KAT_PASSWORD: &str = "kat-password-2026";
 const KAT_ALIAS: &str = "kat-alias";
-const KAT_MASTER_KEY: &str = "a]32-byte-test-master-key-value!";
 
 const ARGON2_ENC_KEY: &str = "90018db7945dbe3e6b43d3de135b8d724b8263c573d336ac8c1663eec0b3af04";
 const ARGON2_HMAC_KEY: &str = "bee9706f43f55c40ab6233636c9144f0effae731571e8ac2030899dcd77094ef";
@@ -23,10 +20,6 @@ const VAULT_PLAINTEXT: &str = "postgres://u:p@db:5432/app";
 
 const HMAC_DATA: &[u8] = b"canonical vault bytes";
 const HMAC_EXPECTED: &str = "b866685495cb8a49bc777f32c1143a05a725c2ae5c188daf4cd9e55491e44944";
-
-const HKDF_PAYLOAD: &str = "91454c996b3ead0ea609a11f691c2989a626838719f3fa8055606e7d59fcaf4de0854537f4f859f50c8da2bdb81b831fc481c816e6";
-const HKDF_SALT: &str = "17c79769758ed57356003fe13de1b4035d7834bdd7cba8be2749e848572bae79";
-const HKDF_PLAINTEXT: &[u8] = b"hkdf known answer payload";
 
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
@@ -77,20 +70,10 @@ fn hmac_sha256_is_stable() {
     assert!(vault_crypto::verify_hmac(&hmac_key, HMAC_DATA, &unhex(HMAC_EXPECTED)).unwrap());
 }
 
-/// The HKDF-SHA256 engine used for key-material-derived secrets must keep
-/// reading payloads written by earlier releases.
+/// A valid tag must not verify against different bytes.
 #[test]
-fn hkdf_payload_from_previous_release_decrypts() {
-    let crypto = SecretsCrypto::new(SecretString::from(KAT_MASTER_KEY.to_owned())).unwrap();
-    let decrypted = crypto
-        .decrypt(&unhex(HKDF_PAYLOAD), &unhex(HKDF_SALT))
-        .unwrap();
-    assert_eq!(decrypted, HKDF_PLAINTEXT);
-}
-
-#[test]
-fn hkdf_payload_still_rejects_a_mismatched_salt() {
-    let crypto = SecretsCrypto::new(SecretString::from(KAT_MASTER_KEY.to_owned())).unwrap();
-    let wrong_salt = vec![7u8; vault_crypto::SALT_SIZE];
-    assert!(crypto.decrypt(&unhex(HKDF_PAYLOAD), &wrong_salt).is_err());
+fn hmac_sha256_rejects_tampered_input() {
+    let (_, hmac_key) = vault_crypto::derive_key(KAT_PASSWORD, &kat_salt(), 1024, 2, 1).unwrap();
+    let expected = unhex(HMAC_EXPECTED);
+    assert!(!vault_crypto::verify_hmac(&hmac_key, b"tampered vault bytes", &expected).unwrap());
 }

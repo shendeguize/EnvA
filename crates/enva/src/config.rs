@@ -1,199 +1,263 @@
-//! Five-layer YAML config merge for Enva.
+//! Layered YAML configuration.
+//!
+//! Resolution order (later layers win):
+//! 1. built-in defaults
+//! 2. `~/.enva/config.yaml` (or `$ENVA_CONFIG_DIR/config.yaml`, or XDG)
+//! 3. project `.enva.yaml` found by walking up from the current directory
+//! 4. project environment overlay `.enva.<env>.yaml`
+//! 5. `--config <PATH>`
+//! 6. `ENVA_VAULT_PATH`
+//!
+//! Each layer is parsed as an overlay of optional fields. This keeps explicit
+//! values equal to the built-in defaults from being mistaken for "unset".
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
 use crate::paths;
+use crate::vault::KdfParams;
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+/// Fully resolved configuration.
+#[derive(Debug, Clone)]
 pub struct Config {
-    #[serde(default = "default_version")]
-    pub version: String,
-    #[serde(default)]
-    pub defaults: Defaults,
-    #[serde(default)]
-    pub shell: ShellConfig,
-    #[serde(default)]
-    pub web: WebConfig,
-    #[serde(default)]
-    pub logging: LoggingConfig,
-    #[serde(default)]
     pub vault_path: Option<String>,
-    #[serde(default)]
-    pub default_app: Option<String>,
-    #[serde(default)]
+    pub defaults: Defaults,
+    pub web: WebConfig,
+    pub logging: LoggingConfig,
     pub apps: BTreeMap<String, AppConfig>,
 }
 
-fn default_version() -> String {
-    "1".into()
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone)]
 pub struct Defaults {
-    #[serde(default = "default_vault_path")]
-    pub vault_path: String,
-    #[serde(default = "default_timeout")]
-    pub password_timeout: u64,
-    #[serde(default = "default_cache")]
-    pub password_cache: String,
-    #[serde(default)]
     pub kdf: KdfConfig,
 }
 
-fn default_vault_path() -> String {
-    "~/.enva/vault.json".into()
-}
-fn default_timeout() -> u64 {
-    300
-}
-fn default_cache() -> String {
-    "memory".into()
-}
-
-impl Default for Defaults {
-    fn default() -> Self {
-        Self {
-            vault_path: default_vault_path(),
-            password_timeout: default_timeout(),
-            password_cache: default_cache(),
-            kdf: KdfConfig::default(),
-        }
-    }
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone)]
 pub struct KdfConfig {
-    #[serde(default = "default_algorithm")]
     pub algorithm: String,
-    #[serde(default = "default_memory")]
     pub memory_cost: u32,
-    #[serde(default = "default_time")]
     pub time_cost: u32,
-    #[serde(default = "default_parallelism")]
     pub parallelism: u32,
-}
-
-fn default_algorithm() -> String {
-    "argon2id".into()
-}
-fn default_memory() -> u32 {
-    65536
-}
-fn default_time() -> u32 {
-    3
-}
-fn default_parallelism() -> u32 {
-    4
 }
 
 impl Default for KdfConfig {
     fn default() -> Self {
         Self {
-            algorithm: default_algorithm(),
-            memory_cost: default_memory(),
-            time_cost: default_time(),
-            parallelism: default_parallelism(),
+            algorithm: "argon2id".into(),
+            memory_cost: 65536,
+            time_cost: 3,
+            parallelism: 4,
         }
     }
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-pub struct ShellConfig {
-    #[serde(default)]
-    pub default_mode: Option<String>,
-    #[serde(default)]
-    pub auto_inject: bool,
-    #[serde(default = "default_true")]
-    pub history_protection: bool,
+impl KdfConfig {
+    /// Converts the configured KDF parameters into vault parameters.
+    ///
+    /// Only `argon2id` is supported; parameters are validated against the
+    /// loader's minimum so a new vault can always be reopened.
+    pub fn to_vault_params(&self) -> Result<KdfParams, String> {
+        if !self.algorithm.eq_ignore_ascii_case("argon2id") {
+            return Err(format!(
+                "unsupported KDF algorithm '{}': only argon2id is supported",
+                self.algorithm
+            ));
+        }
+        if self.memory_cost < 8192 {
+            return Err(format!(
+                "kdf.memory_cost {} is below the minimum 8192",
+                self.memory_cost
+            ));
+        }
+        if self.time_cost == 0 {
+            return Err("kdf.time_cost must be at least 1".into());
+        }
+        if self.parallelism == 0 {
+            return Err("kdf.parallelism must be at least 1".into());
+        }
+        Ok(KdfParams {
+            algorithm: "argon2id".into(),
+            memory_cost: self.memory_cost,
+            time_cost: self.time_cost,
+            parallelism: self.parallelism,
+        })
+    }
 }
 
-fn default_true() -> bool {
-    true
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone)]
 pub struct WebConfig {
-    #[serde(default = "default_host")]
     pub host: String,
-    #[serde(default = "default_port")]
     pub port: u16,
-    #[serde(default = "default_timeout_web")]
     pub session_timeout: u64,
-}
-
-fn default_host() -> String {
-    "127.0.0.1".into()
-}
-fn default_port() -> u16 {
-    8080
-}
-fn default_timeout_web() -> u64 {
-    1800
 }
 
 impl Default for WebConfig {
     fn default() -> Self {
         Self {
-            host: default_host(),
-            port: default_port(),
-            session_timeout: default_timeout_web(),
+            host: "127.0.0.1".into(),
+            port: 8080,
+            session_timeout: 1800,
         }
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone)]
 pub struct LoggingConfig {
-    #[serde(default = "default_level")]
     pub level: String,
-    #[serde(default)]
-    pub audit_file: Option<String>,
-    #[serde(default = "default_true")]
-    pub redact_values: bool,
-}
-
-fn default_level() -> String {
-    "warning".into()
 }
 
 impl Default for LoggingConfig {
     fn default() -> Self {
         Self {
-            level: default_level(),
-            audit_file: None,
-            redact_values: true,
+            level: "warn".into(),
         }
     }
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default)]
 pub struct AppConfig {
-    #[serde(default)]
     pub description: String,
-    #[serde(default)]
     pub app_path: String,
-    #[serde(default)]
-    pub secrets: Vec<String>,
-    #[serde(default)]
-    pub overrides: BTreeMap<String, String>,
-    #[serde(default)]
     pub override_system: bool,
 }
 
 impl Default for Config {
     fn default() -> Self {
         Self {
-            version: default_version(),
-            defaults: Defaults::default(),
-            shell: ShellConfig::default(),
+            vault_path: None,
+            defaults: Defaults {
+                kdf: KdfConfig::default(),
+            },
             web: WebConfig::default(),
             logging: LoggingConfig::default(),
-            vault_path: None,
-            default_app: None,
             apps: BTreeMap::new(),
         }
+    }
+}
+
+/// One optional overlay layer parsed from a YAML file.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+struct ConfigLayer {
+    vault_path: Option<String>,
+    defaults: Option<DefaultsLayer>,
+    web: Option<WebLayer>,
+    logging: Option<LoggingLayer>,
+    apps: Option<BTreeMap<String, AppLayer>>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+struct DefaultsLayer {
+    kdf: Option<KdfLayer>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+struct KdfLayer {
+    algorithm: Option<String>,
+    memory_cost: Option<u32>,
+    time_cost: Option<u32>,
+    parallelism: Option<u32>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+struct WebLayer {
+    host: Option<String>,
+    port: Option<u16>,
+    session_timeout: Option<u64>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+struct LoggingLayer {
+    level: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+struct AppLayer {
+    description: Option<String>,
+    app_path: Option<String>,
+    override_system: Option<bool>,
+}
+
+impl Config {
+    fn apply_layer(&mut self, layer: ConfigLayer) {
+        if let Some(vault_path) = layer.vault_path.filter(|value| !value.trim().is_empty()) {
+            self.vault_path = Some(vault_path);
+        }
+
+        if let Some(defaults) = layer.defaults {
+            if let Some(kdf) = defaults.kdf {
+                if let Some(value) = kdf.algorithm {
+                    self.defaults.kdf.algorithm = value;
+                }
+                if let Some(value) = kdf.memory_cost {
+                    self.defaults.kdf.memory_cost = value;
+                }
+                if let Some(value) = kdf.time_cost {
+                    self.defaults.kdf.time_cost = value;
+                }
+                if let Some(value) = kdf.parallelism {
+                    self.defaults.kdf.parallelism = value;
+                }
+            }
+        }
+
+        if let Some(web) = layer.web {
+            if let Some(value) = web.host.filter(|value| !value.trim().is_empty()) {
+                self.web.host = value;
+            }
+            if let Some(value) = web.port {
+                self.web.port = value;
+            }
+            if let Some(value) = web.session_timeout {
+                self.web.session_timeout = value;
+            }
+        }
+
+        if let Some(logging) = layer.logging {
+            if let Some(value) = logging.level.filter(|value| !value.trim().is_empty()) {
+                self.logging.level = value;
+            }
+        }
+
+        if let Some(apps) = layer.apps {
+            for (name, overlay) in apps {
+                let app = self.apps.entry(name).or_default();
+                if let Some(value) = overlay.description {
+                    app.description = value;
+                }
+                if let Some(value) = overlay.app_path {
+                    app.app_path = value;
+                }
+                if let Some(value) = overlay.override_system {
+                    app.override_system = value;
+                }
+            }
+        }
+    }
+
+    pub fn resolve_vault_path(&self) -> Result<String, paths::PathResolutionError> {
+        let raw = self
+            .vault_path
+            .as_deref()
+            .unwrap_or_else(|| paths::default_vault_path());
+        paths::resolve_vault_path(raw)
+    }
+
+    pub fn resolve_app_path(
+        &self,
+        app: &str,
+    ) -> Result<Option<String>, paths::PathResolutionError> {
+        let Some(app_cfg) = self.apps.get(app) else {
+            return Ok(None);
+        };
+        paths::resolve_optional_app_path(&app_cfg.app_path)
     }
 }
 
@@ -204,40 +268,39 @@ impl ConfigLoader {
         let mut config = Config::default();
 
         if let Some(global) = Self::load_yaml(&Self::global_config_path()) {
-            config = Config::merge(config, global);
+            config.apply_layer(global);
         }
 
         if let Some(project_path) = Self::discover_project_config() {
             if let Some(project) = Self::load_yaml(&project_path) {
-                config = Config::merge(config, project);
+                config.apply_layer(project);
             }
-            if let Some(env) = env_name {
+            if let Some(env) = env_name.filter(|value| !value.trim().is_empty()) {
                 let env_path = project_path.with_file_name(format!(".enva.{env}.yaml"));
-                if let Some(env_cfg) = Self::load_yaml(&env_path) {
-                    config = Config::merge(config, env_cfg);
+                if let Some(overlay) = Self::load_yaml(&env_path) {
+                    config.apply_layer(overlay);
                 }
             }
         }
 
-        if let Some(p) = config_path {
-            if let Some(custom) = Self::load_yaml(&PathBuf::from(p)) {
-                config = Config::merge(config, custom);
+        if let Some(path) = config_path {
+            if let Some(custom) = Self::load_yaml(&PathBuf::from(path)) {
+                config.apply_layer(custom);
             }
         }
 
-        if let Ok(vp) = std::env::var("ENVA_VAULT_PATH") {
-            config.vault_path = Some(vp);
-        }
-        if let Ok(app) = std::env::var("ENVA_APP") {
-            config.default_app = Some(app);
+        if let Ok(vault_path) = std::env::var("ENVA_VAULT_PATH") {
+            if !vault_path.trim().is_empty() {
+                config.vault_path = Some(vault_path);
+            }
         }
 
         config
     }
 
     fn global_config_path() -> PathBuf {
-        if let Ok(p) = std::env::var("ENVA_CONFIG_DIR") {
-            return PathBuf::from(p).join("config.yaml");
+        if let Ok(dir) = std::env::var("ENVA_CONFIG_DIR") {
+            return PathBuf::from(dir).join("config.yaml");
         }
         let home = dirs::home_dir().unwrap_or_else(|| PathBuf::from("."));
         let enva_dir = home.join(".enva");
@@ -268,112 +331,15 @@ impl ConfigLoader {
         None
     }
 
-    fn load_yaml(path: &Path) -> Option<Config> {
+    fn load_yaml(path: &Path) -> Option<ConfigLayer> {
         let content = std::fs::read_to_string(path).ok()?;
-        match serde_yaml::from_str(&content) {
-            Ok(cfg) => Some(cfg),
-            Err(e) => {
-                tracing::warn!("failed to parse config {}: {}", path.display(), e);
+        match serde_norway::from_str(&content) {
+            Ok(layer) => Some(layer),
+            Err(error) => {
+                tracing::warn!("failed to parse config {}: {error}", path.display());
                 None
             }
         }
-    }
-
-    fn merge(base: Config, overlay: Config) -> Config {
-        let defaults_changed_vault = overlay.defaults.vault_path != default_vault_path();
-        let defaults_changed_timeout = overlay.defaults.password_timeout != default_timeout();
-        let defaults_changed_cache = overlay.defaults.password_cache != default_cache();
-        let defaults_changed_kdf = overlay.defaults.kdf.algorithm != default_algorithm()
-            || overlay.defaults.kdf.memory_cost != default_memory()
-            || overlay.defaults.kdf.time_cost != default_time()
-            || overlay.defaults.kdf.parallelism != default_parallelism();
-
-        Config {
-            version: if overlay.version != "1" {
-                overlay.version
-            } else {
-                base.version
-            },
-            defaults: Defaults {
-                vault_path: if defaults_changed_vault {
-                    overlay.defaults.vault_path
-                } else {
-                    base.defaults.vault_path
-                },
-                password_timeout: if defaults_changed_timeout {
-                    overlay.defaults.password_timeout
-                } else {
-                    base.defaults.password_timeout
-                },
-                password_cache: if defaults_changed_cache {
-                    overlay.defaults.password_cache
-                } else {
-                    base.defaults.password_cache
-                },
-                kdf: if defaults_changed_kdf {
-                    overlay.defaults.kdf
-                } else {
-                    base.defaults.kdf
-                },
-            },
-            shell: if overlay.shell.default_mode.is_some() || overlay.shell.auto_inject {
-                overlay.shell
-            } else {
-                base.shell
-            },
-            web: if overlay.web.host != default_host()
-                || overlay.web.port != default_port()
-                || overlay.web.session_timeout != default_timeout_web()
-            {
-                overlay.web
-            } else {
-                base.web
-            },
-            logging: if overlay.logging.level != default_level()
-                || overlay.logging.audit_file.is_some()
-            {
-                overlay.logging
-            } else {
-                base.logging
-            },
-            vault_path: overlay
-                .vault_path
-                .filter(|s| !s.is_empty())
-                .or(base.vault_path),
-            default_app: overlay
-                .default_app
-                .filter(|s| !s.is_empty())
-                .or(base.default_app),
-            apps: {
-                let mut merged = base.apps;
-                merged.extend(overlay.apps);
-                merged
-            },
-        }
-    }
-}
-
-impl Config {
-    pub fn merge(base: Config, overlay: Config) -> Config {
-        ConfigLoader::merge(base, overlay)
-    }
-
-    pub fn resolve_vault_path(&self) -> Result<String, paths::PathResolutionError> {
-        let raw = self
-            .vault_path
-            .as_deref()
-            .unwrap_or(&self.defaults.vault_path);
-        paths::resolve_vault_path(raw)
-    }
-
-    pub fn resolve_app_path(
-        &self,
-        app: &str,
-    ) -> Result<Option<String>, paths::PathResolutionError> {
-        let Some(app_cfg) = self.apps.get(app) else {
-            return Ok(None);
-        };
-        paths::resolve_optional_app_path(&app_cfg.app_path)
     }
 }
 
@@ -384,43 +350,135 @@ mod tests {
     #[test]
     fn default_config_has_expected_values() {
         let cfg = Config::default();
-        assert_eq!(cfg.version, "1");
-        assert!(cfg.defaults.vault_path.contains(".enva"));
-        assert_eq!(cfg.defaults.password_timeout, 300);
-        assert_eq!(cfg.defaults.password_cache, "memory");
-        assert_eq!(cfg.web.port, 8080);
+        assert!(cfg.vault_path.is_none());
+        assert_eq!(cfg.defaults.kdf.algorithm, "argon2id");
+        assert_eq!(cfg.defaults.kdf.memory_cost, 65536);
         assert_eq!(cfg.web.host, "127.0.0.1");
+        assert_eq!(cfg.web.port, 8080);
+        assert_eq!(cfg.web.session_timeout, 1800);
+        assert_eq!(cfg.logging.level, "warn");
         assert!(cfg.apps.is_empty());
     }
 
     #[test]
-    fn merge_empty_vault_path_falls_back() {
-        let base = Config {
-            vault_path: Some("~/.enva/vault.json".into()),
-            ..Config::default()
-        };
-        let overlay = Config {
-            vault_path: Some("".into()),
-            ..Config::default()
-        };
-        let merged = Config::merge(base, overlay);
-        assert_eq!(merged.vault_path, Some("~/.enva/vault.json".into()));
+    fn kdf_defaults_convert_to_vault_params() {
+        let params = KdfConfig::default().to_vault_params().unwrap();
+        assert_eq!(params.memory_cost, 65536);
+        assert_eq!(params.time_cost, 3);
+        assert_eq!(params.parallelism, 4);
     }
 
     #[test]
-    fn resolve_vault_path_expands_tilde() {
+    fn kdf_rejects_unsupported_algorithm() {
+        let kdf = KdfConfig {
+            algorithm: "scrypt".into(),
+            ..KdfConfig::default()
+        };
+        assert!(kdf.to_vault_params().is_err());
+    }
+
+    #[test]
+    fn kdf_rejects_low_memory_cost() {
+        let kdf = KdfConfig {
+            memory_cost: 1024,
+            ..KdfConfig::default()
+        };
+        assert!(kdf.to_vault_params().is_err());
+    }
+
+    #[test]
+    fn layer_merge_preserves_explicit_default_values() {
+        let mut config = Config::default();
+        config.apply_layer(ConfigLayer {
+            web: Some(WebLayer {
+                host: Some("127.0.0.1".into()),
+                port: Some(8080),
+                session_timeout: Some(60),
+            }),
+            ..ConfigLayer::default()
+        });
+        assert_eq!(config.web.host, "127.0.0.1");
+        assert_eq!(config.web.port, 8080);
+        assert_eq!(config.web.session_timeout, 60);
+    }
+
+    #[test]
+    fn layer_merge_deep_merges_apps() {
+        let mut config = Config::default();
+        config.apply_layer(ConfigLayer {
+            apps: Some(BTreeMap::from([(
+                "backend".to_string(),
+                AppLayer {
+                    description: Some("Backend".into()),
+                    app_path: Some("./bin/backend".into()),
+                    ..AppLayer::default()
+                },
+            )])),
+            ..ConfigLayer::default()
+        });
+        config.apply_layer(ConfigLayer {
+            apps: Some(BTreeMap::from([(
+                "backend".to_string(),
+                AppLayer {
+                    override_system: Some(true),
+                    ..AppLayer::default()
+                },
+            )])),
+            ..ConfigLayer::default()
+        });
+
+        let app = &config.apps["backend"];
+        assert_eq!(app.description, "Backend");
+        assert_eq!(app.app_path, "./bin/backend");
+        assert!(app.override_system);
+    }
+
+    #[test]
+    fn removed_config_fields_are_ignored() {
+        let layer: ConfigLayer = serde_norway::from_str(
+            "version: '1'\ndefault_app: legacy\nshell:\n  auto_inject: true\nlogging:\n  audit_file: /tmp/a.log\n  level: info\n",
+        )
+        .unwrap();
+        let mut config = Config::default();
+        config.apply_layer(layer);
+        assert_eq!(config.logging.level, "info");
+        assert!(config.vault_path.is_none());
+    }
+
+    #[test]
+    fn env_var_overrides_vault_path() {
+        let _lock = paths::process_lock()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        std::env::set_var("ENVA_VAULT_PATH", "/env/override.json");
+        let cfg = ConfigLoader::load(None, None);
+        std::env::remove_var("ENVA_VAULT_PATH");
+        assert_eq!(cfg.vault_path.as_deref(), Some("/env/override.json"));
+    }
+
+    #[test]
+    fn load_with_explicit_config_path() {
+        let _lock = paths::process_lock()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let tmp = tempfile::tempdir().unwrap();
+        let cfg_path = tmp.path().join("custom.yaml");
+        std::fs::write(
+            &cfg_path,
+            "vault_path: /custom/vault.json\nweb:\n  session_timeout: 42\n",
+        )
+        .unwrap();
+        let cfg = ConfigLoader::load(Some(cfg_path.to_str().unwrap()), None);
+        assert_eq!(cfg.vault_path.as_deref(), Some("/custom/vault.json"));
+        assert_eq!(cfg.web.session_timeout, 42);
+    }
+
+    #[test]
+    fn resolve_vault_path_uses_default_when_unset() {
         let cfg = Config::default();
         let resolved = cfg.resolve_vault_path().unwrap();
         assert!(!resolved.contains('~'));
-        assert!(resolved.contains(".enva"));
-        assert!(resolved.contains("vault.json"));
-    }
-
-    #[test]
-    fn resolve_vault_path_uses_override() {
-        let mut cfg = Config::default();
-        cfg.vault_path = Some("/tmp/my-vault.json".to_owned());
-        assert_eq!(cfg.resolve_vault_path().unwrap(), "/tmp/my-vault.json");
+        assert!(resolved.ends_with("vault.json"));
     }
 
     #[test]
@@ -439,74 +497,8 @@ mod tests {
                 ..AppConfig::default()
             },
         );
-
         let resolved = cfg.resolve_app_path("backend").unwrap().unwrap();
-        assert!(resolved.ends_with("/./bin/backend"));
-    }
-
-    #[test]
-    fn load_with_no_files_returns_defaults() {
-        let cfg = ConfigLoader::load(None, None);
-        assert_eq!(cfg.version, "1");
-        assert!(cfg.defaults.vault_path.contains(".enva"));
-    }
-
-    #[test]
-    fn load_with_explicit_config_path() {
-        let _lock = paths::process_lock()
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
-        let tmp = tempfile::tempdir().unwrap();
-        let cfg_path = tmp.path().join("custom.yaml");
-        std::fs::write(
-            &cfg_path,
-            "vault_path: /custom/vault.json\ndefault_app: myapp\n",
-        )
-        .unwrap();
-        let cfg = ConfigLoader::load(Some(cfg_path.to_str().unwrap()), None);
-        assert_eq!(cfg.vault_path, Some("/custom/vault.json".to_owned()));
-        assert_eq!(cfg.default_app, Some("myapp".to_owned()));
-    }
-
-    #[test]
-    fn env_var_overrides_vault_path() {
-        let _lock = paths::process_lock()
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
-        std::env::set_var("ENVA_VAULT_PATH", "/env/override.json");
-        let cfg = ConfigLoader::load(None, None);
-        std::env::remove_var("ENVA_VAULT_PATH");
-        assert_eq!(cfg.vault_path, Some("/env/override.json".to_owned()));
-    }
-
-    #[test]
-    fn env_var_overrides_app() {
-        let _lock = paths::process_lock()
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
-        std::env::set_var("ENVA_APP", "from-env");
-        let cfg = ConfigLoader::load(None, None);
-        std::env::remove_var("ENVA_APP");
-        assert_eq!(cfg.default_app, Some("from-env".to_owned()));
-    }
-
-    #[test]
-    fn kdf_config_defaults() {
-        let kdf = KdfConfig::default();
-        assert_eq!(kdf.algorithm, "argon2id");
-        assert_eq!(kdf.memory_cost, 65536);
-        assert_eq!(kdf.time_cost, 3);
-        assert_eq!(kdf.parallelism, 4);
-    }
-
-    #[test]
-    fn load_yaml_valid_file() {
-        let tmp = tempfile::tempdir().unwrap();
-        let path = tmp.path().join("test.yaml");
-        std::fs::write(&path, "version: '2'\n").unwrap();
-        let loaded = ConfigLoader::load_yaml(&path);
-        assert!(loaded.is_some());
-        assert_eq!(loaded.unwrap().version, "2");
+        assert!(resolved.ends_with("bin/backend") || resolved.ends_with("./bin/backend"));
     }
 
     #[test]

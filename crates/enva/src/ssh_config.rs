@@ -217,9 +217,24 @@ pub fn load_ssh_hosts(raw_path: &str) -> Result<Vec<SshHostConfig>, SshConfigErr
         &mut current_is_default,
     );
 
+    // The OpenSSH client defaults a Host block without a `User` directive to
+    // the current account. `USER` is normally set on Unix and `USERNAME` on
+    // Windows, but minimal containers may set neither; fall back to `LOGNAME`
+    // and finally the home-directory basename (`/root` -> `root`,
+    // `C:\Users\alice` -> `alice`).
     let fallback_user = std::env::var("USER")
+        .or_else(|_| std::env::var("USERNAME"))
+        .or_else(|_| std::env::var("LOGNAME"))
         .ok()
-        .filter(|value| !value.trim().is_empty());
+        .filter(|value| !value.trim().is_empty())
+        .or_else(|| {
+            dirs::home_dir()
+                .and_then(|home| {
+                    home.file_name()
+                        .map(|name| name.to_string_lossy().into_owned())
+                })
+                .filter(|value| !value.trim().is_empty())
+        });
     let mut by_alias = BTreeMap::new();
 
     for (aliases, mut partial) in hosts {

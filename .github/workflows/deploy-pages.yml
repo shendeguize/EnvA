@@ -9,7 +9,6 @@ on:
       - 'crates/enva/src/web/**'
       - 'crates/enva/web/**'
       - 'crates/enva/tests/**'
-      - 'build.sh'
       - 'scripts/**'
       - 'site/**'
   workflow_dispatch:
@@ -29,22 +28,30 @@ env:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
-      - name: Install Rust
+      - name: Install Rust toolchain from rust-toolchain.toml
         run: rustup toolchain install --profile minimal
 
-      - name: Run Rust tests
-        run: cargo test --workspace
+      # The full workspace test suite already gates merges in CI; Pages only
+      # needs the release contract test that guards the published assets demo.
+      - name: Run release contract test when present
+        run: |
+          if [[ -f crates/enva/tests/release_contract.rs ]]; then
+            cargo test -p enva --test release_contract
+          else
+            echo "crates/enva/tests/release_contract.rs not present; relying on CI."
+          fi
 
       - name: Validate HTML
-        run: |
-          npx --yes htmlhint@latest site/**/*.html
+        run: npx --yes htmlhint@1.7.1 'site/**/*.html'
 
   deploy:
     needs: validate
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

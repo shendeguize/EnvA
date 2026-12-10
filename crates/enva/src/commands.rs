@@ -1,0 +1,906 @@
+//! Command dispatch and execution for the Enva CLI.
+
+use std::collections::BTreeMap;
+use std::io::Read;
+
+use crate::cli::{Cli, Commands, VaultCommands};
+use crate::{config, inject, paths, sync, transfer, update, vault, web};
+
+pub(crate) type InjectedEnv = BTreeMap<String, String>;
+pub(crate) type AppEnvAndPath = (InjectedEnv, Option<String>);
+
+/// Initializes tracing from `-v/--verbose` or the configured log level.
+pub fn init_tracing(cli: &Cli) {
+    let level = if cli.verbose {
+        "debug".to_string()
+    } else {
+        config::ConfigLoader::load(cli.config.as_deref(), cli.env.as_deref())
+            .logging
+            .level
+    };
+    let filter = match level.as_str() {
+        "warn" | "warning" => "warn".to_string(),
+        "error" | "info" | "debug" | "trace" => level,
+        _ => "warn".to_string(),
+    };
+    tracing_subscriber::fmt().with_env_filter(filter).init();
+}
+
+/// Maps a top-level error to the documented process exit code.
+pub fn exit_code(error: &(dyn std::error::Error + 'static)) -> i32 {
+    if let Some(update_error) = error.downcast_ref::<update::UpdateError>() {
+        return update_error.exit_code();
+    }
+    if let Some(vault_error) = error.downcast_ref::<vault::VaultError>() {
+        return match vault_error {
+            vault::VaultError::Auth(_) => 2,
+            vault::VaultError::AliasNotFound(_) | vault::VaultError::AppNotFound(_) => 3,
+            _ => 1,
+        };
+    }
+    1
+}
+
+fn run_async<F: std::future::Future>(future: F) -> Result<F::Output, Box<dyn std::error::Error>> {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    Ok(runtime.block_on(future))
+}
+
+fn get_password(cli: &Cli) -> Result<String, Box<dyn std::error::Error>> {
+    if let Some(ref pw) = cli.password {
+        tracing::debug!("using password from --password flag");
+        return Ok(pw.clone());
+    }
+    if cli.password_stdin {
+        tracing::debug!("reading password from stdin");
+        let mut line = String::new();
+        std::io::stdin().read_line(&mut line)?;
+        return Ok(line.trim_end().to_string());
+    }
+    tracing::debug!("prompting for password interactively");
+    Ok(rpassword::prompt_password("Vault password: ")?)
+}
+
+/// Reads a secret value from stdin verbatim, stripping one trailing newline
+/// (and the `\r` of CRLF). Secret values can contain spaces and other leading
+/// or trailing whitespace, so nothing else is trimmed.
+fn read_stdin_value() -> Result<String, Box<dyn std::error::Error>> {
+    let mut value = String::new();
+    std::io::stdin().read_to_string(&mut value)?;
+    if value.ends_with('\n') {
+        value.pop();
+        if value.ends_with('\r') {
+            value.pop();
+        }
+    }
+    Ok(value)
+}
+
+fn resolve_vault_path(cli: &Cli) -> Result<String, paths::PathResolutionError> {
+    if let Some(ref vp) = cli.vault {
+        let resolved = paths::resolve_vault_path(vp)?;
+        tracing::debug!(raw_vault_path = %vp, resolved_vault_path = %resolved, "using vault path from --vault flag");
+        return Ok(resolved);
+    }
+    let cfg = config::ConfigLoader::load(cli.config.as_deref(), cli.env.as_deref());
+    let resolved = cfg.resolve_vault_path()?;
+    tracing::debug!(vault_path = %resolved, "resolved vault path from config");
+    Ok(resolved)
+}
+
+fn resolve_launch_app_path(
+    store: &vault::VaultStore,
+    cfg: &config::Config,
+    app_name: &str,
+) -> Result<Option<String>, paths::PathResolutionError> {
+    let stored_app_path = store.get_app_path(app_name).unwrap_or_default();
+    if let Some(resolved) = paths::resolve_optional_app_path(&stored_app_path)? {
+        tracing::debug!(app = %app_name, raw_app_path = %stored_app_path, resolved_app_path = %resolved, "resolved application path from vault");
+        return Ok(Some(resolved));
+    }
+
+    if let Some(resolved) = cfg.resolve_app_path(app_name)? {
+        tracing::debug!(app = %app_name, resolved_app_path = %resolved, "resolved application path from config");
+        return Ok(Some(resolved));
+    }
+
+    Ok(None)
+}
+
+fn resolve_app_env_and_path(
+    cli: &Cli,
+    app_name: &str,
+) -> Result<AppEnvAndPath, Box<dyn std::error::Error>> {
+    let vp = resolve_vault_path(cli)?;
+    let pw = get_password(cli)?;
+    let store = vault::VaultStore::load(&vp, &pw)?;
+    let ordered = store.get_app_secrets_ordered(app_name)?;
+    let injected = inject::interpolate_env(ordered);
+
+    let cfg = config::ConfigLoader::load(cli.config.as_deref(), cli.env.as_deref());
+    let override_system = cfg
+        .apps
+        .get(app_name)
+        .map(|a| a.override_system)
+        .unwrap_or(false);
+    let resolved = if override_system {
+        injected
+    } else {
+        injected
+            .into_iter()
+            .filter(|(k, _)| std::env::var(k).is_err())
+            .collect()
+    };
+    let launch_app_path = resolve_launch_app_path(&store, &cfg, app_name)?;
+    Ok((resolved, launch_app_path))
+}
+
+fn run_child_process(
+    program: &str,
+    args: &[&str],
+    envs: &InjectedEnv,
+) -> Result<(), Box<dyn std::error::Error>> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        let err = std::process::Command::new(program)
+            .args(args)
+            .envs(envs)
+            .exec();
+        Err(Box::new(err))
+    }
+    #[cfg(not(unix))]
+    {
+        let status = std::process::Command::new(program)
+            .args(args)
+            .envs(envs)
+            .status()?;
+        std::process::exit(status.code().unwrap_or(1));
+    }
+}
+
+fn run_shell_command(command: &str, envs: &InjectedEnv) -> Result<(), Box<dyn std::error::Error>> {
+    #[cfg(unix)]
+    {
+        run_child_process("sh", &["-c", command], envs)
+    }
+    #[cfg(not(unix))]
+    {
+        run_child_process("cmd", &["/C", command], envs)
+    }
+}
+
+fn ssh_auth_options(
+    ssh_password: Option<&String>,
+    ssh_key: Option<&String>,
+    ssh_passphrase: Option<&String>,
+) -> sync::SshAuthOptions {
+    sync::SshAuthOptions {
+        password: ssh_password.cloned(),
+        key_path: ssh_key.cloned(),
+        passphrase: ssh_passphrase.cloned(),
+    }
+}
+
+fn build_merge_resolutions(
+    diff: &vault::VaultDiff,
+    prefer_local: bool,
+    prefer_remote: bool,
+) -> Result<Vec<vault::ConflictResolution>, Box<dyn std::error::Error>> {
+    use vault::{ConflictResolution, DiffStatus, MergeTarget, MergeTargetKind};
+
+    let conflicts: Vec<_> = diff
+        .secrets
+        .iter()
+        .filter(|s| s.status == DiffStatus::Modified)
+        .map(|s| {
+            (
+                MergeTargetKind::Secret,
+                s.alias.as_str(),
+                s.local_key.as_deref(),
+            )
+        })
+        .chain(
+            diff.apps
+                .iter()
+                .filter(|a| a.status == DiffStatus::Modified)
+                .map(|a| (MergeTargetKind::App, a.name.as_str(), None)),
+        )
+        .collect();
+
+    if conflicts.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    if prefer_local {
+        return Ok(conflicts
+            .iter()
+            .map(|(kind, name, _)| ConflictResolution::KeepLocal {
+                target: MergeTarget {
+                    kind: *kind,
+                    name: (*name).to_owned(),
+                },
+            })
+            .collect());
+    }
+    if prefer_remote {
+        return Ok(conflicts
+            .iter()
+            .map(|(kind, name, _)| ConflictResolution::KeepRemote {
+                target: MergeTarget {
+                    kind: *kind,
+                    name: (*name).to_owned(),
+                },
+            })
+            .collect());
+    }
+
+    let mut resolutions = Vec::with_capacity(conflicts.len());
+    let stdin = std::io::stdin();
+    for (kind, name, env_key) in &conflicts {
+        let key_info = env_key.map(|k| format!(" (key: {k})")).unwrap_or_default();
+        eprintln!("Conflict in {kind:?} '{name}'{key_info} — [l]ocal / [r]emote / [b]oth? ");
+        let mut input = String::new();
+        stdin.read_line(&mut input)?;
+        let resolution = match input.trim().to_lowercase().as_str() {
+            "r" | "remote" => ConflictResolution::KeepRemote {
+                target: MergeTarget {
+                    kind: *kind,
+                    name: (*name).to_owned(),
+                },
+            },
+            "b" | "both" => ConflictResolution::KeepBoth {
+                target: MergeTarget {
+                    kind: *kind,
+                    name: (*name).to_owned(),
+                },
+            },
+            _ => ConflictResolution::KeepLocal {
+                target: MergeTarget {
+                    kind: *kind,
+                    name: (*name).to_owned(),
+                },
+            },
+        };
+        resolutions.push(resolution);
+    }
+    Ok(resolutions)
+}
+
+fn run_update_command(
+    cli: &Cli,
+    version: Option<&str>,
+    force: bool,
+) -> Result<(), Box<dyn std::error::Error>> {
+    match update::update_binary(version, force)? {
+        update::UpdateOutcome::Updated(result) => {
+            if !cli.quiet {
+                println!("Updated enva to {}", result.updated_version);
+            }
+        }
+        update::UpdateOutcome::AlreadyUpToDate { current_version } => {
+            if !cli.quiet {
+                println!("Already up to date ({current_version})");
+            }
+        }
+    }
+    Ok(())
+}
+
+fn last_port_path() -> Option<std::path::PathBuf> {
+    dirs::home_dir().map(|h| h.join(".enva").join("last_port"))
+}
+
+fn read_last_port() -> Option<u16> {
+    let path = last_port_path()?;
+    std::fs::read_to_string(&path)
+        .ok()
+        .and_then(|s| s.trim().parse().ok())
+}
+
+fn save_last_port(port: u16) {
+    if let Some(path) = last_port_path() {
+        if let Some(parent) = path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        let _ = std::fs::write(&path, port.to_string());
+    }
+}
+
+pub fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
+    tracing::debug!(command = ?cli.command, shell_command = ?cli.cmd, "dispatching command");
+    if cli.cmd.is_some() && !matches!(cli.command, Some(Commands::External(_))) {
+        return Err("--cmd can only be used with `enva --cmd \"<command>\" <APP>`.".into());
+    }
+    match &cli.command {
+        None => {
+            let cfg = config::ConfigLoader::load(cli.config.as_deref(), cli.env.as_deref());
+            let port = read_last_port().unwrap_or(cfg.web.port);
+            run_serve(&cli, &cfg.web.host, port, true, cfg.web.session_timeout)
+        }
+        Some(Commands::Update { version, force }) => {
+            run_update_command(&cli, version.as_deref(), *force)
+        }
+        Some(Commands::Serve {
+            port,
+            host,
+            no_open,
+        }) => {
+            let cfg = config::ConfigLoader::load(cli.config.as_deref(), cli.env.as_deref());
+            run_serve(&cli, host, *port, !no_open, cfg.web.session_timeout)
+        }
+        Some(Commands::Vault { cmd }) => run_vault_command(&cli, cmd),
+        Some(Commands::External(args)) => run_app(&cli, args),
+    }
+}
+
+fn run_serve(
+    cli: &Cli,
+    host: &str,
+    port: u16,
+    open_browser: bool,
+    session_timeout: u64,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let vp = resolve_vault_path(cli)?;
+    tracing::debug!(host, port, vault_path = %vp, "starting web server");
+    save_last_port(port);
+    let url = format!("http://{host}:{port}");
+    if !cli.quiet {
+        println!("Enva Web UI: {url}");
+    }
+    if open_browser {
+        if let Err(e) = open::that(&url) {
+            tracing::warn!("failed to open browser: {e}");
+        }
+    }
+    run_async(web::serve(&vp, host, port, session_timeout))??;
+    Ok(())
+}
+
+fn run_app(cli: &Cli, args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.is_empty() {
+        return Err("No app name provided.".into());
+    }
+
+    let app_name = &args[0];
+    let app_args: Vec<&str> = args[1..].iter().map(|s| s.as_str()).collect();
+    tracing::debug!(app = %app_name, args = ?app_args, shell_command = ?cli.cmd, "running app injection");
+
+    if cli.cmd.is_some() && !app_args.is_empty() {
+        return Err("--cmd cannot be combined with launch arguments. Use either `enva --cmd \"<command>\" <APP>` or `enva <APP> [ARGS...]`.".into());
+    }
+
+    let (resolved, launch_app_path) = resolve_app_env_and_path(cli, app_name)?;
+
+    if let Some(command) = cli.cmd.as_deref() {
+        tracing::debug!(app = %app_name, command, "running injected shell command");
+        return run_shell_command(command, &resolved);
+    }
+
+    if let Some(ref app_path) = launch_app_path {
+        tracing::debug!(app = %app_name, app_path = %app_path, args = ?app_args, "launching via app_path");
+        return run_child_process(app_path, &app_args, &resolved);
+    }
+
+    if app_args.is_empty() {
+        if resolved.is_empty() {
+            println!("No secrets assigned to app '{app_name}'.");
+        } else {
+            println!("Environment variables for app '{app_name}':");
+            for key in resolved.keys() {
+                println!("  {key}=<redacted>");
+            }
+            println!("\nRun an arbitrary command with: enva --cmd \"<command>\" {app_name}");
+            println!("Tip: set app_path to launch directly with: enva {app_name} [ARGS...]");
+        }
+        return Ok(());
+    }
+
+    Err(format!(
+        "App '{app_name}' has no configured app_path, so launch arguments cannot be forwarded. Set app_path in the vault or config, or use `enva --cmd \"<command>\" {app_name}`."
+    )
+    .into())
+}
+
+fn run_vault_command(cli: &Cli, cmd: &VaultCommands) -> Result<(), Box<dyn std::error::Error>> {
+    match cmd {
+        VaultCommands::Init { vault: vault_path } => {
+            let resolved_vault_path = paths::resolve_vault_path(vault_path)?;
+            if std::path::Path::new(&resolved_vault_path).exists() {
+                return Err(format!("Vault already exists at {resolved_vault_path}. Delete it first or choose a different path.").into());
+            }
+            let password = if let Some(ref pw) = cli.password {
+                pw.clone()
+            } else if cli.password_stdin {
+                let mut line = String::new();
+                std::io::stdin().read_line(&mut line)?;
+                line.trim_end().to_string()
+            } else {
+                let password = rpassword::prompt_password("Set vault password: ")?;
+                let confirm = rpassword::prompt_password("Confirm password: ")?;
+                if password != confirm {
+                    eprintln!("Passwords do not match.");
+                    std::process::exit(1);
+                }
+                password
+            };
+            let cfg = config::ConfigLoader::load(cli.config.as_deref(), cli.env.as_deref());
+            vault::VaultStore::create(
+                &resolved_vault_path,
+                &password,
+                Some(cfg.defaults.kdf.to_vault_params()?),
+            )?;
+            if !cli.quiet {
+                println!("Vault created: {resolved_vault_path}");
+            }
+        }
+        VaultCommands::Set {
+            alias,
+            key,
+            value,
+            value_stdin,
+            description,
+            tags,
+        } => {
+            let value = if *value_stdin {
+                read_stdin_value()?
+            } else {
+                value
+                    .as_ref()
+                    .ok_or("Secret value is required (use --value or --value-stdin)")?
+                    .clone()
+            };
+            let vp = resolve_vault_path(cli)?;
+            let pw = get_password(cli)?;
+            let mut store = vault::VaultStore::load(&vp, &pw)?;
+            let tag_list: Vec<String> = tags
+                .split(',')
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+                .collect();
+            store.set(alias, key, &value, description, &tag_list)?;
+            store.save()?;
+            if !cli.quiet {
+                println!("Secret \x1b[36m{alias}\x1b[0m set (key=\x1b[33m{key}\x1b[0m)");
+            }
+        }
+        VaultCommands::Edit {
+            alias,
+            key,
+            value,
+            value_stdin,
+            description,
+            tags,
+        } => {
+            let value = if *value_stdin {
+                Some(read_stdin_value()?)
+            } else {
+                value.clone()
+            };
+            if key.is_none() && value.is_none() && description.is_none() && tags.is_none() {
+                return Err("Nothing to edit. Provide at least one of --key, --value, --description, or --tags.".into());
+            }
+            let vp = resolve_vault_path(cli)?;
+            let pw = get_password(cli)?;
+            let mut store = vault::VaultStore::load(&vp, &pw)?;
+            let tag_list: Option<Vec<String>> = tags.as_ref().map(|t| {
+                t.split(',')
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty())
+                    .collect()
+            });
+            store.edit(
+                alias,
+                key.as_deref(),
+                value.as_deref(),
+                description.as_deref(),
+                tag_list.as_deref(),
+            )?;
+            store.save()?;
+            if !cli.quiet {
+                let mut fields = Vec::new();
+                if key.is_some() {
+                    fields.push("key");
+                }
+                if value.is_some() {
+                    fields.push("value");
+                }
+                if description.is_some() {
+                    fields.push("description");
+                }
+                if tag_list.is_some() {
+                    fields.push("tags");
+                }
+                println!("Updated \x1b[36m{alias}\x1b[0m ({})", fields.join(", "));
+            }
+        }
+        VaultCommands::Get { alias } => {
+            let vp = resolve_vault_path(cli)?;
+            let pw = get_password(cli)?;
+            let store = vault::VaultStore::load(&vp, &pw)?;
+            let value = store.get(alias)?;
+            println!("{value}");
+        }
+        VaultCommands::List { app } => {
+            let vp = resolve_vault_path(cli)?;
+            let pw = get_password(cli)?;
+            let store = vault::VaultStore::load(&vp, &pw)?;
+            let secrets = store.list(app.as_deref())?;
+            if secrets.is_empty() {
+                println!("No secrets found.");
+                return Ok(());
+            }
+            println!(
+                "{:<24} {:<24} {:<20} {:<20}",
+                "ALIAS", "KEY", "APPS", "UPDATED"
+            );
+            println!("{}", "-".repeat(88));
+            for s in &secrets {
+                let apps_str = if s.apps.is_empty() {
+                    "unassigned".to_string()
+                } else {
+                    s.apps.join(",")
+                };
+                println!(
+                    "{:<24} {:<24} {:<20} {:<20}",
+                    s.alias,
+                    s.key,
+                    apps_str,
+                    &s.updated_at[..16.min(s.updated_at.len())]
+                );
+            }
+        }
+        VaultCommands::Delete { alias, yes } => {
+            if !yes {
+                eprint!("Delete secret '{alias}'? [y/N] ");
+                let mut input = String::new();
+                std::io::stdin().read_line(&mut input)?;
+                if !input.trim().eq_ignore_ascii_case("y") {
+                    return Ok(());
+                }
+            }
+            let vp = resolve_vault_path(cli)?;
+            let pw = get_password(cli)?;
+            let mut store = vault::VaultStore::load(&vp, &pw)?;
+            store.delete(alias)?;
+            store.save()?;
+            if !cli.quiet {
+                println!("Deleted: {alias}");
+            }
+        }
+        VaultCommands::Assign {
+            alias,
+            app,
+            override_key,
+        } => {
+            let vp = resolve_vault_path(cli)?;
+            let pw = get_password(cli)?;
+            let mut store = vault::VaultStore::load(&vp, &pw)?;
+            store.assign(app, alias, override_key.as_deref())?;
+            store.save()?;
+            let msg = match override_key {
+                Some(k) => format!("Assigned {alias} to {app} (injected as {k})"),
+                None => format!("Assigned {alias} to {app}"),
+            };
+            if !cli.quiet {
+                println!("{msg}");
+            }
+        }
+        VaultCommands::Unassign { alias, app } => {
+            let vp = resolve_vault_path(cli)?;
+            let pw = get_password(cli)?;
+            let mut store = vault::VaultStore::load(&vp, &pw)?;
+            store.unassign(app, alias)?;
+            store.save()?;
+            if !cli.quiet {
+                println!("Unassigned {alias} from {app}");
+            }
+        }
+        VaultCommands::Export { app, format } => {
+            let vp = resolve_vault_path(cli)?;
+            let pw = get_password(cli)?;
+            let store = vault::VaultStore::load(&vp, &pw)?;
+            let output = transfer::export_text(
+                &store,
+                transfer::ExportOptions {
+                    format: transfer::TransferFormat::parse(format)?,
+                    app: app.as_deref(),
+                    shell_prefix: true,
+                    aliases: None,
+                },
+            )?;
+            if !output.is_empty() {
+                println!("{output}");
+            }
+        }
+        VaultCommands::Import {
+            from_file,
+            format,
+            app,
+        } => {
+            let vp = resolve_vault_path(cli)?;
+            let pw = get_password(cli)?;
+            let mut store = vault::VaultStore::load(&vp, &pw)?;
+            let content = std::fs::read_to_string(from_file)?;
+            let explicit_format = format
+                .as_deref()
+                .map(transfer::TransferFormat::parse)
+                .transpose()?;
+            let summary = transfer::import_text(
+                &mut store,
+                &content,
+                transfer::ImportOptions {
+                    format: explicit_format,
+                    source_name: Some(from_file.as_str()),
+                    target_app: app.as_deref(),
+                },
+            )?;
+            store.save()?;
+            if !cli.quiet {
+                if summary.imported_apps > 0 {
+                    println!(
+                        "Imported {} secrets and {} apps from {} bundle",
+                        summary.imported_secrets, summary.imported_apps, summary.format
+                    );
+                } else if let Some(app_name) = app {
+                    println!(
+                        "Imported {} secrets into app '{}' from {}",
+                        summary.imported_secrets, app_name, summary.format
+                    );
+                } else {
+                    println!(
+                        "Imported {} secrets into the vault pool from {}",
+                        summary.imported_secrets, summary.format
+                    );
+                }
+            }
+        }
+        VaultCommands::Deploy {
+            to,
+            ssh_port,
+            ssh_password,
+            ssh_key,
+            ssh_passphrase,
+            overwrite,
+        } => {
+            let vp = resolve_vault_path(cli)?;
+            let pw = get_password(cli)?;
+            let auth = ssh_auth_options(
+                ssh_password.as_ref(),
+                ssh_key.as_ref(),
+                ssh_passphrase.as_ref(),
+            );
+            let remote = to.clone();
+            let outcome = run_async(async move {
+                sync::deploy_vault(&vp, &pw, &remote, *ssh_port, *overwrite, auth).await
+            })?;
+            outcome?;
+            if !cli.quiet {
+                println!("Deployed vault to {to}");
+            }
+        }
+        VaultCommands::SyncFrom {
+            from,
+            ssh_port,
+            ssh_password,
+            ssh_key,
+            ssh_passphrase,
+            overwrite,
+            merge,
+            prefer_local,
+            prefer_remote,
+        } => {
+            let vp = resolve_vault_path(cli)?;
+            let pw = get_password(cli)?;
+            let auth = ssh_auth_options(
+                ssh_password.as_ref(),
+                ssh_key.as_ref(),
+                ssh_passphrase.as_ref(),
+            );
+            if *merge {
+                let remote = from.clone();
+                let auth_download = auth.clone();
+                let remote_bytes = run_async(async move {
+                    sync::download_remote_vault(&remote, *ssh_port, auth_download).await
+                })??;
+                let mut local_store =
+                    vault::VaultStore::load(&vp, &pw).map_err(|e| e.to_string())?;
+                let remote_store = vault::VaultStore::load_from_bytes(&remote_bytes, &pw)
+                    .map_err(|e| e.to_string())?;
+                let diff = local_store.diff(&remote_store);
+
+                if diff.secrets.is_empty() && diff.apps.is_empty() {
+                    if !cli.quiet {
+                        println!("Vaults are identical — nothing to merge.");
+                    }
+                    return Ok(());
+                }
+
+                let resolutions = build_merge_resolutions(&diff, *prefer_local, *prefer_remote)?;
+
+                local_store
+                    .merge_from(&remote_store, &resolutions, None, None)
+                    .map_err(|e| e.to_string())?;
+                local_store.save().map_err(|e| e.to_string())?;
+                if !cli.quiet {
+                    println!("Merged vault from {from}");
+                }
+            } else {
+                let remote = from.clone();
+                let outcome = run_async(async move {
+                    sync::sync_from_remote(&vp, &pw, &remote, *ssh_port, *overwrite, auth).await
+                })?;
+                outcome?;
+                if !cli.quiet {
+                    println!("Synced vault from {from}");
+                }
+            }
+        }
+        VaultCommands::SelfTest => {
+            println!("Running self-test...");
+            let salt = enva_core::vault_crypto::gen_salt();
+            let (ek, hk) = enva_core::vault_crypto::derive_key("test", &salt, 1024, 1, 1)
+                .map_err(|e| format!("KDF failed: {e}"))?;
+            let enc = enva_core::vault_crypto::encrypt_value(&ek, "hello", "test")
+                .map_err(|e| format!("Encrypt failed: {e}"))?;
+            let dec = enva_core::vault_crypto::decrypt_value(&ek, &enc, "test")
+                .map_err(|e| format!("Decrypt failed: {e}"))?;
+            let mac = enva_core::vault_crypto::compute_hmac(&hk, b"data")
+                .map_err(|e| format!("HMAC compute failed: {e}"))?;
+            let ok = enva_core::vault_crypto::verify_hmac(&hk, b"data", &mac)
+                .map_err(|e| format!("HMAC verify failed: {e}"))?;
+            let pass = |b: bool| {
+                if b {
+                    "\x1b[32mPASS\x1b[0m"
+                } else {
+                    "\x1b[31mFAIL\x1b[0m"
+                }
+            };
+            println!("  [{}] Argon2id key derivation", pass(ek.len() == 32));
+            println!("  [{}] AES-256-GCM encrypt/decrypt", pass(dec == "hello"));
+            println!("  [{}] HMAC-SHA256 verify", pass(ok));
+            if dec != "hello" || !ok {
+                std::process::exit(1);
+            }
+            println!("All checks passed.");
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::{Path, PathBuf};
+    use std::sync::Mutex;
+
+    use clap::Parser;
+
+    use super::*;
+
+    fn current_dir_lock() -> &'static Mutex<()> {
+        crate::paths::process_lock()
+    }
+
+    struct CurrentDirGuard {
+        original: PathBuf,
+    }
+
+    impl Drop for CurrentDirGuard {
+        fn drop(&mut self) {
+            std::env::set_current_dir(&self.original).unwrap();
+        }
+    }
+
+    fn push_current_dir(path: &Path) -> CurrentDirGuard {
+        let original = std::env::current_dir().unwrap();
+        std::env::set_current_dir(path).unwrap();
+        CurrentDirGuard { original }
+    }
+
+    #[test]
+    fn resolve_launch_app_path_prefers_vault_app_path() {
+        let _lock = current_dir_lock().lock().unwrap_or_else(|e| e.into_inner());
+        let tmp = tempfile::tempdir().unwrap();
+        let _cwd = push_current_dir(tmp.path());
+
+        let vault_path = tmp.path().join("vault.json");
+        let mut store =
+            vault::VaultStore::create(vault_path.to_str().unwrap(), "testpass", None).unwrap();
+        store.create_app("backend", "", "./bin/from-vault").unwrap();
+
+        let mut cfg = config::Config::default();
+        cfg.apps.insert(
+            "backend".to_owned(),
+            config::AppConfig {
+                app_path: "./bin/from-config".to_owned(),
+                ..config::AppConfig::default()
+            },
+        );
+
+        let resolved = resolve_launch_app_path(&store, &cfg, "backend")
+            .unwrap()
+            .unwrap();
+        assert!(std::path::Path::new(&resolved)
+            .ends_with(std::path::Path::new("bin").join("from-vault")));
+    }
+
+    #[test]
+    fn resolve_launch_app_path_falls_back_to_config_app_path() {
+        let _lock = current_dir_lock().lock().unwrap_or_else(|e| e.into_inner());
+        let tmp = tempfile::tempdir().unwrap();
+        let _cwd = push_current_dir(tmp.path());
+
+        let vault_path = tmp.path().join("vault.json");
+        let mut store =
+            vault::VaultStore::create(vault_path.to_str().unwrap(), "testpass", None).unwrap();
+        store.create_app("backend", "", "").unwrap();
+
+        let mut cfg = config::Config::default();
+        cfg.apps.insert(
+            "backend".to_owned(),
+            config::AppConfig {
+                app_path: "./bin/from-config".to_owned(),
+                ..config::AppConfig::default()
+            },
+        );
+
+        let resolved = resolve_launch_app_path(&store, &cfg, "backend")
+            .unwrap()
+            .unwrap();
+        assert!(std::path::Path::new(&resolved)
+            .ends_with(std::path::Path::new("bin").join("from-config")));
+    }
+    #[test]
+    fn cmd_option_requires_external_app() {
+        let cli = Cli::try_parse_from(["enva", "--cmd", "echo ok"]).unwrap();
+        let err = run(cli).unwrap_err();
+        assert!(err
+            .to_string()
+            .contains("--cmd can only be used with `enva --cmd \"<command>\" <APP>`."));
+    }
+
+    #[test]
+    fn cmd_option_rejects_combining_shell_command_with_launch_args() {
+        let cli = Cli::try_parse_from(["enva", "--cmd", "echo ok", "backend", "--port"]).unwrap();
+        let err = run(cli).unwrap_err();
+        assert!(err
+            .to_string()
+            .contains("--cmd cannot be combined with launch arguments."));
+    }
+
+    #[test]
+    fn save_and_read_last_port_roundtrip() {
+        let tmp = tempfile::tempdir().unwrap();
+        let port_file = tmp.path().join("last_port");
+
+        std::fs::write(&port_file, "9090").unwrap();
+        let content = std::fs::read_to_string(&port_file).unwrap();
+        assert_eq!(content.trim().parse::<u16>().unwrap(), 9090);
+
+        std::fs::write(&port_file, "3000").unwrap();
+        let content = std::fs::read_to_string(&port_file).unwrap();
+        assert_eq!(content.trim().parse::<u16>().unwrap(), 3000);
+    }
+
+    #[test]
+    fn read_last_port_returns_none_for_invalid_content() {
+        let tmp = tempfile::tempdir().unwrap();
+        let port_file = tmp.path().join("last_port");
+
+        std::fs::write(&port_file, "not-a-number").unwrap();
+        let parsed: Option<u16> = std::fs::read_to_string(&port_file)
+            .ok()
+            .and_then(|s| s.trim().parse().ok());
+        assert!(parsed.is_none());
+    }
+
+    #[test]
+    fn read_last_port_returns_none_for_missing_file() {
+        let parsed: Option<u16> = std::fs::read_to_string("/tmp/enva_nonexistent_last_port")
+            .ok()
+            .and_then(|s| s.trim().parse().ok());
+        assert!(parsed.is_none());
+    }
+}

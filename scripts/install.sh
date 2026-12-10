@@ -5,21 +5,39 @@
 #   curl -fsSL https://raw.githubusercontent.com/YoRHa-Agents/EnvA/main/scripts/install.sh | bash
 #   # or
 #   bash install.sh
+#
+# Windows uses a separate PowerShell installer:
+#   irm https://raw.githubusercontent.com/YoRHa-Agents/EnvA/main/scripts/install.ps1 | iex
+#
+# Environment:
+#   INSTALL_DIR            install directory (default: ~/.local/bin)
+#   ENVA_RELEASE_TAG       pin a release tag such as v1.4.5 (default: latest)
+#   ENVA_RELEASE_REPO      GitHub repository that publishes releases
+#                          (default: YoRHa-Agents/EnvA; release builds from a
+#                          fork pass the fork's owner/name)
+#   ENVA_RELEASE_BASE_URL  local mirror/mock release directory URL; when set,
+#                          install.sh downloads from it with curl and does not
+#                          call the GitHub API/gh CLI (release rehearsal)
+#   ENVA_POST_INSTALL_HOOK command run after install; receives
+#                          ENVA_INSTALLED_BINARY, ENVA_INSTALL_ASSET, ENVA_INSTALL_DIR
 
 set -euo pipefail
 
-REPO="YoRHa-Agents/EnvA"
+REPO="${ENVA_RELEASE_REPO:-YoRHa-Agents/EnvA}"
 INSTALL_DIR="${INSTALL_DIR:-$HOME/.local/bin}"
 BINARY_NAME="enva"
 # Empty installs the latest release; set to a tag such as v1.4.5 to pin one.
 RELEASE_TAG="${ENVA_RELEASE_TAG:-}"
-if [[ -n "$RELEASE_TAG" ]]; then
+BASE_URL_OVERRIDE="${ENVA_RELEASE_BASE_URL:-}"
+if [[ -n "$BASE_URL_OVERRIDE" ]]; then
+    RELEASE_BASE_URL="${BASE_URL_OVERRIDE%/}"
+elif [[ -n "$RELEASE_TAG" ]]; then
     RELEASE_BASE_URL="https://github.com/$REPO/releases/download/$RELEASE_TAG"
 else
     RELEASE_BASE_URL="https://github.com/$REPO/releases/latest/download"
 fi
 SUMS_URL="$RELEASE_BASE_URL/SHA256SUMS"
-POST_INSTALL_HOOK="${ENVA_POST_INSTALL_HOOK:-${RWC_POST_INSTALL_HOOK:-}}"
+POST_INSTALL_HOOK="${ENVA_POST_INSTALL_HOOK:-}"
 
 run_default_post_install_smoke() {
     local binary_path
@@ -45,9 +63,6 @@ run_post_install_hook() {
         ENVA_INSTALLED_BINARY="$binary_path" \
         ENVA_INSTALL_ASSET="$asset_name" \
         ENVA_INSTALL_DIR="$INSTALL_DIR" \
-        RWC_INSTALLED_BINARY="$binary_path" \
-        RWC_INSTALL_ASSET="$asset_name" \
-        RWC_INSTALL_DIR="$INSTALL_DIR" \
         bash -lc "$POST_INSTALL_HOOK"
 }
 
@@ -70,14 +85,18 @@ verify_checksum() {
         exit 1
     fi
 
-    if command -v gh >/dev/null 2>&1; then
-        gh release download ${RELEASE_TAG:+"$RELEASE_TAG"} --repo "$REPO" \
-            --pattern SHA256SUMS --output "$sums_path" --clobber >/dev/null 2>&1 || {
+    if [[ -z "$BASE_URL_OVERRIDE" ]] && command -v gh >/dev/null 2>&1; then
+        for _ in 1 2 3; do
+            gh release download ${RELEASE_TAG:+"$RELEASE_TAG"} --repo "$REPO" \
+                --pattern SHA256SUMS --output "$sums_path" --clobber >/dev/null 2>&1 && break
+            sleep 2
+        done
+        if [[ ! -s "$sums_path" ]]; then
             echo "Could not download SHA256SUMS for verification." >&2
             exit 1
-        }
+        fi
     else
-        curl -fsSL "$SUMS_URL" -o "$sums_path" || {
+        curl -fsSL --retry 3 --retry-delay 2 "$SUMS_URL" -o "$sums_path" || {
             echo "Could not download SHA256SUMS from $SUMS_URL." >&2
             exit 1
         }
@@ -119,9 +138,16 @@ detect_platform() {
             ;;
         Darwin)
             case "$arch" in
+                x86_64) echo "enva-macos-x86_64" ;;
                 arm64|aarch64) echo "enva-macos-aarch64" ;;
-                *) echo "Unsupported macOS architecture: $arch (only Apple Silicon is supported)" >&2; exit 1 ;;
+                *) echo "Unsupported macOS architecture: $arch" >&2; exit 1 ;;
             esac
+            ;;
+        MINGW*|MSYS*|CYGWIN*)
+            echo "Windows is not supported by install.sh." >&2
+            echo "Use the PowerShell installer instead:" >&2
+            echo "  irm https://raw.githubusercontent.com/YoRHa-Agents/EnvA/main/scripts/install.ps1 | iex" >&2
+            exit 1
             ;;
         *) echo "Unsupported OS: $os" >&2; exit 1 ;;
     esac
@@ -136,16 +162,23 @@ main() {
 
     mkdir -p "$INSTALL_DIR"
 
-    if command -v gh >/dev/null 2>&1; then
+    if [[ -z "$BASE_URL_OVERRIDE" ]] && command -v gh >/dev/null 2>&1; then
         echo "Downloading via gh CLI..."
-        gh release download ${RELEASE_TAG:+"$RELEASE_TAG"} --repo "$REPO" \
-            --pattern "$asset" --dir "$INSTALL_DIR" --clobber
+        for _ in 1 2 3; do
+            gh release download ${RELEASE_TAG:+"$RELEASE_TAG"} --repo "$REPO" \
+                --pattern "$asset" --dir "$INSTALL_DIR" --clobber && break
+            sleep 2
+        done
+        if [[ ! -s "$INSTALL_DIR/$asset" ]]; then
+            echo "Could not download $asset via gh." >&2
+            exit 1
+        fi
         mv "$INSTALL_DIR/$asset" "$INSTALL_DIR/$BINARY_NAME"
     else
         local url
         url="$RELEASE_BASE_URL/$asset"
         echo "Downloading from $url ..."
-        curl -fsSL "$url" -o "$INSTALL_DIR/$BINARY_NAME"
+        curl -fsSL --retry 3 --retry-delay 2 "$url" -o "$INSTALL_DIR/$BINARY_NAME"
     fi
 
     verify_checksum "$INSTALL_DIR/$BINARY_NAME" "$asset"
@@ -161,7 +194,7 @@ main() {
     echo "Installed: $INSTALL_DIR/$BINARY_NAME"
     echo ""
 
-    if ! echo "$PATH" | tr ':' '\n' | grep -qx "$INSTALL_DIR"; then
+    if ! grep -qxF -- "$INSTALL_DIR" <<<"$(printf '%s\n' "$PATH" | tr ':' '\n')"; then
         echo "Add to your PATH:"
         echo "  export PATH=\"$INSTALL_DIR:\$PATH\""
         echo ""

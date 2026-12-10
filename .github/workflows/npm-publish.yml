@@ -29,6 +29,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
       - name: Install Node with an OIDC-capable npm
         # Trusted publishing needs npm >= 11.5.1; the runner image ships npm 10,
         # which silently falls back to token auth and fails with ENEEDAUTH.
@@ -61,6 +63,17 @@ jobs:
             --pattern 'enva-*' \
             --dir "$RUNNER_TEMP/release" \
             --clobber
+          gh release download "$RELEASE_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern 'SHA256SUMS' \
+            --dir "$RUNNER_TEMP/release" \
+            --clobber
+      - name: Verify release version surfaces and asset checksums
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          ./scripts/check-release-version.sh "$RELEASE_TAG"
+          ./scripts/verify-release-assets.sh "$RUNNER_TEMP/release"
       - name: Prepare npm packages
         env:
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
@@ -85,17 +98,29 @@ jobs:
               npm publish "./$package" --provenance --access public
             fi
           }
-          publish_if_missing enva-linux-x64
-          publish_if_missing enva-linux-arm64
-          publish_if_missing enva-darwin-arm64
+          # The prepared tree is derived from release-targets.json by
+          # scripts/prepare-npm-packages.sh, so the publish list is discovered
+          # from disk instead of a hardcoded platform list.
+          published=0
+          for directory in enva-*/; do
+            package="${directory%/}"
+            publish_if_missing "$package"
+            published=$((published + 1))
+          done
+          if [[ "$published" -eq 0 ]]; then
+            echo "No platform packages were prepared under $PWD." >&2
+            exit 1
+          fi
+          echo "Published or skipped $published platform packages."
       - name: Publish main package with provenance
         working-directory: ${{ runner.temp }}/npm
         env:
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           version="${RELEASE_TAG#v}"
-          if npm view "@yorha-agents/enva@$version" version --registry https://registry.npmjs.org >/dev/null 2>&1; then
-            echo "@yorha-agents/enva@$version already published; skipping."
+          name="$(node -p "require('./enva/package.json').name")"
+          if npm view "$name@$version" version --registry https://registry.npmjs.org >/dev/null 2>&1; then
+            echo "$name@$version already published; skipping."
           else
             npm publish ./enva --provenance --access public
           fi

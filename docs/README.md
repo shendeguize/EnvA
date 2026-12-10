@@ -1,129 +1,124 @@
-# Enva
+# Enva Documentation
 
-> Encrypted environment variable manager with per-app injection.
-> 基于加密 vault 的环境变量管理工具，支持按应用粒度注入。
+> Encrypted environment-variable manager with per-app injection.
+> 加密环境变量管理器，支持按应用粒度注入。
 >
-> The Pages landing, live demo, and embedded web UI now follow the shared web-shell
-> language adopted from `RustWebAppCommon`, while Enva keeps its own CLI, vault,
-> and web API behavior.
+> This index is the entry point for the current product contract: CLI, vault
+> format, web API, configuration, deployment, performance, and security.
+> Design drafts and upstream-base alignment notes are no longer tracked here.
+
+---
 
 ## Quick Start / 快速开始
 
 ### Install / 安装
 
 ```bash
+# Linux / macOS
 curl -fsSL https://raw.githubusercontent.com/YoRHa-Agents/EnvA/main/scripts/install.sh | bash
+
+# Windows (PowerShell)
+irm https://raw.githubusercontent.com/YoRHa-Agents/EnvA/main/scripts/install.ps1 | iex
+
+# npm (all supported platforms)
+npm install -g @yorha-agents/enva
 ```
 
-Or build from source:
+### Create a vault, add a secret, inject it / 创建 vault、写入密钥、注入
 
 ```bash
-cargo build --release
-cp target/release/enva ~/.local/bin/
-```
-
-### Create a vault / 创建 vault
-
-```bash
+# 1. Create a vault. The password is prompted twice.
 enva vault init --vault ~/.enva/vault.json
+
+# 2. Store a secret. The alias is the stable name; --key is the env var name.
+enva vault set db-url -k DATABASE_URL -V "postgres://user:pass@db.example.com:5432/mydb"
+
+# 3. Assign the secret to an app.
+enva vault assign db-url --app backend
+
+# 4. Run a command with the injected environment.
+enva --cmd "printenv DATABASE_URL" backend
 ```
 
-### Add secrets / 添加密钥
+`enva --cmd "<command>" <APP>` injects only the secrets assigned to that app
+into a child shell; the parent shell and its history never see the values.
+
+`enva --cmd "<command>" <APP>` 只把该应用分配到的密钥注入子进程，父 shell
+及其历史记录不会看到明文。
+
+### Start the web UI / 启动 Web 界面
 
 ```bash
-enva vault set prod-db \
-  --key DATABASE_URL \
-  --value "postgres://user:pass@db.example.com:5432/mydb"
+enva                         # reuse last port or config default, open browser
+enva serve --port 3000       # explicit port, open browser
+enva serve --no-open         # do not open a browser
 ```
 
-### Edit a secret / 编辑密钥
-
-```bash
-enva vault edit prod-db --value "postgres://user:pass@new-host:5432/mydb"
-```
-
-Only the specified fields are updated; unspecified fields remain unchanged.
-
-仅更新指定的字段；未指定的字段保持不变。
-
-### Assign to an app / 分配到应用
-
-```bash
-enva vault assign prod-db --app backend
-```
-
-### Inject into app / 注入到应用
-
-```bash
-enva backend -- python app.py
-```
-
-The subprocess receives `DATABASE_URL` in its environment without the secret
-ever touching disk or shell history.
-
-子进程在环境变量中接收 `DATABASE_URL`，密钥不会出现在磁盘文件或 shell 历史记录中。
+The web UI binds to `127.0.0.1` by default and is served from the binary; no
+separate frontend server is required.
 
 ---
 
-## Documentation / 文档
+## Documentation Index / 文档索引
 
-| Document | 文档 | Path |
+| Document | 内容 | File |
 |----------|------|------|
-| User Guide (EN) | 用户指南 (中文) | [design/en/userguide.md](design/en/userguide.md) / [design/zh/userguide.md](design/zh/userguide.md) |
-| Architecture | 架构设计 | [design/en/architecture.md](design/en/architecture.md) |
-| API Spec | 接口规范 | [design/en/api_spec.md](design/en/api_spec.md) |
-| Vault Format | Vault 格式 | [design/en/vault_spec.md](design/en/vault_spec.md) |
-| Config Reference | 配置参考 | [design/en/config_reference.md](design/en/config_reference.md) |
-| Deployment | 部署方案 | [design/en/deployment.md](design/en/deployment.md) |
-| Tech Decision | 技术选型 | [design/en/tech_decision.md](design/en/tech_decision.md) |
-| Common Alignment | common 底座对齐 | [design/en/common_alignment.md](design/en/common_alignment.md) |
-| Migration Adoption | 迁移接线与验证 | [design/en/migration_adoption.md](design/en/migration_adoption.md) |
-| Agent Index | Agent 参考 | [agent-index.md](agent-index.md) |
-| Design Demo | 设计演示 | [design/demo/index.html](design/demo/index.html) |
-| Live Demo | 在线演示 | [../site/demo.html](../site/demo.html) |
+| Architecture | Crate/module layout, session cache, vault and transfer data flows | [architecture.md](architecture.md) |
+| Vault format | Format 2.1 schema, ENC encoding, KDF, canonical HMAC, 2.0 → 2.1 migration | [vault-format.md](vault-format.md) |
+| CLI | Commands, flags, env bindings, exit codes | [cli.md](cli.md) |
+| Web API | HTTP endpoints, Bearer JWT auth, rate limiting, error shape | [api.md](api.md) |
+| Configuration | Config layers, supported keys, environment variables | [configuration.md](configuration.md) |
+| Deployment | Six release assets, installers, SHA256SUMS, self-update, CI matrix | [deployment.md](deployment.md) |
+| Releasing | Tag-driven release runbook, dry run, npm publishing, recovery | [releasing.md](releasing.md) |
+| Performance | Benchmark methodology and baseline/final tables | [performance.md](performance.md) |
+| Verification | Executed E2E, cross-platform build, fuzz, and gate matrix | [verification.md](verification.md) |
+| Security | Crypto choices, file permissions, web hardening, limitations | [security.md](security.md) |
+| Agent index | Machine-readable command and API quick reference | [agent-index.md](agent-index.md) |
+
+Project-level documents:
+
+- [README.md](../README.md) — product overview and install paths
+- [CONTRIBUTING.md](../CONTRIBUTING.md) — development workflow and required checks
+- [AGENTS.md](../AGENTS.md) — engineering contract for automated contributors
+- [config/enva.example.yaml](../config/enva.example.yaml) — global config example
+- [config/enva.project.example.yaml](../config/enva.project.example.yaml) — project config example
+- [site/index.html](../site/index.html) — GitHub Pages landing page
+- [site/demo.html](../site/demo.html) — interactive static demo (simulation only)
 
 ---
 
 ## Key Concepts / 核心概念
 
-### Alias (别名)
+### Alias
 
-A unique, human-readable identifier for each secret in the vault. Aliases use
-lowercase letters, digits, and hyphens (e.g. `prod-db`, `jwt-secret`).
+The human-readable, unique name of a secret inside the vault
+(`^[a-z0-9][a-z0-9_-]{0,62}$`, e.g. `prod-db`). Commands address secrets by
+alias. Every secret and app also has an immutable generated id (`sec_…`,
+`app_…`); app bindings and overrides are stored by id so renaming an alias does
+not break references.
 
-每个密钥在 vault 中的唯一标识符。别名使用小写字母、数字和连字符。
+### Key
 
-### Key (环境变量名)
+The environment-variable name injected at runtime (`[A-Za-z_][A-Za-z0-9_]*`,
+e.g. `DATABASE_URL`). Different aliases may share the same key.
 
-The environment variable name injected at runtime (e.g. `DATABASE_URL`).
+### App
 
-运行时注入的环境变量名。
+A named profile that references a set of secrets. Assignments are ordered, so
+later entries in the same app win when two bindings resolve to the same
+environment-variable name. An app may also define an `app_path` used by
+`enva <APP> [ARGS...]`.
 
-### Apps (应用)
+### Override
 
-Named application profiles that reference secrets by alias. Multiple apps can
-share the same secret without duplication.
+A per-app mapping from secret to a different environment-variable name. The
+secret itself is unchanged; only the injected name differs.
 
-命名的应用配置，通过别名引用密钥。多个应用可共享同一密钥。
+### Vault
 
-### Overrides (注入覆盖)
-
-Per-app mapping of `alias → custom env var name`.
-
-按应用维度的 `别名 → 自定义变量名` 映射。
-
-### Vault Format v2.0
-
-A single encrypted JSON file with three sections: `_meta` (KDF params, salt,
-HMAC), `secrets` (alias-keyed encrypted values), `apps` (references + overrides).
-
-```json
-{
-  "_meta": { "format_version": "2.0", "kdf": { "algorithm": "argon2id" }, "salt": "...", "hmac": "..." },
-  "secrets": { "prod-db": { "key": "DATABASE_URL", "value": "ENC[...]" } },
-  "apps": { "backend": { "secrets": ["prod-db"], "overrides": {} } }
-}
-```
+A single encrypted JSON file with format version `2.1`: `_meta`, `secrets`, and
+`apps`. Values are AES-256-GCM ciphertext inside `ENC[…]` strings; the file-wide
+HMAC-SHA256 tag is stored in `_meta.hmac`. See [vault-format.md](vault-format.md).
 
 ---
 

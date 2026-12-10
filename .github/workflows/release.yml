@@ -10,11 +10,20 @@ on:
         description: "Release tag, for example v1.4.2"
         required: true
         type: string
+      dry_run:
+        description: "Build and verify all six assets without publishing the release or npm packages"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
   id-token: write
   actions: write
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
 
 env:
   CARGO_TERM_COLOR: always
@@ -24,9 +33,13 @@ jobs:
   validate:
     name: validate release
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      matrix: ${{ steps.targets.outputs.matrix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ inputs.tag || github.ref_name }}
           fetch-depth: 0
       - name: Validate tag and version
         env:
@@ -47,82 +60,122 @@ jobs:
             exit 1
           fi
           ./scripts/check-release-version.sh "$RELEASE_TAG"
+      - name: Validate release targets manifest
+        id: targets
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import pathlib
 
-  build-linux:
-    name: build Linux release assets
+          targets = json.loads(pathlib.Path("release-targets.json").read_text())["targets"]
+
+          required = {"os", "arch", "triple", "asset", "runner"}
+          expected_pairs = {
+              ("linux", "x86_64"),
+              ("linux", "aarch64"),
+              ("macos", "x86_64"),
+              ("macos", "aarch64"),
+              ("windows", "x86_64"),
+              ("windows", "aarch64"),
+          }
+          if len(targets) != 6:
+              raise SystemExit(f"release-targets.json must contain 6 targets, found {len(targets)}")
+
+          seen_pairs = set()
+          seen_assets = set()
+          seen_triples = set()
+          for target in targets:
+              missing = required - set(target)
+              if missing:
+                  raise SystemExit(f"release target {target} is missing fields {sorted(missing)}")
+              if not target["runner"]:
+                  raise SystemExit(f"release target {target} has an empty runner")
+              seen_pairs.add((target["os"], target["arch"]))
+              if target["asset"] in seen_assets:
+                  raise SystemExit(f"duplicate release asset: {target['asset']}")
+              if target["triple"] in seen_triples:
+                  raise SystemExit(f"duplicate target triple: {target['triple']}")
+              seen_assets.add(target["asset"])
+              seen_triples.add(target["triple"])
+              if target["os"] == "windows" and not target["asset"].endswith(".exe"):
+                  raise SystemExit(f"Windows asset must end in .exe: {target['asset']}")
+              if target["os"] != "windows" and target["asset"].endswith(".exe"):
+                  raise SystemExit(f"non-Windows asset must not end in .exe: {target['asset']}")
+
+          if seen_pairs != expected_pairs:
+              raise SystemExit(f"unexpected os/arch pairs: {sorted(seen_pairs)}")
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as handle:
+              handle.write("matrix=" + json.dumps(targets) + "\n")
+          print(f"Release targets valid: {len(targets)} native targets")
+          for target in targets:
+              print(f"  {target['asset']} <- {target['triple']} on {target['runner']}")
+          PY
+
+  build:
+    name: build ${{ matrix.asset }}
     needs: validate
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.validate.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    env:
+      # Binaries self-update from the repository that published them.
+      ENVA_RELEASE_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
+      - name: Install Rust toolchain and target
+        run: rustup toolchain install --profile minimal --target "${{ matrix.triple }}"
+      - name: Cache cargo registry and build output
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: "."
+          key: release-${{ matrix.triple }}
+      - name: Build ${{ matrix.asset }}
+        shell: bash
+        run: ./scripts/package-release.sh "${{ matrix.triple }}" "${{ matrix.asset }}"
+      - name: Smoke test (Linux/macOS)
+        if: runner.os != 'Windows'
+        run: bash ./scripts/smoke.sh "release/${{ matrix.asset }}"
+      - name: Smoke test (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/smoke.ps1 -BinaryPath "release/${{ matrix.asset }}"
+      - name: End-to-end suite (Linux/macOS)
+        if: runner.os != 'Windows'
+        run: bash ./scripts/e2e.sh "release/${{ matrix.asset }}"
+      - name: Upload release asset
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: release-asset-${{ matrix.asset }}
+          path: release/${{ matrix.asset }}
+          if-no-files-found: error
+
+  checksums:
+    name: checksums
+    needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - name: Install cross-build dependencies
-        run: |
-          rustup toolchain install --profile minimal
-          rustup target add x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu aarch64-apple-darwin
-          cargo install cargo-zigbuild --locked
-          curl -fsSL https://ziglang.org/download/0.15.0/zig-x86_64-linux-0.15.0.tar.xz \
-            -o "$RUNNER_TEMP/zig.tar.xz"
-          tar -xJf "$RUNNER_TEMP/zig.tar.xz" -C "$RUNNER_TEMP"
-          echo "$RUNNER_TEMP/zig-x86_64-linux-0.15.0" >> "$GITHUB_PATH"
-      - name: Build all release assets
-        run: |
-          ./build.sh linux-x86_64 linux-aarch64
-          test "$(ls release/enva-* | wc -l)" -eq 2
-      - name: Upload release assets
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: linux-assets
-          path: release/
-          if-no-files-found: error
-
-  build-macos:
-    name: build macOS release asset
-    needs: validate
-    runs-on: macos-14
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - name: Install Rust
-        run: rustup toolchain install --profile minimal
-      - name: Build macOS asset
-        run: |
-          ./build.sh macos-aarch64
-          test -f release/enva-macos-aarch64
-      - name: Upload macOS asset
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: macos-assets
-          path: release/
-          if-no-files-found: error
-
-  macos-e2e:
-    name: macOS release e2e
-    needs: [build-linux, build-macos]
-    runs-on: macos-14
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - name: Download Linux release assets
+          ref: ${{ inputs.tag || github.ref_name }}
+      - name: Download build artifacts
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
         with:
-          name: linux-assets
+          pattern: release-asset-*
           path: release
-      - name: Download macOS release asset
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
-        with:
-          name: macos-assets
-          path: release
-      - name: Run macOS end-to-end suite
+          merge-multiple: true
+      - name: Generate and verify SHA256SUMS
         run: |
-          chmod +x release/enva-macos-aarch64
-          ./scripts/test-macos.sh release/enva-macos-aarch64
-      - name: Generate combined checksums
-        working-directory: release
-        run: |
-          # Both build jobs land here, so the manifest can only be complete once
-          # every platform asset is present. Names stay bare for `shasum -c`.
-          shasum -a 256 enva-* > SHA256SUMS
-          test "$(wc -l < SHA256SUMS)" -eq 3
-          shasum -a 256 -c SHA256SUMS
-          cat SHA256SUMS
-      - name: Upload tested release assets
+          ./scripts/generate-checksums.sh release
+          (cd release && sha256sum -c SHA256SUMS)
+      - name: Upload checksummed release assets
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: release-assets
@@ -131,13 +184,18 @@ jobs:
 
   publish-release:
     name: publish GitHub release
-    needs: macos-e2e
+    needs: checksums
+    if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
         with:
           name: release-assets
           path: release
+      - name: Verify downloads match SHA256SUMS
+        working-directory: release
+        run: sha256sum -c SHA256SUMS
       - name: Create or update GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -153,10 +211,71 @@ jobs:
               --generate-notes
           fi
 
+  verify-download:
+    name: verify published assets
+    needs: publish-release
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
+      - name: Download published release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          mkdir -p release
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --pattern 'enva-*' --dir release
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --pattern 'SHA256SUMS' --dir release
+      - name: Verify downloaded assets and checksums
+        run: ./scripts/verify-release-assets.sh release
+
+  verify-install:
+    name: verify published install (${{ matrix.os }})
+    needs: [publish-release, verify-download]
+    if: ${{ !inputs.dry_run }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+      ENVA_RELEASE_REPO: ${{ github.repository }}
+      ENVA_RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
+      - name: Install via scripts/install.sh (Linux/macOS)
+        if: runner.os != 'Windows'
+        run: |
+          INSTALL_DIR="$RUNNER_TEMP/enva-install" bash ./scripts/install.sh
+          "$RUNNER_TEMP/enva-install/enva" --version
+          "$RUNNER_TEMP/enva-install/enva" vault self-test
+      - name: Install via scripts/install.ps1 (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:ENVA_INSTALL_DIR = Join-Path $env:RUNNER_TEMP "enva-install"
+          ./scripts/install.ps1
+          & (Join-Path $env:ENVA_INSTALL_DIR "enva.exe") --version
+          if ($LASTEXITCODE -ne 0) { throw "installed enva --version failed" }
+          & (Join-Path $env:ENVA_INSTALL_DIR "enva.exe") vault self-test
+          if ($LASTEXITCODE -ne 0) { throw "installed enva self-test failed" }
+
   npm-publish:
     name: publish npm packages
     needs: publish-release
+    if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       # npm's trusted publishing validates the *calling* workflow, so invoking
       # npm-publish.yml through `workflow_call` presents release.yml as the
@@ -180,7 +299,7 @@ jobs:
             -f correlation_id="$correlation"
 
           run_id=""
-          for _ in $(seq 1 30); do
+          for _ in $(seq 1 120); do
             sleep 5
             run_id="$(gh run list \
               --repo "$GITHUB_REPOSITORY" \

@@ -33,9 +33,14 @@ desktop.ini
 
 # Build artifacts & release binaries
 release/
-enva-linux-*
-enva-macos-*
-enva-windows-*
+/enva-linux-x86_64
+/enva-linux-aarch64
+/enva-macos-x86_64
+/enva-macos-aarch64
+/enva-windows-x86_64.exe
+/enva-windows-aarch64.exe
+*.old
+*.exe.old
 *.bak
 
 # Local dev workspace
@@ -63,3 +68,8 @@ docs/research/
 
 # DevolaFlow scaffold entries (tool-local caches; safe to keep)
 .codegraph/
+
+# Fuzzing artifacts and generated corpora
+fuzz/artifacts/
+fuzz/corpus/
+fuzz/Cargo.lock

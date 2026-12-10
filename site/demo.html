@@ -479,11 +479,11 @@ code, .mono { font-family:var(--font-mono); }
 <div class="shell demo-page-shell">
   <header class="masthead">
     <p class="eyebrow">02 / Interactive Demo</p>
-    <h1>Enva demo on the shared documentation shell.</h1>
+    <h1>Enva demo on the documentation shell.</h1>
     <p class="lede">
       This is the static GitHub Pages surface for Enva. It keeps the same import/export and
-      selection hooks as the embedded web UI while presenting them inside the neutral
-      `RustWebAppCommon` shell.
+      selection hooks as the embedded web UI so the vault, app assignment, and bundle flows
+      can be explored without installing anything.
     </p>
   </header>
 
@@ -491,7 +491,7 @@ code, .mono { font-family:var(--font-mono); }
     <a href="index.html">Landing</a>
     <a class="active" href="demo.html">Live Demo</a>
     <a href="https://github.com/YoRHa-Agents/EnvA/blob/main/README.md">README</a>
-    <a href="https://github.com/YoRHa-Agents/EnvA/blob/main/docs/design/en/common_alignment.md">Common Alignment</a>
+    <a href="https://github.com/YoRHa-Agents/EnvA/blob/main/docs/README.md">Docs</a>
     <a href="https://github.com/YoRHa-Agents/EnvA">GitHub</a>
   </nav>
 
@@ -506,8 +506,8 @@ code, .mono { font-family:var(--font-mono); }
         <span class="status-value">`localStorage` in the browser</span>
       </div>
       <div class="status-card">
-        <span class="status-label">Parity guard</span>
-        <span class="status-value">Import/export hooks match embedded UI</span>
+        <span class="status-label">Release targets</span>
+        <span class="status-value">6 native assets: Linux / macOS / Windows</span>
       </div>
       <div class="status-card">
         <span class="status-label">Primary flows</span>
@@ -613,10 +613,12 @@ code, .mono { font-family:var(--font-mono); }
     <div class="cli-panel" id="cliPanel">
       <div class="cli-header">◇ CLI SIMULATION</div>
       <div class="cli-output" id="cliOutput">
+        <div class="cmd">$ enva --cmd "./start-server" backend</div>
+        <div class="out">Injected environment for app 'backend'.</div>
         <div class="cmd">$ enva vault self-test</div>
         <div class="out">Vault integrity check passed.</div>
         <div class="cmd">$ enva --version</div>
-        <div class="out">enva 1.4.5</div>
+        <div class="out">enva 2.0.0</div>
       </div>
     </div>
   </div>

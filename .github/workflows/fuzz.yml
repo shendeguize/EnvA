@@ -18,15 +18,12 @@ jobs:
         run: |
           rustup toolchain install nightly --profile minimal
           cargo +nightly install cargo-fuzz --locked
-      - name: Fuzz vault JSON
+      - name: Fuzz vault file format parsing
         working-directory: fuzz
-        run: cargo +nightly fuzz run vault_json -- -max_total_time=600
-      - name: Fuzz import formats
+        run: cargo +nightly fuzz run vault_format_parse -- -max_total_time=600
+      - name: Fuzz import/export parsers
         working-directory: fuzz
-        run: cargo +nightly fuzz run import_formats -- -max_total_time=600
-      - name: Fuzz key material
-        working-directory: fuzz
-        run: cargo +nightly fuzz run key_material -- -max_total_time=600
+        run: cargo +nightly fuzz run import_parse -- -max_total_time=600
       - name: Upload fuzz evidence
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a

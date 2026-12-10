@@ -1,111 +1,180 @@
-# 「 Contributing to Enva 」
+# Contributing to Enva
 
-> YoRHa Env[A]rmament Unit — Contribution Protocol
+Thanks for contributing. Enva is a Rust workspace (`enva-core` for crypto and
+the vault format, `enva` for the CLI and web server). This guide covers the
+local setup and the checks CI enforces.
 
-Thank you for your interest in contributing to Enva. This document outlines the development workflow, coding standards, and submission process.
+## Prerequisites
 
-## 「 Development Environment 」
+- [Rust](https://rustup.rs/) via `rustup`; the repository pins the toolchain
+  (1.98.0) and required components in `rust-toolchain.toml`, so
+  `cargo`/`rustc` are selected automatically inside the checkout.
+- `clippy` and `rustfmt` components (installed by the toolchain file).
+- `cargo-deny` for the dependency policy gate:
 
-### Prerequisites
+  ```bash
+  cargo install cargo-deny --locked
+  ```
+- `cargo-llvm-cov` and the LLVM coverage tools for the coverage gate:
 
-- [Rust](https://rustup.rs/) 1.98.0 or later (pinned by `rust-toolchain.toml`)
-- Git
+  ```bash
+  rustup component add llvm-tools-preview
+  cargo install cargo-llvm-cov --locked
+  ```
+- Node.js (for HTML linting with `npx htmlhint`); no project-level npm install
+  is needed.
+- Git.
 
-### Setup
+## Setup
 
 ```bash
 git clone https://github.com/YoRHa-Agents/EnvA.git
 cd EnvA
 cargo build
-cargo test --workspace
+cargo test --workspace --all-targets
 ```
 
-### Project Structure
+### Repository layout
 
-| Crate | Purpose |
-|-------|---------|
-| `enva-core` | Core library: AES-256-GCM, Argon2id, HMAC-SHA256, vault crypto |
-| `enva` | CLI binary (clap) + embedded Axum web UI |
-| `site/` | GitHub Pages static site |
+| Path | Purpose |
+|------|---------|
+| `crates/enva-core/` | Library: Argon2id KDF, AES-256-GCM, HMAC-SHA256, vault format, known-answer tests and benches |
+| `crates/enva/` | Binary: CLI, config, vault store, transfer, SSH sync, self-update, embedded Axum web UI |
+| `crates/enva/web/` | Frontend source for the embedded single-file UI |
+| `site/` | GitHub Pages landing page and static demo |
+| `docs/` | Current product documentation |
+| `scripts/` | CI/install/smoke/packaging scripts |
+| `release-targets.json` | Single source of truth for the six release targets |
 
-## 「 Branch Strategy 」
+## Required checks
 
-- `main` — protected, requires PR review
-- `feat/<description>` — new features
-- `fix/<description>` — bug fixes
-- `docs/<description>` — documentation changes
+Run these before opening a pull request. They mirror the jobs in
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml):
 
-Always branch from `main`. Never push directly to `main`.
+```bash
+# Formatting
+cargo fmt --all -- --check
 
-## 「 Pull Request Process 」
+# The lockfile must stay in sync; CI runs with --locked.
+cargo metadata --locked --format-version 1 > /dev/null
 
-1. Create a feature branch from `main`
-2. Write or update tests for your changes
-3. Ensure all checks pass locally:
-   ```bash
-   cargo fmt --all -- --check
-   cargo clippy --workspace -- -D warnings
-   cargo test --workspace
-   cargo deny check
-   ./scripts/check-coverage.sh
-   ```
-   These commands mirror the required jobs in
-   [GitHub Actions](.github/workflows/ci.yml). GitHub is the authoritative CI
-   platform for this repository.
-4. Open a PR with a clear description of what and why
-5. Address review feedback
+# Lints (all targets: lib, bins, tests, benches)
+cargo clippy --workspace --all-targets -- -D warnings
 
-### PR Checklist
+# Tests (all targets)
+cargo test --workspace --all-targets
 
-- [ ] Tests pass locally (`cargo test --workspace --all-targets`)
-- [ ] Code formatted (`cargo fmt --all`)
-- [ ] No clippy warnings (`cargo clippy --workspace -- -D warnings`)
-- [ ] Dependency policy passes (`cargo deny check`)
-- [ ] Coverage floors pass (`./scripts/check-coverage.sh`)
-- [ ] Documentation updated if applicable
-- [ ] Changelog entry added for user-facing changes
+# Dependency policy (advisories, licenses, sources)
+cargo deny check
 
-## 「 Code Style 」
+# Coverage floors (workspace + enva-core; thresholds in .coverage-thresholds)
+./scripts/check-coverage.sh
+
+# Benchmarks must compile even though CI does not run them on every PR
+cargo bench --workspace --no-run
+
+# End-to-end CLI + web API suite (CI runs this on Linux and macOS)
+cargo build --release --locked -p enva
+bash ./scripts/e2e.sh target/release/enva
+
+# HTML lint for the Pages site and embedded UI sources
+npx --yes htmlhint@1.7.1 'site/**/*.html'
+```
+
+Notes:
+
+- `cargo deny check` reads `deny.toml`; only change that file with a rationale
+  in the PR.
+- `./scripts/check-coverage.sh` refuses to run without
+  `.coverage-thresholds`. Refresh floors deliberately with
+  `./scripts/check-coverage.sh --baseline` only when coverage scope changes,
+  and explain why in the PR.
+- If you touch crypto, the vault format, or import/export parsing, the
+  known-answer tests (`crates/enva-core/tests/`) must stay green without
+  rewriting expected bytes unless the format itself is intentionally versioned.
+- If you touch release assets or installers, update `release-targets.json` and
+  keep `scripts/install.sh`, `scripts/install.ps1`, npm packages, and the
+  release workflow consistent. See [docs/deployment.md](docs/deployment.md).
+
+### Multi-OS CI
+
+CI runs the lint/test matrix natively on Linux, macOS, and Windows
+(`ubuntu-latest`, `macos-15`, `windows-latest`), plus `cargo fmt`, the dependency
+policy, coverage, benchmark compilation, and Pages lint. A single `CI status`
+job aggregates the required checks; GitHub Actions is the authoritative CI.
+
+## Pull request process
+
+1. Branch from `main`: `feat/<description>`, `fix/<description>`, or
+   `docs/<description>`. Do not push directly to `main`.
+2. Keep changes focused and add or update tests for behavior changes.
+3. Run the required checks above locally.
+4. Open a PR with a clear problem/solution description and the commands you ran.
+5. Address review feedback; the PR template lists the checklist.
+
+PR checklist:
+
+- [ ] `cargo test --workspace --all-targets` passes
+- [ ] `cargo fmt --all -- --check` passes
+- [ ] `cargo clippy --workspace --all-targets -- -D warnings` passes
+- [ ] `cargo deny check` passes
+- [ ] `./scripts/check-coverage.sh` passes
+- [ ] `cargo bench --workspace --no-run` passes
+- [ ] HTML lint passes for changed UI/site files
+- [ ] Documentation updated when behavior or configuration changes
+- [ ] Changelog entry added under `[Unreleased]` for user-facing changes
+- [ ] No secrets, vault files, or credentials in the diff
+
+## Code style
 
 ### Rust
 
-- Follow standard `rustfmt` formatting
-- Use braces for all `if`/`else` branches (no single-line bodies)
-- No silent error suppression — log, re-throw, or return explicit errors
-- Prefer `thiserror` for error types
-- Use `tracing` for structured logging
+- Follow `rustfmt` (`cargo fmt --all`); do not hand-format.
+- Workspace lints: `unsafe_code = "forbid"`, `unused_must_use = "deny"`,
+  Clippy `all = "warn"` (CI turns warnings into errors).
+- Use `thiserror` for error enums and `tracing` for diagnostics; never log
+  secret values.
+- Keep the crypto and vault-format modules dependency-light and documented; the
+  invariants in [AGENTS.md](AGENTS.md) and
+  [docs/vault-format.md](docs/vault-format.md) are not optional.
+- Avoid process-global state in tests; environment-variable tests serialize
+  through the existing lock helper.
 
-### Web UI
+### Web UI and site
 
-- The embedded web UI (`crates/enva/web/index.html`) is a single-file SPA
-- Inline styles and scripts (no external build toolchain)
-- Use CSS custom properties for theming
+- `crates/enva/web/index.html` is a single-file SPA embedded into the binary
+  (inline styles/scripts, no external build toolchain).
+- `site/` is static HTML/CSS/JS for GitHub Pages; keep the demo in parity with
+  the embedded UI's import/export and selection hooks where practical.
+- Colors/typography follow [docs/assets/branding/BRANDING.md](docs/assets/branding/BRANDING.md).
 
-### Commit Messages
+## Commit messages
 
-Use concise, imperative-mood messages:
+Use concise, imperative messages:
 
+```text
+add vault alias rename safety
+fix HMAC verification error mapping
+update install script checksum handling
 ```
-add vault rename support
-fix HMAC verification on empty vault
-update SSH sync error handling
-```
 
-## 「 Testing 」
+## Tests
 
-- Unit tests live alongside source code in `#[cfg(test)]` modules
-- Integration tests are in `crates/enva/tests/`
-- Run the full suite: `cargo test --workspace`
-- Benchmarks: `cargo bench -p enva-core`
+- Unit tests live next to the code in `#[cfg(test)]` modules.
+- Integration tests live in `crates/enva/tests/` (CLI behavior, web routes,
+  static pages, version consistency, release contract).
+- Benchmarks: `crates/enva-core/benches/crypto_bench.rs` and
+  `crates/enva/benches/vault_bench.rs`; run with `cargo bench`.
+- Web tests use `tower::ServiceExt` against the router, not a real network
+  listener.
 
-## 「 Reporting Issues 」
+## Reporting issues
 
-Use the [issue templates](https://github.com/YoRHa-Agents/EnvA/issues/new/choose) for bug reports and feature requests.
+Use the [issue templates](https://github.com/YoRHa-Agents/EnvA/issues/new/choose).
+For security-sensitive reports, avoid public details in a regular issue; state
+only that you have a security report so a private channel can be arranged.
 
-## 「 License 」
+## License
 
-By contributing, you agree that your contributions will be licensed under the MIT License.
-
----
-
-*Glory to Mankind.*
+By contributing, you agree that your contributions are licensed under the MIT
+License.

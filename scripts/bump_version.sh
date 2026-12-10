@@ -34,6 +34,13 @@ def replace(path, pattern, replacement, count=0):
     path.write_text(updated)
 
 replace(root / "Cargo.toml", r'(?m)^version = "[^"]+"$', f'version = "{version}"', 1)
+# The internal path dependency pins the published crate version; Cargo refuses
+# to build when it drifts from the workspace version.
+replace(
+    root / "crates/enva/Cargo.toml",
+    r'(?m)^enva-core = \{ path = "\.\./enva-core", version = "[^"]+" \}$',
+    f'enva-core = {{ path = "../enva-core", version = "{version}" }}',
+)
 replace(root / "site/index.html", r'v[0-9]+\.[0-9]+\.[0-9]+(?:[-.][0-9A-Za-z.-]+)?', tag, 1)
 replace(root / "site/demo.html", r'enva [0-9]+\.[0-9]+\.[0-9]+(?:[-.][0-9A-Za-z.-]+)?', f'enva {version}', 1)
 replace(root / "crates/enva/web/index.html", r'v[0-9]+\.[0-9]+\.[0-9]+(?:[-.][0-9A-Za-z.-]+)?', tag)
@@ -73,9 +80,15 @@ PY
 # means the committed lockfile disagrees with Cargo.toml and the next build
 # anyone runs leaves them with a dirty tree.
 if command -v cargo >/dev/null 2>&1; then
-  (cd "$ROOT" && cargo update --workspace --offline >/dev/null 2>&1 \
-    || cargo update --workspace >/dev/null)
+  if ! (cd "$ROOT" && cargo update --workspace --offline >/dev/null 2>&1); then
+    (cd "$ROOT" && cargo update --workspace >/dev/null)
+  fi
   echo "Refreshed Cargo.lock."
 else
   echo "cargo not found; Cargo.lock still needs refreshing." >&2
 fi
+
+# Fail fast if any version surface or the release manifest drifted. The npm
+# platform package list is discovered from release-targets.json, so new targets
+# only need a package directory under npm/ to be covered by the bump.
+"$ROOT/scripts/check-release-version.sh" "v$version"

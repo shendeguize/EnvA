@@ -1,6 +1,6 @@
 {
   "name": "@yorha-agents/enva",
-  "version": "1.4.5",
+  "version": "2.0.0",
   "description": "Encrypted environment variable manager",
   "license": "MIT",
   "repository": {
@@ -11,9 +11,12 @@
     "enva": "bin/enva.js"
   },
   "optionalDependencies": {
-    "@yorha-agents/enva-linux-x64": "1.4.5",
-    "@yorha-agents/enva-linux-arm64": "1.4.5",
-    "@yorha-agents/enva-darwin-arm64": "1.4.5"
+    "@yorha-agents/enva-linux-x64": "2.0.0",
+    "@yorha-agents/enva-linux-arm64": "2.0.0",
+    "@yorha-agents/enva-darwin-x64": "2.0.0",
+    "@yorha-agents/enva-darwin-arm64": "2.0.0",
+    "@yorha-agents/enva-win32-x64": "2.0.0",
+    "@yorha-agents/enva-win32-arm64": "2.0.0"
   },
   "engines": {
     "node": ">=18"
