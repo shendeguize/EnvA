@@ -31,26 +31,23 @@ rpassword = "7.4"
 axum = { version = "0.8", features = ["multipart"] }
 tower-http = { version = "0.7", features = ["cors", "fs"] }
 rust-embed = { version = "8", features = ["axum"] }
-mime_guess = "2"
 
 serde_norway = "0.9"
 dirs = "6"
 jiff = { version = "1", default-features = false, features = ["std"] }
 base64 = "0.23"
-reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
+ureq = { version = "2.12", default-features = false, features = ["tls"] }
 semver = "1"
 sha2 = "0.11"
 hmac = "0.13"
 tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tracing-subscriber = "0.3"
 hostname = "0.4"
 tempfile = "3"
 rand = "0.10"
-secrecy = { version = "0.10", features = ["serde"] }
 zeroize = { version = "1.7", features = ["derive"] }
 russh = { version = "0.66", default-features = false, features = [
   "ring",
-  "flate2",
   "cipher-aes-cbc",
   "cipher-aes-ctr",
   "cipher-aes-gcm",

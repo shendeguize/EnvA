@@ -28,7 +28,7 @@ local setup and the checks CI enforces.
 ## Setup
 
 ```bash
-git clone https://github.com/YoRHa-Agents/EnvA.git
+git clone https://github.com/shendeguize/EnvA.git
 cd EnvA
 cargo build
 cargo test --workspace --all-targets
@@ -146,7 +146,6 @@ PR checklist:
   (inline styles/scripts, no external build toolchain).
 - `site/` is static HTML/CSS/JS for GitHub Pages; keep the demo in parity with
   the embedded UI's import/export and selection hooks where practical.
-- Colors/typography follow [docs/assets/branding/BRANDING.md](docs/assets/branding/BRANDING.md).
 
 ## Commit messages
 
@@ -170,7 +169,7 @@ update install script checksum handling
 
 ## Reporting issues
 
-Use the [issue templates](https://github.com/YoRHa-Agents/EnvA/issues/new/choose).
+Use the [issue templates](https://github.com/shendeguize/EnvA/issues/new/choose).
 For security-sensitive reports, avoid public details in a regular issue; state
 only that you have a security report so a private channel can be arranged.
 

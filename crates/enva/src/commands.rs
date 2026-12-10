@@ -18,12 +18,14 @@ pub fn init_tracing(cli: &Cli) {
             .logging
             .level
     };
-    let filter = match level.as_str() {
-        "warn" | "warning" => "warn".to_string(),
-        "error" | "info" | "debug" | "trace" => level,
-        _ => "warn".to_string(),
+    let level = match level.as_str() {
+        "error" => tracing::Level::ERROR,
+        "info" => tracing::Level::INFO,
+        "debug" => tracing::Level::DEBUG,
+        "trace" => tracing::Level::TRACE,
+        _ => tracing::Level::WARN,
     };
-    tracing_subscriber::fmt().with_env_filter(filter).init();
+    tracing_subscriber::fmt().with_max_level(level).init();
 }
 
 /// Maps a top-level error to the documented process exit code.

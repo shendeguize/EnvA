@@ -237,7 +237,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **GitHub Pages site**: Static landing page at `yorha-agents.github.io/EnvA/` with feature overview, installation guide, and quickstart — built with NieR:Automata design language.
 - **Interactive demo**: Browser-based vault simulation at `demo.html` with full CRUD workflow, localStorage persistence, pre-seeded example data, and simulated CLI output.
 - **NieR:Automata branding**: New SVG logo, icon, and banner in YoRHa military style (gold/black/ivory palette, lock motif, corner brackets, diamond decorations).
-- **Design language spec**: `docs/assets/branding/BRANDING.md` with complete palette, typography (EB Garamond + Jost + Share Tech Mono), WCAG AA contrast ratios, spacing, and decoration reference.
+- **Design language**: palette, typography, and decoration rules live in `site/css/style.css` and the embedded UI styles.
 - **GitHub Actions**: `deploy-pages.yml` workflow for automatic site deployment with HTML validation.
 - **Community files**: `CONTRIBUTING.md`, issue templates (bug report, feature request), and PR template.
 

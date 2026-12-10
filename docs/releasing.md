@@ -104,10 +104,10 @@ Then inspect the `release-assets` artifact and job summary.
 ## Fork / self-hosted releases
 
 - Binaries compiled by the release workflow embed the publishing repository
-  (`ENVA_RELEASE_REPO` build env, default upstream `YoRHa-Agents/EnvA`).
+  (`ENVA_RELEASE_REPO` build env, default `shendeguize/EnvA`).
 - `enva update` honors the runtime override `ENVA_UPDATE_REPO=owner/name` and
   `ENVA_UPDATE_API_BASE` (for GitHub Enterprise).
-- Installers accept `ENVA_RELEASE_REPO` (default upstream), `ENVA_RELEASE_TAG`,
+- Installers accept `ENVA_RELEASE_REPO` (default repository), `ENVA_RELEASE_TAG`,
   and `ENVA_RELEASE_BASE_URL` (a local mirror or rehearsal directory).
 - npm packages use the independent `@shendeguize` scope
   (`@shendeguize/enva` plus six platform packages). A fork must rename the

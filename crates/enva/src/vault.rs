@@ -257,22 +257,22 @@ impl VaultStore {
     ///
     /// Both ids and aliases are inserted; an exact alias wins over another
     /// secret's id, which matches the historical `find_secret_by_ref` order.
-    fn secret_ref_index(&self) -> BTreeMap<String, String> {
-        let mut index: BTreeMap<String, String> = self
+    fn secret_ref_index(&self) -> BTreeMap<&str, &str> {
+        let mut index: BTreeMap<&str, &str> = self
             .data
             .secrets
             .iter()
             .filter(|(_, entry)| !entry.id.is_empty())
-            .map(|(alias, entry)| (entry.id.clone(), alias.clone()))
+            .map(|(alias, entry)| (entry.id.as_str(), alias.as_str()))
             .collect();
         for alias in self.data.secrets.keys() {
-            index.insert(alias.clone(), alias.clone());
+            index.insert(alias.as_str(), alias.as_str());
         }
         index
     }
 
-    fn resolve_alias<'a>(index: &'a BTreeMap<String, String>, secret_ref: &str) -> Option<&'a str> {
-        index.get(secret_ref).map(String::as_str)
+    fn resolve_alias<'a>(index: &'a BTreeMap<&str, &str>, secret_ref: &str) -> Option<&'a str> {
+        index.get(secret_ref).copied()
     }
 
     /// Maps each alias to the apps binding it, in app-name order.
@@ -933,7 +933,8 @@ impl VaultStore {
         }
 
         let apps = self.list_apps();
-        let mut bindings = Vec::new();
+        let binding_count: usize = self.data.apps.values().map(|app| app.secrets.len()).sum();
+        let mut bindings = Vec::with_capacity(binding_count);
         for (app_name, app) in &self.data.apps {
             for secret_ref in &app.secrets {
                 let Some(alias) = Self::resolve_alias(&index, secret_ref) else {

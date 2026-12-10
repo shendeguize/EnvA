@@ -8,8 +8,8 @@ use std::sync::{Arc, RwLock};
 use std::time::{Duration, SystemTime};
 
 use rand::Rng;
-use secrecy::{ExposeSecret, SecretString};
 use tokio::sync::Mutex as AsyncMutex;
+use zeroize::Zeroizing;
 
 use super::auth::AuthManager;
 use super::error::ApiError;
@@ -41,7 +41,7 @@ impl FileStamp {
 /// derive its keys, so external changes can be re-read without another login.
 pub(crate) struct Session {
     pub(crate) vault_path: String,
-    password: SecretString,
+    password: Zeroizing<String>,
     pub(crate) store: VaultStore,
     pub(crate) stamp: FileStamp,
 }
@@ -55,14 +55,14 @@ impl Session {
     ) -> Self {
         Self {
             vault_path,
-            password: SecretString::from(password),
+            password: Zeroizing::new(password),
             store,
             stamp,
         }
     }
 
     pub(crate) fn password(&self) -> &str {
-        self.password.expose_secret()
+        self.password.as_str()
     }
 
     fn is_stale(&self) -> bool {

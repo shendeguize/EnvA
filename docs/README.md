@@ -5,7 +5,6 @@
 >
 > This index is the entry point for the current product contract: CLI, vault
 > format, web API, configuration, deployment, performance, and security.
-> Design drafts and upstream-base alignment notes are no longer tracked here.
 
 ---
 
@@ -15,10 +14,10 @@
 
 ```bash
 # Linux / macOS
-curl -fsSL https://raw.githubusercontent.com/YoRHa-Agents/EnvA/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/shendeguize/EnvA/main/scripts/install.sh | bash
 
 # Windows (PowerShell)
-irm https://raw.githubusercontent.com/YoRHa-Agents/EnvA/main/scripts/install.ps1 | iex
+irm https://raw.githubusercontent.com/shendeguize/EnvA/main/scripts/install.ps1 | iex
 
 # npm (all supported platforms)
 npm install -g @shendeguize/enva
@@ -71,9 +70,9 @@ separate frontend server is required.
 | Deployment | Six release assets, installers, SHA256SUMS, self-update, CI matrix | [deployment.md](deployment.md) |
 | Releasing | Tag-driven release runbook, dry run, npm publishing, recovery | [releasing.md](releasing.md) |
 | Performance | Benchmark methodology and baseline/final tables | [performance.md](performance.md) |
-| Verification | Executed E2E, cross-platform build, fuzz, and gate matrix | [verification.md](verification.md) |
+| Verification | Required gates, CI matrix, and last recorded results | [verification.md](verification.md) |
 | Security | Crypto choices, file permissions, web hardening, limitations | [security.md](security.md) |
-| Agent index | Machine-readable command and API quick reference | [agent-index.md](agent-index.md) |
+| Agent index | Short machine-readable orientation and links | [agent-index.md](agent-index.md) |
 
 Project-level documents:
 
