@@ -16,7 +16,7 @@ name = "enva"
 path = "src/main.rs"
 
 [dependencies]
-enva-core = { path = "../enva-core", version = "2.1.1" }
+enva-core = { path = "../enva-core", version = "2.1.2" }
 
 serde.workspace = true
 serde_json.workspace = true

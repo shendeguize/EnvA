@@ -1,14 +1,39 @@
 # Changelog
 
-All notable changes to [Enva](https://github.com/YoRHa-Agents/EnvA) are documented in this file.
+All notable changes to [Enva](https://github.com/shendeguize/EnvA) are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.1.2] - 2026-12-11
+
+### Added
+
+- **Export file downloads**: the web export modal can download the selected
+  format as a file with format-aware names, and `enva vault export -o FILE`
+  writes plaintext exports with `0600` permissions on Unix (refusing silent
+  overwrites without `--force`).
+
+### Changed
+
+- Export previews now protect against stale responses, disable the download
+  action when nothing is selected, and warn that downloads are unencrypted.
+
 ## [2.1.1] - 2026-12-10
 
+### Changed
 
+- **Smaller, faster binary**: removed the tracing `env-filter`/regex machinery,
+  `secrecy`, `mime_guess`, and unused SSH compression; replaced the blocking
+  `reqwest` self-update client with `ureq`. The stripped release binary shrank
+  from 7,226,368 to 6,398,464 bytes (-11.5%) and peak RSS from 2.80 to 2.70 MiB.
+- **Faster metadata snapshots**: borrow secret ids/aliases in the reference
+  index and pre-size binding vectors; the 100-app snapshot dropped from 1.13 to
+  1.03 ms in the recorded benchmark run.
+- **Docs and rules cleanup**: removed the historical branding assets, condensed
+  the verification/agent-index references, deleted the redundant macOS E2E
+  workflow, and adopted canonical `shendeguize` URLs and default repository.
 
 ## [2.1.0] - 2026-12-10
 
@@ -335,26 +360,27 @@ First stable release of the Enva CLI and vault tooling.
 
 - Prebuilt binaries for this release: `enva-linux-x86_64`, `enva-linux-aarch64`, `enva-macos-aarch64`. Verify with `SHA256SUMS` attached to the GitHub release.
 
-[Unreleased]: https://github.com/YoRHa-Agents/EnvA/compare/v2.1.1...HEAD
-[2.1.1]: https://github.com/YoRHa-Agents/EnvA/releases/tag/v2.1.1
-[2.1.0]: https://github.com/YoRHa-Agents/EnvA/releases/tag/v2.1.0
-[2.0.0]: https://github.com/YoRHa-Agents/EnvA/releases/tag/v2.0.0
-[1.4.5]: https://github.com/YoRHa-Agents/EnvA/releases/tag/v1.4.5
-[1.4.4]: https://github.com/YoRHa-Agents/EnvA/releases/tag/v1.4.4
-[1.4.3]: https://github.com/YoRHa-Agents/EnvA/releases/tag/v1.4.3
-[1.4.2]: https://github.com/YoRHa-Agents/EnvA/releases/tag/v1.4.2
-[1.4.1]: https://github.com/YoRHa-Agents/EnvA/releases/tag/v1.4.1
-[1.4.0]: https://github.com/YoRHa-Agents/EnvA/releases/tag/v1.4.0
-[1.3.0]: https://github.com/YoRHa-Agents/EnvA/releases/tag/v1.3.0
-[1.2.0]: https://github.com/YoRHa-Agents/EnvA/releases/tag/v1.2.0
-[1.1.0]: https://github.com/YoRHa-Agents/EnvA/releases/tag/v1.1.0
-[1.0.0]: https://github.com/YoRHa-Agents/EnvA/releases/tag/v1.0.0
-[0.6.1]: https://github.com/YoRHa-Agents/EnvA/releases/tag/v0.6.1
-[0.6.0]: https://github.com/YoRHa-Agents/EnvA/releases/tag/v0.6.0
-[0.5.0]: https://github.com/YoRHa-Agents/EnvA/releases/tag/v0.5.0
-[0.4.0]: https://github.com/YoRHa-Agents/EnvA/releases/tag/v0.4.0
-[0.3.0]: https://github.com/YoRHa-Agents/EnvA/releases/tag/v0.3.0
-[0.2.0]: https://github.com/YoRHa-Agents/EnvA/releases/tag/v0.2.0
-[0.1.2]: https://github.com/YoRHa-Agents/EnvA/releases/tag/v0.1.2
-[0.1.1]: https://github.com/YoRHa-Agents/EnvA/releases/tag/v0.1.1
-[0.1.0]: https://github.com/YoRHa-Agents/EnvA/releases/tag/v0.1.0
+[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.1.2...HEAD
+[2.1.2]: https://github.com/shendeguize/EnvA/releases/tag/v2.1.2
+[2.1.1]: https://github.com/shendeguize/EnvA/releases/tag/v2.1.1
+[2.1.0]: https://github.com/shendeguize/EnvA/releases/tag/v2.1.0
+[2.0.0]: https://github.com/shendeguize/EnvA/releases/tag/v2.0.0
+[1.4.5]: https://github.com/shendeguize/EnvA/releases/tag/v1.4.5
+[1.4.4]: https://github.com/shendeguize/EnvA/releases/tag/v1.4.4
+[1.4.3]: https://github.com/shendeguize/EnvA/releases/tag/v1.4.3
+[1.4.2]: https://github.com/shendeguize/EnvA/releases/tag/v1.4.2
+[1.4.1]: https://github.com/shendeguize/EnvA/releases/tag/v1.4.1
+[1.4.0]: https://github.com/shendeguize/EnvA/releases/tag/v1.4.0
+[1.3.0]: https://github.com/shendeguize/EnvA/releases/tag/v1.3.0
+[1.2.0]: https://github.com/shendeguize/EnvA/releases/tag/v1.2.0
+[1.1.0]: https://github.com/shendeguize/EnvA/releases/tag/v1.1.0
+[1.0.0]: https://github.com/shendeguize/EnvA/releases/tag/v1.0.0
+[0.6.1]: https://github.com/shendeguize/EnvA/releases/tag/v0.6.1
+[0.6.0]: https://github.com/shendeguize/EnvA/releases/tag/v0.6.0
+[0.5.0]: https://github.com/shendeguize/EnvA/releases/tag/v0.5.0
+[0.4.0]: https://github.com/shendeguize/EnvA/releases/tag/v0.4.0
+[0.3.0]: https://github.com/shendeguize/EnvA/releases/tag/v0.3.0
+[0.2.0]: https://github.com/shendeguize/EnvA/releases/tag/v0.2.0
+[0.1.2]: https://github.com/shendeguize/EnvA/releases/tag/v0.1.2
+[0.1.1]: https://github.com/shendeguize/EnvA/releases/tag/v0.1.1
+[0.1.0]: https://github.com/shendeguize/EnvA/releases/tag/v0.1.0
