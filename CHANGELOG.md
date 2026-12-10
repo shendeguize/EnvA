@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-10
+
 ### Changed
 
 - **Independent npm scope**: npm packages are now published as `@shendeguize/enva`
@@ -329,7 +331,8 @@ First stable release of the Enva CLI and vault tooling.
 
 - Prebuilt binaries for this release: `enva-linux-x86_64`, `enva-linux-aarch64`, `enva-macos-aarch64`. Verify with `SHA256SUMS` attached to the GitHub release.
 
-[Unreleased]: https://github.com/YoRHa-Agents/EnvA/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/YoRHa-Agents/EnvA/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/YoRHa-Agents/EnvA/releases/tag/v2.1.0
 [2.0.0]: https://github.com/YoRHa-Agents/EnvA/releases/tag/v2.0.0
 [1.4.5]: https://github.com/YoRHa-Agents/EnvA/releases/tag/v1.4.5
 [1.4.4]: https://github.com/YoRHa-Agents/EnvA/releases/tag/v1.4.4
