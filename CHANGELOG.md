@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- **npm repository metadata**: all npm packages now point `repository.url` at the current repository, and the release workflow aligns it with `${{ github.repository }}` before publishing. npm trusted publishing requires this field to match the GitHub repository exactly; the old `YoRHa-Agents/EnvA` metadata caused `ENEEDAUTH` after the repository moved to `shendeguize/EnvA`.
+
 ## [2.0.0] - 2026-12-10
 
 ### Added

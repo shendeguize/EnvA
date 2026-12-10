@@ -77,11 +77,22 @@ jobs:
       - name: Prepare npm packages
         env:
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+          ENVA_NPM_REPOSITORY: ${{ github.repository }}
         run: |
           ./scripts/prepare-npm-packages.sh \
             "${RELEASE_TAG#v}" \
             "$RUNNER_TEMP/release" \
             "$RUNNER_TEMP/npm"
+      - name: Align npm repository metadata
+        working-directory: ${{ runner.temp }}/npm
+        env:
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          # Trusted publishing requires repository.url to match the GitHub
+          # repository exactly (including its current owner/name).
+          for dir in enva enva-*; do
+            (cd "$dir" && npm pkg set repository.type=git repository.url="git+https://github.com/$REPOSITORY.git")
+          done
       - name: Publish platform packages with provenance
         working-directory: ${{ runner.temp }}/npm
         env:

@@ -22,6 +22,9 @@ release_dir="$2"
 output_dir="$3"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export ROOT VERSION="$version" RELEASE_DIR="$release_dir" OUTPUT_DIR="$output_dir"
+# Optional owner/name override so fork releases publish metadata that matches
+# the repository npm's trusted publisher is configured for.
+export ENVA_NPM_REPOSITORY="${ENVA_NPM_REPOSITORY:-}"
 
 if [[ ! -f "$ROOT/release-targets.json" ]]; then
   echo "error: release target manifest is missing: $ROOT/release-targets.json" >&2
@@ -40,6 +43,7 @@ root = pathlib.Path(os.environ["ROOT"])
 version = os.environ["VERSION"]
 release_dir = pathlib.Path(os.environ["RELEASE_DIR"])
 output_dir = pathlib.Path(os.environ["OUTPUT_DIR"])
+repository = os.environ.get("ENVA_NPM_REPOSITORY", "").strip()
 
 # Node's process.platform / process.arch values for each manifest platform.
 node_platforms = {
@@ -70,6 +74,11 @@ shutil.copyfile(main_source / "package.json", main_destination / "package.json")
 shutil.copyfile(main_source / "bin" / "enva.js", main_destination / "bin" / "enva.js")
 
 main_package = json.loads((main_destination / "package.json").read_text(encoding="utf-8"))
+if repository:
+    main_package["repository"] = {
+        "type": "git",
+        "url": f"https://github.com/{repository}.git",
+    }
 expected_dependencies = {}
 
 for target in targets:
@@ -92,6 +101,11 @@ for target in targets:
     shutil.copyfile(source / "package.json", destination / "package.json")
 
     package = json.loads((destination / "package.json").read_text(encoding="utf-8"))
+    if repository:
+        package["repository"] = {
+            "type": "git",
+            "url": f"https://github.com/{repository}.git",
+        }
     if package.get("version") != version:
         raise SystemExit(
             f"{destination}/package.json has version {package.get('version')}, expected {version}"
@@ -105,6 +119,10 @@ for target in targets:
     if binary_name == "enva":
         binary.chmod(binary.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
 
+    if repository:
+        (destination / "package.json").write_text(
+            json.dumps(package, indent=2) + "\n", encoding="utf-8"
+        )
     expected_dependencies[package["name"]] = version
 
 if main_package.get("version") != version:
@@ -119,5 +137,9 @@ if declared != expected_dependencies:
         f"(missing: {missing}, extra: {extra})"
     )
 
+if repository:
+    (main_destination / "package.json").write_text(
+        json.dumps(main_package, indent=2) + "\n", encoding="utf-8"
+    )
 print(f"Prepared {len(targets)} platform packages plus the main package in {output_dir}")
 PY
