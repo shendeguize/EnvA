@@ -17,8 +17,8 @@ injected into the exact child process that needs them.
 - **Six native release targets** — Linux and macOS on x86_64/aarch64, Windows on
   x86_64/aarch64.
 
-Front door: [project site](https://yorha-agents.github.io/EnvA/) ·
-[interactive demo](https://yorha-agents.github.io/EnvA/demo.html) ·
+Front door: [project site](https://shendeguize.github.io/EnvA/) ·
+[interactive demo](https://shendeguize.github.io/EnvA/demo.html) ·
 [docs](docs/README.md) · [agent index](docs/agent-index.md)
 
 ---
@@ -44,7 +44,7 @@ Assets are built natively on their target OS/architecture, shipped with a
 ### Linux / macOS: install script
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/YoRHa-Agents/EnvA/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/shendeguize/EnvA/main/scripts/install.sh | bash
 ```
 
 Installs to `~/.local/bin/enva` (override with `INSTALL_DIR=/usr/local/bin`),
@@ -54,7 +54,7 @@ verifies `SHA256SUMS`, and runs `enva vault self-test`. Pin a release with
 ### Windows: PowerShell script
 
 ```powershell
-irm https://raw.githubusercontent.com/YoRHa-Agents/EnvA/main/scripts/install.ps1 | iex
+irm https://raw.githubusercontent.com/shendeguize/EnvA/main/scripts/install.ps1 | iex
 ```
 
 Installs to `%LOCALAPPDATA%\Enva\bin\enva.exe`, verifies `SHA256SUMS` with
@@ -79,7 +79,7 @@ Requires the Rust toolchain pinned in `rust-toolchain.toml` (1.98.0 with
 `clippy`, `rustfmt`, and `llvm-tools-preview`).
 
 ```bash
-git clone https://github.com/YoRHa-Agents/EnvA.git
+git clone https://github.com/shendeguize/EnvA.git
 cd EnvA
 cargo build --release
 # Linux/macOS:
@@ -248,9 +248,9 @@ CI runs these gates on Linux, macOS, and Windows. See
 | [docs/deployment.md](docs/deployment.md) | Six assets, installers, SHA256SUMS, self-update, CI |
 | [docs/releasing.md](docs/releasing.md) | Release runbook, dry run, npm publishing, recovery |
 | [docs/performance.md](docs/performance.md) | Benchmark methodology and result tables |
-| [docs/verification.md](docs/verification.md) | Executed E2E, cross-platform, fuzz, and gate matrix |
+| [docs/verification.md](docs/verification.md) | Required gates, CI matrix, and last recorded results |
 | [docs/security.md](docs/security.md) | Crypto, file permissions, hardening, limitations |
-| [docs/agent-index.md](docs/agent-index.md) | Machine-readable command/API reference |
+| [docs/agent-index.md](docs/agent-index.md) | Short machine-readable orientation and links |
 
 ## License
 

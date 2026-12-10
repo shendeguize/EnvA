@@ -1316,7 +1316,7 @@ fn update_downloads_requested_release_into_override_binary_path() {
     });
 
     let _release = server
-        .mock("GET", "/repos/YoRHa-Agents/EnvA/releases/tags/v9.9.9")
+        .mock("GET", "/repos/shendeguize/EnvA/releases/tags/v9.9.9")
         .with_status(200)
         .with_header("content-type", "application/json")
         .with_body(release_body.to_string())
@@ -1363,7 +1363,7 @@ fn update_downloads_release_without_digest_when_size_matches() {
     });
 
     let _release = server
-        .mock("GET", "/repos/YoRHa-Agents/EnvA/releases/tags/v9.9.9")
+        .mock("GET", "/repos/shendeguize/EnvA/releases/tags/v9.9.9")
         .with_status(200)
         .with_header("content-type", "application/json")
         .with_body(release_body.to_string())
@@ -1417,7 +1417,7 @@ fn update_verifies_release_sha256sums_manifest() {
         ]
     });
     let _release = server
-        .mock("GET", "/repos/YoRHa-Agents/EnvA/releases/tags/v9.9.9")
+        .mock("GET", "/repos/shendeguize/EnvA/releases/tags/v9.9.9")
         .with_status(200)
         .with_header("content-type", "application/json")
         .with_body(release_body.to_string())
@@ -1475,7 +1475,7 @@ fn update_rejects_release_when_sha256sums_do_not_match() {
         ]
     });
     let _release = server
-        .mock("GET", "/repos/YoRHa-Agents/EnvA/releases/tags/v9.9.9")
+        .mock("GET", "/repos/shendeguize/EnvA/releases/tags/v9.9.9")
         .with_status(200)
         .with_header("content-type", "application/json")
         .with_body(release_body.to_string())
@@ -1574,7 +1574,7 @@ fn update_reports_already_up_to_date_for_latest_release() {
     });
 
     let _release = server
-        .mock("GET", "/repos/YoRHa-Agents/EnvA/releases/latest")
+        .mock("GET", "/repos/shendeguize/EnvA/releases/latest")
         .with_status(200)
         .with_header("content-type", "application/json")
         .with_body(release_body.to_string())
@@ -1601,7 +1601,7 @@ fn update_missing_release_returns_exit_code_5() {
 
     let mut server = Server::new();
     let _release = server
-        .mock("GET", "/repos/YoRHa-Agents/EnvA/releases/tags/v9.9.9")
+        .mock("GET", "/repos/shendeguize/EnvA/releases/tags/v9.9.9")
         .with_status(404)
         .create();
 
@@ -1634,7 +1634,7 @@ fn update_missing_asset_returns_exit_code_6() {
     });
 
     let _release = server
-        .mock("GET", "/repos/YoRHa-Agents/EnvA/releases/tags/v1.4.1")
+        .mock("GET", "/repos/shendeguize/EnvA/releases/tags/v1.4.1")
         .with_status(200)
         .with_header("content-type", "application/json")
         .with_body(release_body.to_string())

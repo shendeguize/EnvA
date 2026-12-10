@@ -490,9 +490,9 @@ code, .mono { font-family:var(--font-mono); }
   <nav class="topnav" aria-label="Enva demo navigation">
     <a href="index.html">Landing</a>
     <a class="active" href="demo.html">Live Demo</a>
-    <a href="https://github.com/YoRHa-Agents/EnvA/blob/main/README.md">README</a>
-    <a href="https://github.com/YoRHa-Agents/EnvA/blob/main/docs/README.md">Docs</a>
-    <a href="https://github.com/YoRHa-Agents/EnvA">GitHub</a>
+    <a href="https://github.com/shendeguize/EnvA/blob/main/README.md">README</a>
+    <a href="https://github.com/shendeguize/EnvA/blob/main/docs/README.md">Docs</a>
+    <a href="https://github.com/shendeguize/EnvA">GitHub</a>
   </nav>
 
   <main class="content">
@@ -848,12 +848,12 @@ const STORAGE_KEY_SECRETS = 'enva-demo-secrets';
 const STORAGE_KEY_APPS = 'enva-demo-apps';
 
 const DEFAULT_SECRETS = {
-  'prod-db': { key:'DATABASE_URL', value:'postgres://admin:s3cret@db.yorha.net:5432/production', description:'Production database connection', tags:['production','database'], updated:'2026-03-30T10:00:00Z' },
-  'jwt-secret': { key:'JWT_SECRET', value:'YoRHa-2B-9S-A2-Encrypted-Token-v3', description:'JWT signing key', tags:['auth','production'], updated:'2026-03-29T14:30:00Z' },
-  'redis-url': { key:'REDIS_URL', value:'redis://cache.yorha.net:6379/0', description:'Redis cache connection', tags:['cache','production'], updated:'2026-03-28T09:15:00Z' },
+  'prod-db': { key:'DATABASE_URL', value:'postgres://admin:s3cret@db.example.net:5432/production', description:'Production database connection', tags:['production','database'], updated:'2026-03-30T10:00:00Z' },
+  'jwt-secret': { key:'JWT_SECRET', value:'demo-jwt-signing-key', description:'JWT signing key', tags:['auth','production'], updated:'2026-03-29T14:30:00Z' },
+  'redis-url': { key:'REDIS_URL', value:'redis://cache.example.net:6379/0', description:'Redis cache connection', tags:['cache','production'], updated:'2026-03-28T09:15:00Z' },
   'api-key': { key:'API_KEY', value:'sk-yorha-xxxxxxxxxxxxxxxxxxxx', description:'External API access key', tags:['external'], updated:'2026-03-27T16:00:00Z' },
-  'sentry-dsn': { key:'SENTRY_DSN', value:'https://abc123@sentry.yorha.net/42', description:'Error tracking endpoint', tags:['monitoring'], updated:'2026-03-26T11:45:00Z' },
-  'smtp-pass': { key:'SMTP_PASSWORD', value:'mailgun-yorha-bunker-key', description:'Email service credentials', tags:['external','production'], updated:'2026-03-25T08:20:00Z' },
+  'sentry-dsn': { key:'SENTRY_DSN', value:'https://abc123@sentry.example.net/42', description:'Error tracking endpoint', tags:['monitoring'], updated:'2026-03-26T11:45:00Z' },
+  'smtp-pass': { key:'SMTP_PASSWORD', value:'mailgun-demo-bunker-key', description:'Email service credentials', tags:['external','production'], updated:'2026-03-25T08:20:00Z' },
 };
 
 const DEFAULT_APPS = {

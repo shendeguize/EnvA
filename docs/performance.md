@@ -146,15 +146,15 @@ same machine). They are the numbers future changes should be compared against.
 
 | Benchmark | Dataset | Final |
 |-----------|---------|-------|
-| `vault_load_fast_kdf` | 1,000 secrets / 100 apps | 3.70 ms |
+| `vault_load_fast_kdf` | 1,000 secrets / 100 apps | 3.79 ms |
 | `vault_load_default_kdf` | 1,000 secrets / 100 apps | 59.30 ms |
-| `vault_list_all_1000` | 1,000 secrets | 0.79 ms |
-| `vault_list_app_1000` | one app filter | 0.60 ms |
+| `vault_list_all_1000` | 1,000 secrets | 0.74 ms |
+| `vault_list_app_1000` | one app filter | 0.55 ms |
 | `vault_get_app_secret_bindings_1000` | 1,000 bindings | 0.32 ms |
-| `vault_list_all_metadata_100_apps` | 100 apps | 1.25 ms |
+| `vault_list_all_metadata_100_apps` | 100 apps | 1.03 ms |
 | `vault_clone_selected_small` | small selection | 0.18 ms |
-| `vault_export_bytes_1000` | 1,000 secrets | 1.39 ms |
-| `vault_merge_small_50_plus_50` | 50 + 50 secrets | 2.32 ms |
+| `vault_export_bytes_1000` | 1,000 secrets | 1.38 ms |
+| `vault_merge_small_50_plus_50` | 50 + 50 secrets | 2.22 ms |
 
 The indexing work is visible at the store level: the first refactored build
 still rebuilt the id→alias index per app in `list_all_metadata` and spent
@@ -170,7 +170,7 @@ vault per request; final reuses the login session cache.
 
 | Scenario | Baseline p50 / p95 | Final p50 / p95 | Change (p50) |
 |----------|--------------------|-----------------|--------------|
-| `GET /api/secrets` (30 req) | 78.92 / 81.69 ms | 0.25–0.29 / 0.29–0.36 ms | -99.6–99.7% (~270–317x) |
+| `GET /api/secrets` (30 req) | 78.92 / 81.69 ms | 0.22–0.29 / 0.29–0.36 ms | -99.6–99.7% (~270–359x) |
 | `GET /api/secrets/{alias}?reveal=true` (20 req) | 78.99 / 83.99 ms | 0.26 / 0.30 ms | -99.7% |
 | `POST /api/secrets/export` scope=all env (20 req) | endpoint absent (404, not comparable) | 0.27 / 0.30 ms | n/a |
 | `POST /api/secrets/export` 5-alias selection (20 req) | endpoint absent (404, not comparable) | 0.27 / 0.30 ms | n/a |
@@ -189,10 +189,32 @@ new single-request export path that replaced the per-secret `?reveal=true` loop.
 |-------|-------------------------|
 | Baseline (`opt-level = "s"`) | 8,861,216 bytes |
 | Final (`opt-level = 3`) | 7,209,840 bytes |
+| v2.1 optimization pass | 6,398,464 bytes |
 
-The final binary is ~19% smaller despite the faster optimization level, because
-the unused HKDF engine, `jsonwebtoken`/RSA/ECDSA stack, `chrono`, and the
-libssh2/OpenSSL SSH backend were removed.
+The binary is ~28% smaller than the baseline because the unused HKDF engine,
+`jsonwebtoken`/RSA/ECDSA stack, `chrono`, and the libssh2/OpenSSL SSH backend
+were removed. The v2.1 pass removed the tracing `env-filter` machinery,
+`secrecy`, and `mime_guess`, replaced `reqwest` with the smaller blocking
+`ureq` client for self-update, and dropped unused SSH compression support.
+
+### v2.1 optimization pass
+
+Measured on the same host. Startup is dominated by process startup and stayed
+within run-to-run noise (~2.2–2.5 ms), so it is not claimed as a speedup.
+
+| Metric | Before | After | Change |
+|--------|--------|-------|--------|
+| Stripped binary | 7,226,368 bytes | 6,398,464 bytes | -11.5% |
+| Peak RSS (`--version`) | 2.80 MiB | 2.70 MiB | -3.6% |
+| `vault_list_all_metadata_100_apps` | 1.13 ms | 1.03 ms | -9% |
+| HTTP `GET /api/secrets` p50 | 0.25–0.29 ms | 0.22 ms | ~15% |
+
+The metadata improvement comes from borrowing secret ids/aliases in the
+reference index and pre-sizing the binding vector instead of cloning every
+identifier on each metadata snapshot.
+
+Vault load/export/merge benchmarks remain within their normal ±10%
+run-to-run range.
 
 ### Reproduction notes
 

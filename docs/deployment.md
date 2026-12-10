@@ -1,6 +1,6 @@
 # Deployment and Release Contract
 
-Enva ships six prebuilt binaries from its own [GitHub Releases](https://github.com/YoRHa-Agents/EnvA/releases)
+Enva ships six prebuilt binaries from its own [GitHub Releases](https://github.com/shendeguize/EnvA/releases)
 page. `release-targets.json` at the repository root is the single source of
 truth for the target list; installers, npm packages, and CI all derive from it.
 
@@ -29,7 +29,7 @@ Additional release files:
 ### Linux / macOS — install script
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/YoRHa-Agents/EnvA/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/shendeguize/EnvA/main/scripts/install.sh | bash
 ```
 
 - Detects `uname -s` / `uname -m` and downloads
@@ -44,7 +44,7 @@ curl -fsSL https://raw.githubusercontent.com/YoRHa-Agents/EnvA/main/scripts/inst
   `enva update --help` as a smoke check. A custom post-install command can be
   supplied with `ENVA_POST_INSTALL_HOOK` (the installed binary and asset name
   are exposed as `ENVA_INSTALLED_BINARY` / `ENVA_INSTALL_ASSET`).
-- `ENVA_RELEASE_REPO` selects the publishing repository (default upstream);
+- `ENVA_RELEASE_REPO` selects the publishing repository (default repository);
   `ENVA_RELEASE_BASE_URL` points at a local mirror/rehearsal directory and makes
   the installer use `curl` instead of the GitHub API/gh CLI.
 - On Windows shells (MINGW/MSYS/CYGWIN) it stops and points at `install.ps1`.
@@ -52,7 +52,7 @@ curl -fsSL https://raw.githubusercontent.com/YoRHa-Agents/EnvA/main/scripts/inst
 ### Windows — PowerShell script
 
 ```powershell
-irm https://raw.githubusercontent.com/YoRHa-Agents/EnvA/main/scripts/install.ps1 | iex
+irm https://raw.githubusercontent.com/shendeguize/EnvA/main/scripts/install.ps1 | iex
 ```
 
 - Selects `enva-windows-x86_64.exe` or `enva-windows-aarch64.exe`.
@@ -91,7 +91,7 @@ Requires the Rust toolchain pinned in `rust-toolchain.toml` (1.98.0, with
 `clippy`, `rustfmt`, and `llvm-tools-preview`).
 
 ```bash
-git clone https://github.com/YoRHa-Agents/EnvA.git
+git clone https://github.com/shendeguize/EnvA.git
 cd EnvA
 cargo build --release
 # Linux/macOS:

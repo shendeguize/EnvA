@@ -3,19 +3,20 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use reqwest::blocking::Client;
-use reqwest::header::ACCEPT;
+use std::io::Read as _;
+
 use semver::Version;
 use serde::Deserialize;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use thiserror::Error;
+use ureq::Agent;
 
 const API_BASE: &str = "https://api.github.com";
-/// Default release repository for local/upstream builds. Release builds set
+/// Default release repository for local builds. Release builds set
 /// `ENVA_RELEASE_REPO` at compile time so binaries from a fork update from the
 /// fork they were published in.
-const DEFAULT_RELEASE_REPO: &str = "YoRHa-Agents/EnvA";
+const DEFAULT_RELEASE_REPO: &str = "shendeguize/EnvA";
 const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 #[derive(Debug, Clone, Serialize)]
@@ -45,7 +46,7 @@ pub enum UpdateError {
     #[error("failed to contact GitHub Releases API: {source}")]
     Network {
         #[source]
-        source: reqwest::Error,
+        source: Box<ureq::Error>,
     },
     #[error("release not found: {tag}")]
     ReleaseNotFound { tag: String },
@@ -148,7 +149,7 @@ pub fn update_binary(version: Option<&str>, force: bool) -> Result<UpdateOutcome
         }
     }
 
-    let client = http_client()?;
+    let client = http_client();
     let bytes = download_verified_asset(&client, &resolved.release, &resolved.asset)?;
     atomically_replace_binary(&binary_path, &bytes)?;
 
@@ -158,7 +159,7 @@ pub fn update_binary(version: Option<&str>, force: bool) -> Result<UpdateOutcome
 }
 
 fn resolve_release(version: Option<&str>) -> Result<ResolvedRelease, UpdateError> {
-    let client = http_client()?;
+    let client = http_client();
     let asset_name = platform_asset_name()?;
     let current_version = parse_version(CURRENT_VERSION)?;
     let requested_tag = version.map(normalize_tag);
@@ -188,7 +189,7 @@ fn resolve_release(version: Option<&str>) -> Result<ResolvedRelease, UpdateError
 
 /// Release repository: `ENVA_UPDATE_REPO` (runtime override) or the
 /// `ENVA_RELEASE_REPO` value embedded at build time, falling back to the
-/// upstream project.
+/// default project repository.
 fn release_repo() -> String {
     std::env::var("ENVA_UPDATE_REPO")
         .ok()
@@ -197,12 +198,12 @@ fn release_repo() -> String {
         .unwrap_or_else(|| DEFAULT_RELEASE_REPO.to_string())
 }
 
-fn fetch_latest_release(client: &Client) -> Result<Release, UpdateError> {
+fn fetch_latest_release(client: &Agent) -> Result<Release, UpdateError> {
     let url = format!("{}/repos/{}/releases/latest", api_base(), release_repo());
     fetch_release(client, &url, "latest".to_string())
 }
 
-fn fetch_release_by_tag(client: &Client, tag: &str) -> Result<Release, UpdateError> {
+fn fetch_release_by_tag(client: &Agent, tag: &str) -> Result<Release, UpdateError> {
     let url = format!(
         "{}/repos/{}/releases/tags/{tag}",
         api_base(),
@@ -211,34 +212,39 @@ fn fetch_release_by_tag(client: &Client, tag: &str) -> Result<Release, UpdateErr
     fetch_release(client, &url, tag.to_string())
 }
 
-fn fetch_release(client: &Client, url: &str, tag: String) -> Result<Release, UpdateError> {
-    let response = client
-        .get(url)
-        .send()
-        .map_err(|source| UpdateError::Network { source })?;
+fn fetch_release(client: &Agent, url: &str, tag: String) -> Result<Release, UpdateError> {
+    let response = match client.get(url).call() {
+        Ok(response) => response,
+        Err(ureq::Error::Status(404, _)) => {
+            return Err(UpdateError::ReleaseNotFound { tag });
+        }
+        Err(ureq::Error::Status(status, _)) => {
+            return Err(UpdateError::ApiStatus {
+                status,
+                url: url.to_string(),
+            });
+        }
+        Err(source) => {
+            return Err(UpdateError::Network {
+                source: Box::new(source),
+            })
+        }
+    };
 
-    if response.status().as_u16() == 404 {
-        return Err(UpdateError::ReleaseNotFound { tag });
-    }
-    if !response.status().is_success() {
-        return Err(UpdateError::ApiStatus {
-            status: response.status().as_u16(),
-            url: url.to_string(),
-        });
-    }
-
-    response
-        .json::<Release>()
-        .map_err(|err| UpdateError::InvalidPayload {
-            details: err.to_string(),
-        })
+    let body = response.into_string().map_err(|source| UpdateError::Io {
+        path: url.to_string(),
+        source,
+    })?;
+    serde_json::from_str::<Release>(&body).map_err(|err| UpdateError::InvalidPayload {
+        details: err.to_string(),
+    })
 }
 
 /// Downloads the release asset and verifies it against the release's
 /// `SHA256SUMS` manifest when present. GitHub's per-asset `digest` (and the
 /// declared size) remain as fallbacks for older releases.
 fn download_verified_asset(
-    client: &Client,
+    client: &Agent,
     release: &Release,
     asset: &ReleaseAsset,
 ) -> Result<Vec<u8>, UpdateError> {
@@ -296,23 +302,34 @@ fn verify_sha256(bytes: &[u8], expected_hex: &str) -> Result<(), UpdateError> {
     Ok(())
 }
 
-fn download_asset(client: &Client, asset: &ReleaseAsset) -> Result<Vec<u8>, UpdateError> {
-    let response = client
+fn download_asset(client: &Agent, asset: &ReleaseAsset) -> Result<Vec<u8>, UpdateError> {
+    let response = match client
         .get(&asset.browser_download_url)
-        .header(ACCEPT, "application/octet-stream")
-        .send()
-        .map_err(|source| UpdateError::Network { source })?;
+        .set("Accept", "application/octet-stream")
+        .call()
+    {
+        Ok(response) => response,
+        Err(ureq::Error::Status(status, _)) => {
+            return Err(UpdateError::ApiStatus {
+                status,
+                url: asset.browser_download_url.clone(),
+            });
+        }
+        Err(source) => {
+            return Err(UpdateError::Network {
+                source: Box::new(source),
+            })
+        }
+    };
 
-    if !response.status().is_success() {
-        return Err(UpdateError::ApiStatus {
-            status: response.status().as_u16(),
-            url: asset.browser_download_url.clone(),
-        });
-    }
-
-    let bytes = response
-        .bytes()
-        .map_err(|source| UpdateError::Network { source })?;
+    let mut bytes = Vec::with_capacity(asset.size as usize);
+    response
+        .into_reader()
+        .read_to_end(&mut bytes)
+        .map_err(|source| UpdateError::Io {
+            path: asset.name.clone(),
+            source,
+        })?;
     if bytes.len() as u64 != asset.size {
         return Err(UpdateError::Verification {
             details: format!(
@@ -328,7 +345,7 @@ fn download_asset(client: &Client, asset: &ReleaseAsset) -> Result<Vec<u8>, Upda
         verify_digest(&bytes, digest)?;
     }
 
-    Ok(bytes.to_vec())
+    Ok(bytes)
 }
 
 fn verify_digest(bytes: &[u8], digest: &str) -> Result<(), UpdateError> {
@@ -457,11 +474,11 @@ fn map_io_error(path: String, source: std::io::Error) -> UpdateError {
     }
 }
 
-fn http_client() -> Result<Client, UpdateError> {
-    Client::builder()
-        .user_agent(format!("enva/{CURRENT_VERSION}"))
+fn http_client() -> Agent {
+    ureq::AgentBuilder::new()
+        .user_agent(&format!("enva/{CURRENT_VERSION}"))
+        .timeout(std::time::Duration::from_secs(60))
         .build()
-        .map_err(|source| UpdateError::Network { source })
 }
 
 fn api_base() -> String {

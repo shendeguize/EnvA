@@ -1,14 +1,14 @@
 # Enva installer for Windows.
 #
 # Usage (PowerShell 5.1+):
-#   irm https://raw.githubusercontent.com/YoRHa-Agents/EnvA/main/scripts/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/shendeguize/EnvA/main/scripts/install.ps1 | iex
 #   # or from a checkout:
 #   pwsh -File scripts/install.ps1
 #
 # Environment:
 #   ENVA_RELEASE_TAG       pin a release tag such as v1.4.5 (default: latest)
 #   ENVA_RELEASE_REPO      GitHub repository that publishes releases
-#                          (default: YoRHa-Agents/EnvA)
+#                          (default: shendeguize/EnvA)
 #   ENVA_RELEASE_BASE_URL  local mirror/mock release directory URL; when set,
 #                          downloads use it instead of GitHub
 #   ENVA_INSTALL_DIR       install directory (default: %LOCALAPPDATA%\Enva\bin)
@@ -22,7 +22,7 @@ Set-StrictMode -Version Latest
 
 $repo = $env:ENVA_RELEASE_REPO
 if ([string]::IsNullOrWhiteSpace($repo)) {
-    $repo = "YoRHa-Agents/EnvA"
+    $repo = "shendeguize/EnvA"
 }
 $version = $env:ENVA_RELEASE_TAG
 if ([string]::IsNullOrWhiteSpace($version)) {

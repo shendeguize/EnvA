@@ -2,18 +2,18 @@
 # Enva installer -- downloads the correct binary for your platform.
 #
 # Usage:
-#   curl -fsSL https://raw.githubusercontent.com/YoRHa-Agents/EnvA/main/scripts/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/shendeguize/EnvA/main/scripts/install.sh | bash
 #   # or
 #   bash install.sh
 #
 # Windows uses a separate PowerShell installer:
-#   irm https://raw.githubusercontent.com/YoRHa-Agents/EnvA/main/scripts/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/shendeguize/EnvA/main/scripts/install.ps1 | iex
 #
 # Environment:
 #   INSTALL_DIR            install directory (default: ~/.local/bin)
 #   ENVA_RELEASE_TAG       pin a release tag such as v1.4.5 (default: latest)
 #   ENVA_RELEASE_REPO      GitHub repository that publishes releases
-#                          (default: YoRHa-Agents/EnvA; release builds from a
+#                          (default: shendeguize/EnvA; release builds from a
 #                          fork pass the fork's owner/name)
 #   ENVA_RELEASE_BASE_URL  local mirror/mock release directory URL; when set,
 #                          install.sh downloads from it with curl and does not
@@ -23,7 +23,7 @@
 
 set -euo pipefail
 
-REPO="${ENVA_RELEASE_REPO:-YoRHa-Agents/EnvA}"
+REPO="${ENVA_RELEASE_REPO:-shendeguize/EnvA}"
 INSTALL_DIR="${INSTALL_DIR:-$HOME/.local/bin}"
 BINARY_NAME="enva"
 # Empty installs the latest release; set to a tag such as v1.4.5 to pin one.
@@ -146,7 +146,7 @@ detect_platform() {
         MINGW*|MSYS*|CYGWIN*)
             echo "Windows is not supported by install.sh." >&2
             echo "Use the PowerShell installer instead:" >&2
-            echo "  irm https://raw.githubusercontent.com/YoRHa-Agents/EnvA/main/scripts/install.ps1 | iex" >&2
+            echo "  irm https://raw.githubusercontent.com/shendeguize/EnvA/main/scripts/install.ps1 | iex" >&2
             exit 1
             ;;
         *) echo "Unsupported OS: $os" >&2; exit 1 ;;

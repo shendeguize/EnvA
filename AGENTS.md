@@ -59,8 +59,8 @@ Release builds are native per target; no cross-compilation/zig step.
 ## Docs, config, site
 
 - Docs (`README.md`, `docs/`, `site/`, `config/`) describe only implemented
-  behavior. No upstream-base alignment notes, no invented flags/fields, no
-  benchmark numbers without a recorded run.
+  behavior. No invented flags/fields, no benchmark numbers without a recorded
+  run.
 - Configuration examples contain only supported keys (see
   `docs/configuration.md`).
 - User-facing changes need a `CHANGELOG.md` entry under `[Unreleased]`.
