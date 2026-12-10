@@ -4,11 +4,47 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use axum::Router;
 use serde_json::json;
+use std::path::{Component, Path, PathBuf};
 
 use super::helpers::*;
 use crate::vault::VaultStore;
 use crate::web::routes::api_router;
 use crate::web::state::AppState;
+
+/// Canonicalizes the longest existing ancestor and appends the remaining
+/// components verbatim. This makes comparisons stable across macOS `/var`
+/// symlinks and Windows verbatim/8.3 prefixes, while still supporting resolved
+/// app paths that do not exist yet.
+fn canonicalish(path: &Path) -> PathBuf {
+    if let Ok(canonical) = std::fs::canonicalize(path) {
+        return canonical;
+    }
+    match (path.parent(), path.file_name()) {
+        (Some(parent), Some(name)) => {
+            let mut base = canonicalish(parent);
+            base.push(name);
+            base
+        }
+        _ => path
+            .components()
+            .filter(|component| !matches!(component, Component::CurDir))
+            .collect(),
+    }
+}
+
+fn normalize_path(path: &Path) -> PathBuf {
+    canonicalish(path)
+}
+
+fn assert_same_path(actual: impl AsRef<Path>, expected: impl AsRef<Path>) {
+    assert_eq!(
+        normalize_path(actual.as_ref()),
+        normalize_path(expected.as_ref()),
+        "path mismatch: actual={:?} expected={:?}",
+        actual.as_ref(),
+        expected.as_ref()
+    );
+}
 
 #[test]
 fn app_state_new_constructs_valid_state() {
@@ -61,13 +97,9 @@ fn init_vault_uses_requested_relative_path() {
         let response = send(&router, request).await;
         assert_eq!(response.status(), StatusCode::OK);
 
-        let resolved = tmp
-            .path()
-            .canonicalize()
-            .unwrap()
-            .join("./relative-init.vault.json");
+        let resolved = tmp.path().join("./relative-init.vault.json");
         assert!(resolved.exists());
-        assert_eq!(state.vault_path(), resolved.to_string_lossy());
+        assert_same_path(state.vault_path(), &resolved);
     });
 }
 
@@ -189,11 +221,7 @@ fn login_uses_requested_relative_path() {
     block_on(async {
         let tmp = tempfile::tempdir().unwrap();
         let _cwd = push_current_dir(tmp.path());
-        let requested = tmp
-            .path()
-            .canonicalize()
-            .unwrap()
-            .join("./selected.vault.json");
+        let requested = tmp.path().join("./selected.vault.json");
         let requested_str = requested.to_string_lossy().to_string();
         VaultStore::create(&requested_str, "correctpw", None).unwrap();
 
@@ -205,8 +233,11 @@ fn login_uses_requested_relative_path() {
         assert_eq!(response.status(), StatusCode::OK);
 
         let json = body_json(response).await;
-        assert_eq!(json["vault_path"], requested.to_string_lossy().to_string());
-        assert_eq!(state.vault_path(), requested.to_string_lossy());
+        assert_same_path(
+            json["vault_path"].as_str().expect("vault_path string"),
+            &requested,
+        );
+        assert_same_path(state.vault_path(), &requested);
     });
 }
 
@@ -251,14 +282,7 @@ fn update_session_settings_requires_relogin_after_path_change() {
         assert_eq!(response.status(), StatusCode::OK);
         let json = body_json(response).await;
         assert_eq!(json["relogin_required"], true);
-        assert_eq!(
-            state.vault_path(),
-            tmp.path()
-                .canonicalize()
-                .unwrap()
-                .join("./next.vault.json")
-                .to_string_lossy()
-        );
+        assert_same_path(state.vault_path(), tmp.path().join("./next.vault.json"));
         assert!(!state.session_present().await);
 
         let request = authed_request("GET", "/api/apps", &token, None);
@@ -285,14 +309,11 @@ fn resolve_path_endpoint_resolves_relative_app_path() {
         let response = send(&router, request).await;
         assert_eq!(response.status(), StatusCode::OK);
         let json = body_json(response).await;
-        assert_eq!(
-            json["resolved_path"],
-            tmp.path()
-                .canonicalize()
-                .unwrap()
-                .join("./bin/tool")
-                .to_string_lossy()
-                .to_string()
+        assert_same_path(
+            json["resolved_path"]
+                .as_str()
+                .expect("resolved_path string"),
+            tmp.path().join("./bin/tool"),
         );
     });
 }
