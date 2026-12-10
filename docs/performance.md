@@ -216,6 +216,11 @@ identifier on each metadata snapshot.
 Vault load/export/merge benchmarks remain within their normal ±10%
 run-to-run range.
 
+The v2.1.3 pass removed unused axum default features, `tower-http`'s `fs`
+feature, the `rust-embed` axum responder feature, and tracing-subscriber's
+log-bridge/default features; the stripped binary dropped a further 198,928
+bytes (-3.1%) with no logging behavior change.
+
 ### Reproduction notes
 
 - Run criterion from a quiet machine; `cargo bench` output is archived by the

@@ -322,7 +322,27 @@ fn run_update_command(
     cli: &Cli,
     version: Option<&str>,
     force: bool,
+    check: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    if check {
+        let info = update::check_for_update(version)?;
+        if !cli.quiet {
+            println!("Current version: {}", info.current_version);
+            println!("Latest version:  {}", info.target_version);
+            if info.needs_update {
+                println!("Update available (asset: {})", info.asset_name);
+            } else if info.target_version != info.current_version {
+                println!(
+                    "Target {} is older than current {} (use `enva update --force` to install it).",
+                    info.target_version, info.current_version
+                );
+            } else {
+                println!("Already up to date.");
+            }
+            println!("Release: {}", info.release_url);
+        }
+        return Ok(());
+    }
     match update::update_binary(version, force)? {
         update::UpdateOutcome::Updated(result) => {
             if !cli.quiet {
@@ -369,9 +389,11 @@ pub fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             let port = read_last_port().unwrap_or(cfg.web.port);
             run_serve(&cli, &cfg.web.host, port, true, cfg.web.session_timeout)
         }
-        Some(Commands::Update { version, force }) => {
-            run_update_command(&cli, version.as_deref(), *force)
-        }
+        Some(Commands::Update {
+            version,
+            force,
+            check,
+        }) => run_update_command(&cli, version.as_deref(), *force, *check),
         Some(Commands::Serve {
             port,
             host,

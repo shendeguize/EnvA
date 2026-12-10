@@ -10,7 +10,7 @@ enva                              # start the web UI, open the browser
 enva <APP> [ARGS...]              # launch apps.<APP>.app_path with injected env
 enva --cmd "<command>" <APP>      # inject env and run a shell command
 enva serve [--host H] [--port N] [--no-open]
-enva update [--version <tag>] [--force]
+enva update [--version <tag>] [--force] [--check]
 enva vault <subcommand> ...
 ```
 
@@ -62,7 +62,9 @@ SHA-256 digest, and atomically replace the running binary.
 |------|-------------|
 | `--version <TAG>` | Target release tag (defaults to the latest release) |
 | `--force` | Reinstall the current version or allow a downgrade |
+| `--check` | Print current/latest versions, asset, and release URL without downloading |
 
+`--check` is read-only: it never downloads an asset or replaces the binary.
 Supported self-update platforms: Linux x86_64/aarch64, macOS x86_64/aarch64,
 Windows x86_64/aarch64 (the Windows asset is the `.exe`). npm-managed binaries
 print a warning pointing at `npm update -g @shendeguize/enva` unless `--force`

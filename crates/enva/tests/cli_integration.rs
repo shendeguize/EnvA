@@ -1404,6 +1404,47 @@ fn update_downloads_requested_release_into_override_binary_path() {
 }
 
 #[test]
+fn update_check_reports_release_without_replacing_binary() {
+    let Some(asset_name) = current_platform_asset() else {
+        return;
+    };
+
+    let tmp = tempfile::tempdir().unwrap();
+    let binary_path = tmp.path().join("enva");
+    write_test_binary(&binary_path);
+    let before = fs::read(&binary_path).unwrap();
+
+    let mut server = Server::new();
+    let release_body = serde_json::json!({
+        "tag_name": "v9.9.9",
+        "html_url": format!("{}/releases/v9.9.9", server.url()),
+        "assets": [{
+            "name": asset_name,
+            "browser_download_url": format!("{}/downloads/{asset_name}", server.url()),
+            "size": 16
+        }]
+    });
+    let _release = server
+        .mock("GET", "/repos/shendeguize/EnvA/releases/tags/v9.9.9")
+        .with_status(200)
+        .with_header("content-type", "application/json")
+        .with_body(release_body.to_string())
+        .create();
+
+    enva_cmd()
+        .args(["update", "--check", "--version", "v9.9.9"])
+        .env("ENVA_UPDATE_API_BASE", server.url())
+        .env("ENVA_UPDATE_BIN_PATH", &binary_path)
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Current version:"))
+        .stdout(predicate::str::contains("Update available"))
+        .stdout(predicate::str::contains("v9.9.9"));
+
+    assert_eq!(fs::read(&binary_path).unwrap(), before);
+}
+
+#[test]
 fn update_downloads_release_without_digest_when_size_matches() {
     let Some(asset_name) = current_platform_asset() else {
         return;
