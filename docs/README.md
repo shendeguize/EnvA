@@ -21,7 +21,7 @@ curl -fsSL https://raw.githubusercontent.com/YoRHa-Agents/EnvA/main/scripts/inst
 irm https://raw.githubusercontent.com/YoRHa-Agents/EnvA/main/scripts/install.ps1 | iex
 
 # npm (all supported platforms)
-npm install -g @yorha-agents/enva
+npm install -g @shendeguize/enva
 ```
 
 ### Create a vault, add a secret, inject it / 创建 vault、写入密钥、注入

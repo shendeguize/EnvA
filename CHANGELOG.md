@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- **Independent npm scope**: npm packages are now published as `@shendeguize/enva`
+  plus `@shendeguize/enva-{platform}` packages instead of depending on the
+  `@yorha-agents` organization. The launcher, optional dependencies,
+  npm-managed update warning, release tooling, and documentation use the new
+  scope.
+- **Persistent npm publishing token**: the npm publish workflow now uses the
+  `NPM_TOKEN` repository secret when present (falling back to OIDC trusted
+  publishing otherwise), so releases do not depend on an interactive 2FA
+  trusted-publisher update. Tokens are rotated before their npm expiry.
+
 ### Fixed
 
 - **npm repository metadata**: all npm packages now point `repository.url` at the current repository, and the release workflow aligns it with `${{ github.repository }}` before publishing. npm trusted publishing requires this field to match the GitHub repository exactly; the old `YoRHa-Agents/EnvA` metadata caused `ENEEDAUTH` after the repository moved to `shendeguize/EnvA`.

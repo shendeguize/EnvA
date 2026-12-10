@@ -128,7 +128,7 @@ pub fn update_binary(version: Option<&str>, force: bool) -> Result<UpdateOutcome
     let binary_path = current_executable_path()?;
     if !force && is_npm_managed_path(&binary_path) {
         eprintln!(
-            "Warning: this Enva binary is managed by npm. Prefer `npm update -g @yorha-agents/enva`; \
+            "Warning: this Enva binary is managed by npm. Prefer `npm update -g @shendeguize/enva`; \
              use `enva update --force` only when you intentionally want to replace it directly."
         );
     }
@@ -627,7 +627,7 @@ mod tests {
     #[test]
     fn npm_managed_paths_are_detected() {
         assert!(is_npm_managed_path(Path::new(
-            "/usr/local/lib/node_modules/@yorha-agents/enva/bin/enva"
+            "/usr/local/lib/node_modules/@shendeguize/enva/bin/enva"
         )));
         assert!(!is_npm_managed_path(Path::new("/usr/local/bin/enva")));
     }

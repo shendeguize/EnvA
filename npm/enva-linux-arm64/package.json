@@ -1,5 +1,5 @@
 {
-  "name": "@yorha-agents/enva-linux-arm64",
+  "name": "@shendeguize/enva-linux-arm64",
   "version": "2.0.0",
   "description": "Enva native binary for Linux aarch64",
   "license": "MIT",

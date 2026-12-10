@@ -28,29 +28,25 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
+      # Package metadata comes from main (the release tag only provides the
+      # binary assets), so renamed npm packages take effect when re-running an
+      # older release's publish job.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: ${{ inputs.tag || github.ref_name }}
-      - name: Install Node with an OIDC-capable npm
-        # Trusted publishing needs npm >= 11.5.1; the runner image ships npm 10,
-        # which silently falls back to token auth and fails with ENEEDAUTH.
-        # registry-url is deliberately omitted: it writes an .npmrc _authToken
-        # placeholder that makes npm take the token path and skip OIDC entirely.
+      - name: Install Node
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
           node-version: "24"
-      - name: Verify npm can use trusted publishing
+      - name: Verify npm version and configure authentication
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           npm_version="$(npm --version)"
           echo "npm $npm_version"
-          if [[ "$(printf '%s\n11.5.1\n' "$npm_version" | sort -V | head -1)" != "11.5.1" ]]; then
-            echo "npm $npm_version cannot use trusted publishing; need >= 11.5.1." >&2
-            exit 1
-          fi
-          if [[ -n "${NPM_CONFIG_USERCONFIG:-}" ]] \
-            && grep -q '_authToken' "$NPM_CONFIG_USERCONFIG" 2>/dev/null; then
-            echo "An .npmrc _authToken entry is present; npm would skip OIDC." >&2
-            exit 1
+          if [[ -n "$NPM_TOKEN" ]]; then
+            echo "//registry.npmjs.org/:_authToken=${NPM_TOKEN}" > "$HOME/.npmrc"
+            echo "Using NPM_TOKEN for npm publishing."
+          else
+            echo "NPM_TOKEN is not configured; using OIDC trusted publishing."
           fi
       - name: Download GitHub release assets
         env:
@@ -88,17 +84,19 @@ jobs:
         env:
           REPOSITORY: ${{ github.repository }}
         run: |
-          # Trusted publishing requires repository.url to match the GitHub
-          # repository exactly (including its current owner/name).
+          # Keep package metadata pointing at the repository that published it.
           for dir in enva enva-*; do
             (cd "$dir" && npm pkg set repository.type=git repository.url="git+https://github.com/$REPOSITORY.git")
           done
-      - name: Publish platform packages with provenance
+      - name: Publish platform packages
         working-directory: ${{ runner.temp }}/npm
         env:
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           version="${RELEASE_TAG#v}"
+          provenance=()
+          if [[ -z "${NPM_TOKEN:-}" ]]; then provenance=(--provenance); fi
           publish_if_missing() {
             local package="$1"
             local name
@@ -106,7 +104,7 @@ jobs:
             if npm view "$name@$version" version --registry https://registry.npmjs.org >/dev/null 2>&1; then
               echo "$name@$version already published; skipping."
             else
-              npm publish "./$package" --provenance --access public
+              npm publish "./$package" --access public "${provenance[@]}"
             fi
           }
           # The prepared tree is derived from release-targets.json by
@@ -123,15 +121,18 @@ jobs:
             exit 1
           fi
           echo "Published or skipped $published platform packages."
-      - name: Publish main package with provenance
+      - name: Publish main package
         working-directory: ${{ runner.temp }}/npm
         env:
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           version="${RELEASE_TAG#v}"
+          provenance=()
+          if [[ -z "${NPM_TOKEN:-}" ]]; then provenance=(--provenance); fi
           name="$(node -p "require('./enva/package.json').name")"
           if npm view "$name@$version" version --registry https://registry.npmjs.org >/dev/null 2>&1; then
             echo "$name@$version already published; skipping."
           else
-            npm publish ./enva --provenance --access public
+            npm publish ./enva --access public "${provenance[@]}"
           fi
