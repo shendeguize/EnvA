@@ -1,6 +1,6 @@
 {
   "name": "@yorha-agents/enva-win32-x64",
-  "version": "1.4.5",
+  "version": "2.0.0",
   "description": "Enva native binary for Windows x64",
   "license": "MIT",
   "repository": {

@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-10
+
 ### Added
 
 - **Six native release targets**: macOS x86_64 (`enva-macos-x86_64`) and Windows x86_64/aarch64 (`enva-windows-x86_64.exe`, `enva-windows-aarch64.exe`) join the existing Linux and macOS aarch64 assets. `release-targets.json` is the single source of truth, and CI builds each target natively (no cross-compilation or zig step).
@@ -310,7 +312,8 @@ First stable release of the Enva CLI and vault tooling.
 
 - Prebuilt binaries for this release: `enva-linux-x86_64`, `enva-linux-aarch64`, `enva-macos-aarch64`. Verify with `SHA256SUMS` attached to the GitHub release.
 
-[Unreleased]: https://github.com/YoRHa-Agents/EnvA/compare/v1.4.5...HEAD
+[Unreleased]: https://github.com/YoRHa-Agents/EnvA/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/YoRHa-Agents/EnvA/releases/tag/v2.0.0
 [1.4.5]: https://github.com/YoRHa-Agents/EnvA/releases/tag/v1.4.5
 [1.4.4]: https://github.com/YoRHa-Agents/EnvA/releases/tag/v1.4.4
 [1.4.3]: https://github.com/YoRHa-Agents/EnvA/releases/tag/v1.4.3

@@ -1290,8 +1290,8 @@ fn update_downloads_requested_release_into_override_binary_path() {
     let digest = sha256_hex(downloaded);
     let asset_path = format!("/downloads/{asset_name}");
     let release_body = serde_json::json!({
-        "tag_name": "v2.0.0",
-        "html_url": format!("{}/releases/v2.0.0", server.url()),
+        "tag_name": "v9.9.9",
+        "html_url": format!("{}/releases/v9.9.9", server.url()),
         "assets": [{
             "name": asset_name,
             "browser_download_url": format!("{}{}", server.url(), asset_path),
@@ -1301,7 +1301,7 @@ fn update_downloads_requested_release_into_override_binary_path() {
     });
 
     let _release = server
-        .mock("GET", "/repos/YoRHa-Agents/EnvA/releases/tags/v2.0.0")
+        .mock("GET", "/repos/YoRHa-Agents/EnvA/releases/tags/v9.9.9")
         .with_status(200)
         .with_header("content-type", "application/json")
         .with_body(release_body.to_string())
@@ -1314,12 +1314,12 @@ fn update_downloads_requested_release_into_override_binary_path() {
         .create();
 
     enva_cmd()
-        .args(["update", "--version", "v2.0.0"])
+        .args(["update", "--version", "v9.9.9"])
         .env("ENVA_UPDATE_API_BASE", server.url())
         .env("ENVA_UPDATE_BIN_PATH", &binary_path)
         .assert()
         .success()
-        .stdout(predicate::str::contains("Updated enva to v2.0.0"));
+        .stdout(predicate::str::contains("Updated enva to v9.9.9"));
 
     assert_eq!(fs::read(&binary_path).unwrap(), downloaded);
 }
@@ -1338,8 +1338,8 @@ fn update_downloads_release_without_digest_when_size_matches() {
     let downloaded = b"digest-optional-binary";
     let asset_path = format!("/downloads/{asset_name}");
     let release_body = serde_json::json!({
-        "tag_name": "v2.0.0",
-        "html_url": format!("{}/releases/v2.0.0", server.url()),
+        "tag_name": "v9.9.9",
+        "html_url": format!("{}/releases/v9.9.9", server.url()),
         "assets": [{
             "name": asset_name,
             "browser_download_url": format!("{}{}", server.url(), asset_path),
@@ -1348,7 +1348,7 @@ fn update_downloads_release_without_digest_when_size_matches() {
     });
 
     let _release = server
-        .mock("GET", "/repos/YoRHa-Agents/EnvA/releases/tags/v2.0.0")
+        .mock("GET", "/repos/YoRHa-Agents/EnvA/releases/tags/v9.9.9")
         .with_status(200)
         .with_header("content-type", "application/json")
         .with_body(release_body.to_string())
@@ -1361,12 +1361,12 @@ fn update_downloads_release_without_digest_when_size_matches() {
         .create();
 
     enva_cmd()
-        .args(["update", "--version", "v2.0.0"])
+        .args(["update", "--version", "v9.9.9"])
         .env("ENVA_UPDATE_API_BASE", server.url())
         .env("ENVA_UPDATE_BIN_PATH", &binary_path)
         .assert()
         .success()
-        .stdout(predicate::str::contains("Updated enva to v2.0.0"));
+        .stdout(predicate::str::contains("Updated enva to v9.9.9"));
 
     assert_eq!(fs::read(&binary_path).unwrap(), downloaded);
 }
@@ -1386,8 +1386,8 @@ fn update_verifies_release_sha256sums_manifest() {
     let sums_path = "/downloads/SHA256SUMS";
     let sums_body = format!("{}  {asset_name}\n", sha256_hex(downloaded));
     let release_body = serde_json::json!({
-        "tag_name": "v2.0.0",
-        "html_url": format!("{}/releases/v2.0.0", server.url()),
+        "tag_name": "v9.9.9",
+        "html_url": format!("{}/releases/v9.9.9", server.url()),
         "assets": [
             {
                 "name": asset_name,
@@ -1402,7 +1402,7 @@ fn update_verifies_release_sha256sums_manifest() {
         ]
     });
     let _release = server
-        .mock("GET", "/repos/YoRHa-Agents/EnvA/releases/tags/v2.0.0")
+        .mock("GET", "/repos/YoRHa-Agents/EnvA/releases/tags/v9.9.9")
         .with_status(200)
         .with_header("content-type", "application/json")
         .with_body(release_body.to_string())
@@ -1419,12 +1419,12 @@ fn update_verifies_release_sha256sums_manifest() {
         .create();
 
     enva_cmd()
-        .args(["update", "--version", "v2.0.0"])
+        .args(["update", "--version", "v9.9.9"])
         .env("ENVA_UPDATE_API_BASE", server.url())
         .env("ENVA_UPDATE_BIN_PATH", &binary_path)
         .assert()
         .success()
-        .stdout(predicate::str::contains("Updated enva to v2.0.0"));
+        .stdout(predicate::str::contains("Updated enva to v9.9.9"));
 
     assert_eq!(fs::read(&binary_path).unwrap(), downloaded);
 }
@@ -1444,8 +1444,8 @@ fn update_rejects_release_when_sha256sums_do_not_match() {
     let sums_path = "/downloads/SHA256SUMS";
     let sums_body = format!("{}  {asset_name}\n", "0".repeat(64));
     let release_body = serde_json::json!({
-        "tag_name": "v2.0.0",
-        "html_url": format!("{}/releases/v2.0.0", server.url()),
+        "tag_name": "v9.9.9",
+        "html_url": format!("{}/releases/v9.9.9", server.url()),
         "assets": [
             {
                 "name": asset_name,
@@ -1460,7 +1460,7 @@ fn update_rejects_release_when_sha256sums_do_not_match() {
         ]
     });
     let _release = server
-        .mock("GET", "/repos/YoRHa-Agents/EnvA/releases/tags/v2.0.0")
+        .mock("GET", "/repos/YoRHa-Agents/EnvA/releases/tags/v9.9.9")
         .with_status(200)
         .with_header("content-type", "application/json")
         .with_body(release_body.to_string())
@@ -1477,7 +1477,7 @@ fn update_rejects_release_when_sha256sums_do_not_match() {
         .create();
 
     enva_cmd()
-        .args(["update", "--version", "v2.0.0"])
+        .args(["update", "--version", "v9.9.9"])
         .env("ENVA_UPDATE_API_BASE", server.url())
         .env("ENVA_UPDATE_BIN_PATH", &binary_path)
         .assert()
@@ -1501,8 +1501,8 @@ fn update_uses_repository_override_for_api_path() {
     let downloaded = b"fork-release-binary";
     let asset_path = format!("/downloads/{asset_name}");
     let release_body = serde_json::json!({
-        "tag_name": "v2.0.0",
-        "html_url": format!("{}/releases/v2.0.0", server.url()),
+        "tag_name": "v9.9.9",
+        "html_url": format!("{}/releases/v9.9.9", server.url()),
         "assets": [{
             "name": asset_name,
             "browser_download_url": format!("{}{}", server.url(), asset_path),
@@ -1510,7 +1510,7 @@ fn update_uses_repository_override_for_api_path() {
         }]
     });
     let _release = server
-        .mock("GET", "/repos/example/fork/releases/tags/v2.0.0")
+        .mock("GET", "/repos/example/fork/releases/tags/v9.9.9")
         .with_status(200)
         .with_header("content-type", "application/json")
         .with_body(release_body.to_string())
@@ -1522,7 +1522,7 @@ fn update_uses_repository_override_for_api_path() {
         .create();
 
     enva_cmd()
-        .args(["update", "--version", "v2.0.0"])
+        .args(["update", "--version", "v9.9.9"])
         .env("ENVA_UPDATE_API_BASE", server.url())
         .env("ENVA_UPDATE_REPO", "example/fork")
         .env("ENVA_UPDATE_BIN_PATH", &binary_path)
