@@ -65,7 +65,7 @@ SHA-256 digest, and atomically replace the running binary.
 
 Supported self-update platforms: Linux x86_64/aarch64, macOS x86_64/aarch64,
 Windows x86_64/aarch64 (the Windows asset is the `.exe`). npm-managed binaries
-print a warning pointing at `npm update -g @yorha-agents/enva` unless `--force`
+print a warning pointing at `npm update -g @shendeguize/enva` unless `--force`
 is used.
 
 ### `enva vault <subcommand>`

@@ -1,5 +1,5 @@
 {
-  "name": "@yorha-agents/enva-win32-arm64",
+  "name": "@shendeguize/enva-win32-arm64",
   "version": "2.0.0",
   "description": "Enva native binary for Windows ARM64",
   "license": "MIT",

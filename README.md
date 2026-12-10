@@ -66,11 +66,11 @@ optionally `ENVA_RELEASE_TAG=vX.Y.Z`) before running either installer.
 ### npm
 
 ```bash
-npm install -g @yorha-agents/enva
+npm install -g @shendeguize/enva
 ```
 
 The launcher resolves a platform package for all six targets (Linux, macOS, and
-Windows on x64/arm64). Upgrade with `npm update -g @yorha-agents/enva`; running
+Windows on x64/arm64). Upgrade with `npm update -g @shendeguize/enva`; running
 `enva update` on an npm-managed binary warns and points at npm.
 
 ### From source

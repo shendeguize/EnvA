@@ -88,10 +88,12 @@ Then inspect the `release-assets` artifact and job summary.
 
 - Actions workflow permissions must allow read/write for `contents` (the
   workflow requests `contents: write` for release upload).
-- npm trusted publishing: configure each `@yorha-agents/enva*` package with the
-  repository and workflow `npm-publish.yml`. The workflow uses OIDC
-  (`id-token: write`) and publishes with `--provenance`; no `NPM_TOKEN` secret
-  is needed.
+- npm authentication: add an `NPM_TOKEN` repository secret with publish access
+  to the `@shendeguize` scope. `npm-publish.yml` writes it to `.npmrc` and
+  publishes directly; without the secret it falls back to OIDC trusted
+  publishing and `--provenance` when a matching trusted publisher is configured.
+  Bypass-2FA publish tokens expire (90 days maximum for granular write tokens),
+  so rotate the secret before it expires.
 - The `windows-11-arm` runner is a GitHub-hosted ARM64 Windows image. It is
   required for native Windows ARM64; if the repository cannot use it, remove
   that target from `release-targets.json` and the npm platform list rather than
@@ -107,10 +109,11 @@ Then inspect the `release-assets` artifact and job summary.
   `ENVA_UPDATE_API_BASE` (for GitHub Enterprise).
 - Installers accept `ENVA_RELEASE_REPO` (default upstream), `ENVA_RELEASE_TAG`,
   and `ENVA_RELEASE_BASE_URL` (a local mirror or rehearsal directory).
-- npm package names still use the upstream `@yorha-agents` scope. A fork that
-  wants to publish npm packages must rename the packages and update
-  `optionalDependencies` in `npm/enva/package.json`, `scripts/prepare-npm-packages.sh`
-  expectations, and `check-release-version.sh`.
+- npm packages use the independent `@shendeguize` scope
+  (`@shendeguize/enva` plus six platform packages). A fork must rename the
+  package names in `npm/*/package.json` and the optionalDependencies in
+  `npm/enva/package.json`; `prepare-npm-packages.sh` and
+  `check-release-version.sh` derive their dependency lists from those manifests.
 
 ## Local release rehearsal
 

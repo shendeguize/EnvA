@@ -65,7 +65,7 @@ irm https://raw.githubusercontent.com/YoRHa-Agents/EnvA/main/scripts/install.ps1
 ### npm
 
 ```bash
-npm install -g @yorha-agents/enva
+npm install -g @shendeguize/enva
 ```
 
 The main package is a thin launcher; the binary comes from a platform package
@@ -73,14 +73,14 @@ selected through `os`/`cpu` and `optionalDependencies`:
 
 | Package | Platform |
 |---------|----------|
-| `@yorha-agents/enva-linux-x64` | Linux x86_64 |
-| `@yorha-agents/enva-linux-arm64` | Linux aarch64 |
-| `@yorha-agents/enva-darwin-x64` | macOS x86_64 |
-| `@yorha-agents/enva-darwin-arm64` | macOS aarch64 |
-| `@yorha-agents/enva-win32-x64` | Windows x86_64 |
-| `@yorha-agents/enva-win32-arm64` | Windows aarch64 |
+| `@shendeguize/enva-linux-x64` | Linux x86_64 |
+| `@shendeguize/enva-linux-arm64` | Linux aarch64 |
+| `@shendeguize/enva-darwin-x64` | macOS x86_64 |
+| `@shendeguize/enva-darwin-arm64` | macOS aarch64 |
+| `@shendeguize/enva-win32-x64` | Windows x86_64 |
+| `@shendeguize/enva-win32-arm64` | Windows aarch64 |
 
-Upgrade an npm installation with `npm update -g @yorha-agents/enva`. Running
+Upgrade an npm installation with `npm update -g @shendeguize/enva`. Running
 `enva update` on an npm-managed binary warns and points at npm (use
 `enva update --force` only if you intentionally want to replace the file in
 place).
