@@ -1215,7 +1215,22 @@ fn large_value_roundtrip() {
     let vps = vp.to_str().unwrap();
 
     let large_val: String = "X".repeat(100_000);
-    vault_set(vps, "testpw123", "bigval", "BIG_KEY", &large_val);
+    enva_cmd()
+        .args([
+            "vault",
+            "set",
+            "bigval",
+            "--key",
+            "BIG_KEY",
+            "--password",
+            "testpw123",
+            "--value-stdin",
+            "--vault",
+            vps,
+        ])
+        .write_stdin(format!("{large_val}\n"))
+        .assert()
+        .success();
 
     let got = String::from_utf8(
         enva_cmd()

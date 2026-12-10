@@ -82,17 +82,19 @@ is empty / the two prompts do not match.
 #### `set`
 
 ```bash
-enva vault set <alias> --key <KEY> --value <VALUE> [--description <TEXT>] [--tags a,b]
+enva vault set <alias> --key <KEY> (--value <VALUE> | --value-stdin) [--description <TEXT>] [--tags a,b]
 # short forms: -k -V -d -t
 ```
 
 Creates or replaces a secret. The alias is the stable handle; `--key` is the
-injected environment-variable name.
+injected environment-variable name. `--value-stdin` reads the value from stdin,
+preserves it verbatim apart from one trailing newline, and avoids OS argv length
+limits for large secrets.
 
 #### `edit`
 
 ```bash
-enva vault edit <alias> [--key <KEY>] [--value <VALUE>] [--description <TEXT>] [--tags a,b]
+enva vault edit <alias> [--key <KEY>] [--value <VALUE> | --value-stdin] [--description <TEXT>] [--tags a,b]
 ```
 
 Updates only the fields given; at least one field is required. Editing the value

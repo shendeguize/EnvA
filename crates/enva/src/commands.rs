@@ -1,6 +1,7 @@
 //! Command dispatch and execution for the Enva CLI.
 
 use std::collections::BTreeMap;
+use std::io::Read;
 
 use crate::cli::{Cli, Commands, VaultCommands};
 use crate::{config, inject, paths, sync, transfer, update, vault, web};
@@ -60,6 +61,21 @@ fn get_password(cli: &Cli) -> Result<String, Box<dyn std::error::Error>> {
     }
     tracing::debug!("prompting for password interactively");
     Ok(rpassword::prompt_password("Vault password: ")?)
+}
+
+/// Reads a secret value from stdin verbatim, stripping one trailing newline
+/// (and the `\r` of CRLF). Secret values can contain spaces and other leading
+/// or trailing whitespace, so nothing else is trimmed.
+fn read_stdin_value() -> Result<String, Box<dyn std::error::Error>> {
+    let mut value = String::new();
+    std::io::stdin().read_to_string(&mut value)?;
+    if value.ends_with('\n') {
+        value.pop();
+        if value.ends_with('\r') {
+            value.pop();
+        }
+    }
+    Ok(value)
 }
 
 fn resolve_vault_path(cli: &Cli) -> Result<String, paths::PathResolutionError> {
@@ -424,9 +440,18 @@ fn run_vault_command(cli: &Cli, cmd: &VaultCommands) -> Result<(), Box<dyn std::
             alias,
             key,
             value,
+            value_stdin,
             description,
             tags,
         } => {
+            let value = if *value_stdin {
+                read_stdin_value()?
+            } else {
+                value
+                    .as_ref()
+                    .ok_or("Secret value is required (use --value or --value-stdin)")?
+                    .clone()
+            };
             let vp = resolve_vault_path(cli)?;
             let pw = get_password(cli)?;
             let mut store = vault::VaultStore::load(&vp, &pw)?;
@@ -435,7 +460,7 @@ fn run_vault_command(cli: &Cli, cmd: &VaultCommands) -> Result<(), Box<dyn std::
                 .map(|s| s.trim().to_string())
                 .filter(|s| !s.is_empty())
                 .collect();
-            store.set(alias, key, value, description, &tag_list)?;
+            store.set(alias, key, &value, description, &tag_list)?;
             store.save()?;
             if !cli.quiet {
                 println!("Secret \x1b[36m{alias}\x1b[0m set (key=\x1b[33m{key}\x1b[0m)");
@@ -445,9 +470,15 @@ fn run_vault_command(cli: &Cli, cmd: &VaultCommands) -> Result<(), Box<dyn std::
             alias,
             key,
             value,
+            value_stdin,
             description,
             tags,
         } => {
+            let value = if *value_stdin {
+                Some(read_stdin_value()?)
+            } else {
+                value.clone()
+            };
             if key.is_none() && value.is_none() && description.is_none() && tags.is_none() {
                 return Err("Nothing to edit. Provide at least one of --key, --value, --description, or --tags.".into());
             }

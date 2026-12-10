@@ -103,8 +103,12 @@ pub enum VaultCommands {
         #[arg(short, long)]
         key: String,
         /// Secret value
-        #[arg(short = 'V', long)]
-        value: String,
+        #[arg(short = 'V', long, required_unless_present = "value_stdin")]
+        value: Option<String>,
+        /// Read the secret value from stdin (preserves the value; strips one
+        /// trailing newline) and avoids OS argv length limits
+        #[arg(long)]
+        value_stdin: bool,
         /// Description
         #[arg(short, long, default_value = "")]
         description: String,
@@ -122,6 +126,9 @@ pub enum VaultCommands {
         /// New secret value
         #[arg(short = 'V', long)]
         value: Option<String>,
+        /// Read the new secret value from stdin (strips one trailing newline)
+        #[arg(long)]
+        value_stdin: bool,
         /// New description
         #[arg(short, long)]
         description: Option<String>,
