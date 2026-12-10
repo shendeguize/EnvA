@@ -33,6 +33,7 @@ fn index_html_keeps_stable_dom_ids() {
         "exportScope",
         "exportFormat",
         "exportPreview",
+        "exportDownloadBtn",
         "exportSearchInput",
         "exportSelectionList",
         "mergeModal",

@@ -989,11 +989,13 @@ code, .mono { font-family:var(--font-mono); }
       <div class="field-group">
         <label>Preview</label>
         <textarea id="exportPreview" readonly style="min-height:200px;background:var(--bg-primary);cursor:default"></textarea>
+        <div class="field-hint">Exports contain plaintext secrets. Downloaded files are unencrypted; delete them when no longer needed.</div>
       </div>
     </div>
     <div class="modal-footer">
       <button class="btn btn-outline" onclick="closeModal('exportModal')">Close</button>
-      <button class="btn btn-primary" onclick="copyExport()">Copy to Clipboard</button>
+      <button class="btn btn-outline" onclick="copyExport()">Copy to Clipboard</button>
+      <button class="btn btn-primary" id="exportDownloadBtn" onclick="downloadExport()" disabled>Download File</button>
     </div>
   </div>
 </div>
@@ -1326,6 +1328,8 @@ let pendingImportBundle = null;
 let pendingImportFile = null;
 let pendingImportText = '';
 let exportSelectionAliases = new Set();
+let exportPreviewState = { text: '', scope: 'all', format: 'env' };
+let exportPreviewRequestId = 0;
 let exportSearchQuery = '';
 let exportTagFilters = new Set();
 let exportTagFilterMode = 'or';
@@ -4048,14 +4052,19 @@ function doExport() {
     updateExportPreview();
   };
   document.getElementById('exportFormat').onchange = updateExportPreview;
+  exportPreviewState = { text: '', scope: 'all', format: 'env' };
+  updateExportDownloadState();
   openModal('exportModal');
 }
 
 async function updateExportPreview() {
   const scope = document.getElementById('exportScope').value;
   const format = document.getElementById('exportFormat').value;
+  const requestId = ++exportPreviewRequestId;
   const preview = document.getElementById('exportPreview');
   preview.value = 'Loading...';
+  exportPreviewState = { text: '', scope, format };
+  updateExportDownloadState();
   const selectedAliases = aliasesForExportScope(scope).filter(alias => exportSelectionAliases.has(alias));
   if (selectedAliases.length === 0) {
     preview.value = '';
@@ -4068,19 +4077,74 @@ async function updateExportPreview() {
       method: 'POST',
       body: JSON.stringify({ scope, aliases: selectedAliases, format })
     });
+    if (requestId !== exportPreviewRequestId) {
+      return;
+    }
+    exportPreviewState = { text: output, scope, format };
     preview.value = output;
   } catch (err) {
+    if (requestId !== exportPreviewRequestId) {
+      return;
+    }
     preview.value = `Error: ${err.message}`;
+    exportPreviewState = { text: '', scope, format };
+  }
+  updateExportDownloadState();
+}
+
+function updateExportDownloadState() {
+  const button = document.getElementById('exportDownloadBtn');
+  if (button) {
+    button.disabled = !exportPreviewState.text;
   }
 }
 
+function exportFileExtension(format) {
+  return { env: 'env', json: 'json', 'enva-json': 'enva.json', yaml: 'yaml' }[format] || 'txt';
+}
+
+function exportFileName(scope, format) {
+  const now = new Date();
+  const pad = value => String(value).padStart(2, '0');
+  const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
+  const label = (scope === 'all' ? 'all-secrets' : scope)
+    .replace(/[^A-Za-z0-9._-]+/g, '-')
+    .replace(/^-+|-+$/g, '') || 'app';
+  return `enva-${label}-${stamp}.${exportFileExtension(format)}`;
+}
+
 function copyExport() {
-  const text = document.getElementById('exportPreview').value;
+  const text = exportPreviewState.text;
+  if (!text) {
+    toast('Nothing to copy yet.', 'error');
+    return;
+  }
   navigator.clipboard.writeText(text).then(() => toast('Copied to clipboard.')).catch(() => {
-    document.getElementById('exportPreview').select();
+    const preview = document.getElementById('exportPreview');
+    preview.focus();
+    preview.select();
     document.execCommand('copy');
     toast('Copied to clipboard.');
   });
+}
+
+function downloadExport() {
+  const { text, scope, format } = exportPreviewState;
+  if (!text) {
+    toast('Nothing to download yet.', 'error');
+    return;
+  }
+  const mime = format === 'json' || format === 'enva-json' ? 'application/json' : 'text/plain';
+  const filename = exportFileName(scope, format);
+  const url = URL.createObjectURL(new Blob([text], { type: mime }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast(`Downloaded ${filename}.`);
 }
 
 /* ─── Add / Edit / Delete App ─────────────────────────── */

@@ -189,7 +189,7 @@ new single-request export path that replaced the per-secret `?reveal=true` loop.
 |-------|-------------------------|
 | Baseline (`opt-level = "s"`) | 8,861,216 bytes |
 | Final (`opt-level = 3`) | 7,209,840 bytes |
-| v2.1 optimization pass | 6,398,464 bytes |
+| v2.1 optimization pass | 6,414,976 bytes |
 
 The binary is ~28% smaller than the baseline because the unused HKDF engine,
 `jsonwebtoken`/RSA/ECDSA stack, `chrono`, and the libssh2/OpenSSL SSH backend
@@ -204,7 +204,7 @@ within run-to-run noise (~2.2–2.5 ms), so it is not claimed as a speedup.
 
 | Metric | Before | After | Change |
 |--------|--------|-------|--------|
-| Stripped binary | 7,226,368 bytes | 6,398,464 bytes | -11.5% |
+| Stripped binary | 7,226,368 bytes | 6,414,976 bytes | -11.2% |
 | Peak RSS (`--version`) | 2.80 MiB | 2.70 MiB | -3.6% |
 | `vault_list_all_metadata_100_apps` | 1.13 ms | 1.03 ms | -9% |
 | HTTP `GET /api/secrets` p50 | 0.25–0.29 ms | 0.22 ms | ~15% |

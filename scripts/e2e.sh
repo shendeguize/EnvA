@@ -118,6 +118,8 @@ ENV_OUT="$(enva_pw --vault "$VP" vault export --app demo --format env)"
 contains "export env override" "$ENV_OUT" "export DATABASE_URL=postgres://new:5432/app"
 contains "export interpolation" "$ENV_OUT" "export CHAIN=postgres://localhost:5432/db"
 contains "export escaped dollar" "$ENV_OUT" 'export ESCAPED=cost is $5'
+enva_pw --vault "$VP" vault export --app demo --format env --output "$TMP/export-file.env" >/dev/null 2>&1
+check "export output file" 'grep -q "export DATABASE_URL=postgres://new:5432/app" "$TMP/export-file.env"'
 JSON_OUT="$(enva_pw --vault "$VP" vault export --app demo --format json)"
 echo "$JSON_OUT" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["DATABASE_URL"].startswith("postgres://")' && pass "export json" || fail "export json"
 enva_pw --vault "$VP" vault export --format enva-json >"$TMP/bundle.json"
@@ -163,6 +165,7 @@ if [[ "$STATUS" != "200" ]]; then
 fi
 pass "web index 200"
 curl -fsS "$BASE/api/version" | grep -q '"version"' && pass "version endpoint" || fail "version endpoint"
+contains "export download control" "$(curl -fsS "$BASE/")" "exportDownloadBtn"
 curl -fsS "$BASE/icon.svg" -o /dev/null && pass "icon asset" || fail "icon asset"
 CODE="$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'content-type: application/json' --data '{"password":"wrong"}' "$BASE/api/auth/login")"
 eq "login wrong password 401" "401" "$CODE"

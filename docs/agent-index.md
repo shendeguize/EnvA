@@ -17,7 +17,7 @@ enva [APP] [ARGS...]                 launch an app with injected env
 enva --cmd "<command>" APP           inject env and run a shell command
 enva serve [--host H] [-p N]         start the web UI
 enva vault init|set|edit|get|list|delete
-enva vault assign|unassign|export|import
+enva vault assign|unassign|export|import   (export -o FILE writes plaintext)
 enva vault deploy|sync-from|self-test
 enva update [--version TAG] [--force]
 ```

@@ -8,7 +8,7 @@ injected into the exact child process that needs them.
   HMAC-SHA256 integrity check over the whole file, alias-bound ciphertexts.
 - **App-aware injection** — each app gets only its assigned secrets; per-app
   overrides change the injected variable name without touching the secret.
-- **Embedded web UI** — browse, edit, assign, import/export, manage SSH hosts,
+- **Embedded web UI** — browse, edit, assign, import/export with copy or file download, manage SSH hosts,
   and run remote vault sync from a single self-contained executable.
 - **SSH transfer** — deploy or pull a vault over SSH, preview diffs, and merge
   changes from the CLI or the web UI.

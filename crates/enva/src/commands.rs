@@ -1,7 +1,9 @@
 //! Command dispatch and execution for the Enva CLI.
 
 use std::collections::BTreeMap;
-use std::io::Read;
+use std::fs::OpenOptions;
+use std::io::{Read, Write};
+use std::path::Path;
 
 use crate::cli::{Cli, Commands, VaultCommands};
 use crate::{config, inject, paths, sync, transfer, update, vault, web};
@@ -48,6 +50,51 @@ fn run_async<F: std::future::Future>(future: F) -> Result<F::Output, Box<dyn std
         .enable_all()
         .build()?;
     Ok(runtime.block_on(future))
+}
+
+/// Writes an export to a file with owner-only permissions on Unix. Existing
+/// files are only replaced with `--force`, so a stale export is not silently
+/// overwritten with new secrets.
+fn write_export_file(
+    path: &str,
+    content: &str,
+    force: bool,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let path = Path::new(path);
+    if path.exists() && !force {
+        return Err(format!(
+            "output file already exists: {} (use --force to overwrite)",
+            path.display()
+        )
+        .into());
+    }
+
+    let mut options = OpenOptions::new();
+    options.write(true);
+    if force {
+        options.create(true).truncate(true);
+    } else {
+        options.create_new(true);
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+
+    let mut file = options
+        .open(path)
+        .map_err(|error| format!("failed to create {}: {error}", path.display()))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
+    }
+    file.write_all(content.as_bytes())
+        .map_err(|error| format!("failed to write {}: {error}", path.display()))?;
+    file.sync_all()
+        .map_err(|error| format!("failed to flush {}: {error}", path.display()))?;
+    Ok(())
 }
 
 fn get_password(cli: &Cli) -> Result<String, Box<dyn std::error::Error>> {
@@ -600,11 +647,16 @@ fn run_vault_command(cli: &Cli, cmd: &VaultCommands) -> Result<(), Box<dyn std::
                 println!("Unassigned {alias} from {app}");
             }
         }
-        VaultCommands::Export { app, format } => {
+        VaultCommands::Export {
+            app,
+            format,
+            output,
+            force,
+        } => {
             let vp = resolve_vault_path(cli)?;
             let pw = get_password(cli)?;
             let store = vault::VaultStore::load(&vp, &pw)?;
-            let output = transfer::export_text(
+            let content = transfer::export_text(
                 &store,
                 transfer::ExportOptions {
                     format: transfer::TransferFormat::parse(format)?,
@@ -613,8 +665,17 @@ fn run_vault_command(cli: &Cli, cmd: &VaultCommands) -> Result<(), Box<dyn std::
                     aliases: None,
                 },
             )?;
-            if !output.is_empty() {
-                println!("{output}");
+            if let Some(output_path) = output {
+                write_export_file(output_path.as_str(), &content, *force)?;
+                if !cli.quiet {
+                    eprintln!(
+                        "Exported {} bytes to {} (plaintext, owner-only permissions)",
+                        content.len(),
+                        output_path
+                    );
+                }
+            } else if !content.is_empty() {
+                println!("{content}");
             }
         }
         VaultCommands::Import {
