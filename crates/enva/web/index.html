@@ -1018,7 +1018,7 @@ code, .mono { font-family:var(--font-mono); }
 <div class="modal-overlay" id="lanModal">
   <div class="modal modal-wide">
     <div class="modal-header">
-      <h3>Nearby Devices</h3>
+      <h3>LAN Devices &amp; Sync</h3>
       <button class="modal-close" onclick="closeModal('lanModal')">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
@@ -1075,7 +1075,7 @@ code, .mono { font-family:var(--font-mono); }
           <div class="selection-summary" id="lanPreviewSummary">Select a paired device, then preview before syncing.</div>
         </div>
         <label style="display:flex;align-items:center;gap:8px;margin:8px 0;font-size:12px;color:var(--text-muted)">
-          <input type="checkbox" id="lanPushVault" style="width:auto;accent-color:var(--accent)">
+          <input type="checkbox" id="lanPushVault" checked style="width:auto;accent-color:var(--accent)">
           Push merged vault back to this peer (updates the other device)
         </label>
         </div>
@@ -1157,7 +1157,7 @@ code, .mono { font-family:var(--font-mono); }
       </div>
       <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border);">
         <div style="font-size:13px;font-weight:600;color:var(--text-secondary);margin-bottom:8px;">Self Update</div>
-        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.2.4</div>
+        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.2.5</div>
         <button class="btn btn-outline btn-sm" onclick="checkForUpdates()">Check for Updates</button>
       </div>
     </div>
@@ -1416,7 +1416,7 @@ let selectedSecretAliases = new Set();
 const APPS = {};
 
 const SSH_HOSTS = {};
-let APP_VERSION = 'v2.2.4';
+let APP_VERSION = 'v2.2.5';
 
 let currentView = 'all';
 let revealedValues = new Set();
@@ -4383,6 +4383,13 @@ async function refreshLan(restartDiscovery = false) {
     const data = await apiFetch('/lan/peers');
     LAN_PAIRED = data.paired || [];
     LAN_NEARBY = data.nearby || [];
+    const selectedStillPresent = LAN_PAIRED.some(peer => peer.id === LAN_SELECTED)
+      || LAN_NEARBY.some(peer => peer.id === LAN_SELECTED);
+    if (!LAN_SELECTED || !selectedStillPresent) {
+      LAN_SELECTED = LAN_PAIRED.length === 1
+        ? LAN_PAIRED[0].id
+        : (LAN_NEARBY.length === 1 ? LAN_NEARBY[0].id : null);
+    }
     const st = data.status || {};
     statusEl.textContent = st.running
       ? `Running as ${st.device_name}${st.device_name_auto ? ' (auto)' : ''} · ${st.paired_peers} paired · ${st.nearby_peers} nearby · port ${st.port}`
