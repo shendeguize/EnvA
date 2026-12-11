@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.2.5] - 2026-12-12
+
+### Changed
+
+- **Vault sync defaults to push**: the Web UI's merged-vault push option is
+  checked by default, and a single paired device is selected automatically so
+  preview/merge can start immediately. The option remains user-uncheckable for
+  local-only merges.
+
 ## [2.2.4] - 2026-12-12
 
 ### Fixed
@@ -437,7 +446,8 @@ First stable release of the Enva CLI and vault tooling.
 
 - Prebuilt binaries for this release: `enva-linux-x86_64`, `enva-linux-aarch64`, `enva-macos-aarch64`. Verify with `SHA256SUMS` attached to the GitHub release.
 
-[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.2.4...HEAD
+[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.2.5...HEAD
+[2.2.5]: https://github.com/shendeguize/EnvA/releases/tag/v2.2.5
 [2.2.4]: https://github.com/shendeguize/EnvA/releases/tag/v2.2.4
 [2.2.3]: https://github.com/shendeguize/EnvA/releases/tag/v2.2.3
 [2.2.2]: https://github.com/shendeguize/EnvA/releases/tag/v2.2.2
