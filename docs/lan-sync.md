@@ -58,6 +58,12 @@ one-time use, and pinned keys limit the attack window.
 
 ## Sync vault
 
+The Web UI requires a preview before applying a vault merge. **Merge Remote**
+keeps the peer's conflicting values, **Merge Local** keeps this device's values,
+and **Push merged vault back to this peer** updates the other device in the same
+operation. Without that checkbox the merge is local-only. Both vaults must use
+the same vault password.
+
 Both devices must use the same vault password for a vault diff:
 
 ```bash

@@ -187,7 +187,11 @@ pub(super) async fn sync_preview(
     let password = state
         .read(|session| Ok(session.password().to_string()))
         .await?;
-    let remote = VaultStore::load_from_bytes(&bytes, &password)?;
+    let remote = VaultStore::load_from_bytes(&bytes, &password).map_err(|error| {
+        ApiError::bad_request(format!(
+            "remote vault could not be decrypted with this vault password; both devices must use the same password: {error}"
+        ))
+    })?;
     let diff = state
         .read(move |session| Ok(session.store.diff(&remote)))
         .await?;
@@ -244,7 +248,11 @@ pub(super) async fn sync_apply(
     let password = state
         .read(|session| Ok(session.password().to_string()))
         .await?;
-    let remote = VaultStore::load_from_bytes(&bytes, &password)?;
+    let remote = VaultStore::load_from_bytes(&bytes, &password).map_err(|error| {
+        ApiError::bad_request(format!(
+            "remote vault could not be decrypted with this vault password; both devices must use the same password: {error}"
+        ))
+    })?;
     let overwrite = body.overwrite;
     let resolutions = body.resolutions;
     state

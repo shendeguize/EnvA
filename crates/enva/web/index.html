@@ -1074,6 +1074,11 @@ code, .mono { font-family:var(--font-mono); }
           </div>
           <div class="selection-summary" id="lanPreviewSummary">Select a paired device, then preview before syncing.</div>
         </div>
+        <label style="display:flex;align-items:center;gap:8px;margin:8px 0;font-size:12px;color:var(--text-muted)">
+          <input type="checkbox" id="lanPushVault" style="width:auto;accent-color:var(--accent)">
+          Push merged vault back to this peer (updates the other device)
+        </label>
+        </div>
         <div id="lanPreview" class="field-hint" style="white-space:pre-wrap"></div>
       </div>
       <div class="field-group">
@@ -1152,7 +1157,7 @@ code, .mono { font-family:var(--font-mono); }
       </div>
       <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border);">
         <div style="font-size:13px;font-weight:600;color:var(--text-secondary);margin-bottom:8px;">Self Update</div>
-        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.2.3</div>
+        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.2.4</div>
         <button class="btn btn-outline btn-sm" onclick="checkForUpdates()">Check for Updates</button>
       </div>
     </div>
@@ -1411,7 +1416,7 @@ let selectedSecretAliases = new Set();
 const APPS = {};
 
 const SSH_HOSTS = {};
-let APP_VERSION = 'v2.2.3';
+let APP_VERSION = 'v2.2.4';
 
 let currentView = 'all';
 let revealedValues = new Set();
@@ -4361,6 +4366,7 @@ let LAN_PAIRED = [];
 let LAN_NEARBY = [];
 let LAN_SELECTED = null;
 let LAN_PREVIEW = null;
+let LAN_BUSY = false;
 
 async function openLanModal() {
   openModal('lanModal');
@@ -4500,9 +4506,17 @@ async function acceptLanPairing() {
   }
 }
 
+function selectedLanPairedPeer() {
+  return LAN_PAIRED.find(peer => peer.id === LAN_SELECTED) || null;
+}
+
 async function previewLanVault() {
   if (!LAN_SELECTED) {
     toast('Select a paired device first.', 'error');
+    return;
+  }
+  if (!selectedLanPairedPeer()) {
+    toast('Pair with this nearby device before previewing its vault.', 'error');
     return;
   }
   try {
@@ -4510,6 +4524,11 @@ async function previewLanVault() {
       method: 'POST',
       body: JSON.stringify({ peer_id: LAN_SELECTED })
     });
+    if (!LAN_PREVIEW.exists) {
+      document.getElementById('lanPreviewSummary').textContent = 'No remote vault found.';
+      document.getElementById('lanPreview').textContent = 'The selected peer has no vault to merge.';
+      return;
+    }
     const diff = LAN_PREVIEW.diff || {};
     const count = status => (diff.secrets || []).filter(s => s.status === status).length + (diff.apps || []).filter(a => a.status === status).length;
     document.getElementById('lanPreviewSummary').textContent =
@@ -4541,14 +4560,22 @@ function buildLanResolutions(preferRemote) {
 }
 
 async function applyLanVault(preferRemote) {
+  if (LAN_BUSY) return;
   if (!LAN_SELECTED) {
     toast('Select a paired device first.', 'error');
+    return;
+  }
+  if (!selectedLanPairedPeer()) {
+    toast('Pair with this nearby device before syncing its vault.', 'error');
     return;
   }
   if (!LAN_PREVIEW) {
     await previewLanVault();
     if (!LAN_PREVIEW) return;
   }
+  const push = document.getElementById('lanPushVault').checked;
+  LAN_BUSY = true;
+  document.getElementById('lanPreviewSummary').textContent = 'Applying vault sync...';
   try {
     const result = await apiFetch('/lan/sync/apply', {
       method: 'POST',
@@ -4556,23 +4583,29 @@ async function applyLanVault(preferRemote) {
         peer_id: LAN_SELECTED,
         resolutions: buildLanResolutions(preferRemote),
         overwrite: false,
-        push: false
+        push
       })
     });
-    toast(result.merged ? 'Vault merged.' : 'Vault updated.');
+    await Promise.all([loadSecretsFromAPI(), loadAppsFromAPI()]);
     LAN_PREVIEW = null;
-    document.getElementById('lanPreviewSummary').textContent =
-      result.merged ? 'Vault merged. Preview again to confirm.' : 'Vault updated.';
+    document.getElementById('lanPreviewSummary').textContent = push
+      ? 'Vault merged locally and pushed to the peer. Preview again to confirm.'
+      : 'Vault merged locally. Tick "Push merged vault" to update the peer.';
     document.getElementById('lanPreview').textContent = '';
+    toast(push ? 'Vault merged and pushed.' : 'Vault merged locally.');
     await refreshLan();
   } catch (err) {
     toast(err.message, 'error');
+    document.getElementById('lanPreviewSummary').textContent = 'Vault sync failed; local changes may remain. Preview again before retrying.';
+  } finally {
+    LAN_BUSY = false;
   }
 }
 
 
 async function previewLanConfig() {
   if (!LAN_SELECTED) { toast('Select a paired device first.', 'error'); return; }
+  if (!selectedLanPairedPeer()) { toast('Pair with this nearby device before previewing its config.', 'error'); return; }
   try {
     const data = await apiFetch('/lan/config/preview', { method: 'POST', body: JSON.stringify({ peer_id: LAN_SELECTED }) });
     const changes = data.changes || [];
@@ -4583,13 +4616,18 @@ async function previewLanConfig() {
 
 async function applyLanConfig(applyRemote, pushLocal = false) {
   if (!LAN_SELECTED) { toast('Select a paired device first.', 'error'); return; }
+  if (!selectedLanPairedPeer()) { toast('Pair with this nearby device before syncing its config.', 'error'); return; }
   try {
     await apiFetch('/lan/config/apply', {
       method: 'POST',
       body: JSON.stringify({ peer_id: LAN_SELECTED, apply: !!applyRemote, push: !!pushLocal })
     });
     toast(applyRemote ? 'Applied remote portable config.' : 'Pushed local portable config.');
+    await Promise.all([loadSecretsFromAPI(), loadAppsFromAPI()]);
     await refreshLan();
+    document.getElementById('lanConfigSummary').textContent =
+      applyRemote ? 'Applied remote portable config.' : 'Pushed local portable config.';
+    await previewLanConfig();
   } catch (err) { toast(err.message, 'error'); }
 }
 
