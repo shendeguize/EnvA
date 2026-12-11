@@ -40,6 +40,7 @@ fn index_html_keeps_stable_dom_ids() {
         "lanNearbyList",
         "lanPairCodeInput",
         "lanPreview",
+        "bulkBar",
         "exportSelectionList",
         "mergeModal",
         "mergeTableBody",

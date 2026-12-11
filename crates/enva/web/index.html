@@ -760,6 +760,15 @@ code, .mono { font-family:var(--font-mono); }
   </div>
 
   <div class="main" id="mainContent">
+    <div id="bulkBar" style="display:none;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 14px;margin:0 0 8px;background:var(--bg-secondary);border:1px solid var(--border);border-radius:8px">
+      <strong id="bulkCount">0 selected</strong>
+      <select id="bulkAppSelect" style="max-width:180px"></select>
+      <button class="btn btn-success btn-sm" id="bulkAssignBtn" onclick="bulkAssignSelected()">Assign</button>
+      <button class="btn btn-outline btn-sm" id="bulkUnassignBtn" onclick="bulkUnassignSelected()">Unassign</button>
+      <button class="btn btn-outline btn-sm" onclick="bulkExportSelected()">Export</button>
+      <button class="btn btn-danger btn-sm" onclick="bulkDeleteSelected()">Delete</button>
+      <button class="btn btn-outline btn-sm" onclick="clearSecretSelection()">Clear</button>
+    </div>
     <table class="secrets-table" id="secretsTable">
       <thead id="tableHead"></thead>
       <tbody id="tableBody"></tbody>
@@ -1038,7 +1047,7 @@ code, .mono { font-family:var(--font-mono); }
         <label>Nearby devices</label>
         <div class="selection-list" id="lanNearbyList" style="max-height:180px"></div>
         <div style="display:flex;gap:8px;margin-top:8px">
-          <input type="text" id="lanPairCodeInput" placeholder="Paste the code shown on the other device" class="mono" style="flex:1">
+          <input type="text" id="lanPairCodeInput" placeholder="ABCD-EFGH" maxlength="9" style="letter-spacing:1px;text-transform:uppercase" class="mono" style="flex:1">
           <button class="btn btn-primary" type="button" onclick="acceptLanPairing()">Accept Code</button>
         </div>
         <div class="field-hint">Select a nearby device below, paste its code, then Accept Code.</div>
@@ -1130,7 +1139,7 @@ code, .mono { font-family:var(--font-mono); }
       </div>
       <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border);">
         <div style="font-size:13px;font-weight:600;color:var(--text-secondary);margin-bottom:8px;">Self Update</div>
-        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.2.1</div>
+        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.2.2</div>
         <button class="btn btn-outline btn-sm" onclick="checkForUpdates()">Check for Updates</button>
       </div>
     </div>
@@ -1384,11 +1393,12 @@ function toggleTheme() {
 }
 
 const SECRETS = {};
+let selectedSecretAliases = new Set();
 
 const APPS = {};
 
 const SSH_HOSTS = {};
-let APP_VERSION = 'v2.2.1';
+let APP_VERSION = 'v2.2.2';
 
 let currentView = 'all';
 let revealedValues = new Set();
@@ -2556,6 +2566,7 @@ function switchView(view) {
   document.getElementById('viewTitle').textContent = isApp ? `${view} — ${APPS[view]?.description || ''}` : 'All Secrets';
   document.getElementById('searchInput').value = '';
   revealedValues.clear();
+  selectedSecretAliases.clear();
   renderTable();
 }
 
@@ -2801,9 +2812,10 @@ function renderTable() {
   const reorderHint = canReorder ? 'Drag to reorder secrets' : 'Clear search to reorder secrets';
 
   if (isApp) {
-    thead.innerHTML = '<tr><th style="width:28px"></th><th>Alias</th><th>Key</th><th>Injected As</th><th>Value</th><th>Tags</th><th>Updated</th><th>Actions</th></tr>';
+    thead.innerHTML = '<tr><th style="width:32px"><input type="checkbox" id="selectAllVisible" onchange="toggleSelectAllVisible(this.checked)"></th><th style="width:28px"></th><th>Alias</th><th>Key</th><th>Injected As</th><th>Value</th><th>Tags</th><th>Updated</th><th>Actions</th></tr>';
   } else {
     thead.innerHTML = '<tr>'
+      + '<th style="width:32px"><input type="checkbox" id="selectAllVisible" onchange="toggleSelectAllVisible(this.checked)"></th>'
       + makeSortableHeader('alias', 'Alias')
       + makeSortableHeader('key', 'Key')
       + '<th>Value</th>'
@@ -2911,6 +2923,7 @@ function renderTable() {
       : '';
 
     tr.innerHTML = `
+      <td class="select-cell"><input type="checkbox" class="secret-select" data-alias="${esc(alias)}" ${selectedSecretAliases.has(alias) ? 'checked' : ''} onchange="toggleSecretSelection(this.dataset.alias, this.checked)"></td>
       ${gripCell}
       <td class="alias-cell"><span class="mono">${esc(alias)}</span></td>
       <td class="key-cell"><span class="mono">${esc(s.key)}</span></td>
@@ -2934,6 +2947,113 @@ function renderTable() {
     }
     tbody.appendChild(tr);
   }
+  lastVisibleSecretAliases = aliases;
+  const selectAll = document.getElementById('selectAllVisible');
+  if (selectAll) {
+    const selectedVisible = aliases.filter(alias => selectedSecretAliases.has(alias)).length;
+    selectAll.checked = aliases.length > 0 && selectedVisible === aliases.length;
+    selectAll.indeterminate = selectedVisible > 0 && selectedVisible < aliases.length;
+  }
+  renderBulkBar();
+}
+
+let lastVisibleSecretAliases = [];
+
+function renderBulkBar() {
+  const bar = document.getElementById('bulkBar');
+  if (!bar) return;
+  const count = selectedSecretAliases.size;
+  bar.style.display = count > 0 ? 'flex' : 'none';
+  document.getElementById('bulkCount').textContent = `${count} selected`;
+  const isApp = currentView !== 'all';
+  document.getElementById('bulkAssignBtn').style.display = isApp ? 'none' : '';
+  document.getElementById('bulkAppSelect').style.display = isApp ? 'none' : '';
+  document.getElementById('bulkUnassignBtn').style.display = isApp ? '' : 'none';
+  const select = document.getElementById('bulkAppSelect');
+  if (!isApp) {
+    const current = select.value;
+    select.innerHTML = '<option value="">Assign to app…</option>' +
+      Object.keys(APPS).sort().map(name => `<option value="${esc(name)}">${esc(name)}</option>`).join('');
+    if (APPS[current]) select.value = current;
+  }
+}
+
+function toggleSecretSelection(alias, selected) {
+  if (selected) selectedSecretAliases.add(alias);
+  else selectedSecretAliases.delete(alias);
+  const selectAll = document.getElementById('selectAllVisible');
+  if (selectAll) {
+    const selectedVisible = lastVisibleSecretAliases.filter(a => selectedSecretAliases.has(a)).length;
+    selectAll.checked = lastVisibleSecretAliases.length > 0 && selectedVisible === lastVisibleSecretAliases.length;
+    selectAll.indeterminate = selectedVisible > 0 && selectedVisible < lastVisibleSecretAliases.length;
+  }
+  renderBulkBar();
+}
+
+function toggleSelectAllVisible(selected) {
+  for (const alias of lastVisibleSecretAliases) {
+    if (selected) selectedSecretAliases.add(alias);
+    else selectedSecretAliases.delete(alias);
+  }
+  renderTable();
+}
+
+function clearSecretSelection() {
+  selectedSecretAliases.clear();
+  renderTable();
+}
+
+function bulkExportSelected() {
+  if (!selectedSecretAliases.size) return;
+  doExport([...selectedSecretAliases]);
+}
+
+function bulkDeleteSelected() {
+  const aliases = [...selectedSecretAliases];
+  if (!aliases.length) return;
+  showConfirm('Delete Secrets', `Delete ${aliases.length} selected secret(s)? This removes them from all apps.`, () => {
+    Promise.all(aliases.map(alias => apiFetch(`/secrets/${encodeURIComponent(alias)}`, { method: 'DELETE' })))
+      .then(() => {
+        selectedSecretAliases.clear();
+        loadSecretsFromAPI();
+        loadAppsFromAPI();
+        toast(`${aliases.length} secret(s) deleted.`);
+      })
+      .catch(err => toast(err.message, 'error'));
+  });
+}
+
+function bulkUnassignSelected() {
+  if (currentView === 'all') return;
+  const app = currentView;
+  const aliases = [...selectedSecretAliases];
+  if (!aliases.length) return;
+  showConfirm('Unassign Secrets', `Unassign ${aliases.length} selected secret(s) from ${app}?`, () => {
+    Promise.all(aliases.map(alias => apiFetch(`/apps/${encodeURIComponent(app)}/secrets/${encodeURIComponent(alias)}`, { method: 'DELETE' })))
+      .then(() => {
+        selectedSecretAliases.clear();
+        loadSecretsFromAPI();
+        loadAppsFromAPI();
+        toast(`${aliases.length} secret(s) unassigned from ${app}.`);
+      })
+      .catch(err => toast(err.message, 'error'));
+  });
+}
+
+function bulkAssignSelected() {
+  const app = document.getElementById('bulkAppSelect').value;
+  const aliases = [...selectedSecretAliases];
+  if (!app) { toast('Choose an app first.', 'error'); return; }
+  if (!aliases.length) return;
+  apiFetch(`/apps/${encodeURIComponent(app)}/secrets`, {
+    method: 'PUT',
+    body: JSON.stringify({ secrets: aliases, overrides: {} })
+  }).then(() => {
+    selectedSecretAliases.clear();
+    loadSecretsFromAPI();
+    loadAppsFromAPI();
+    toast(`${aliases.length} secret(s) assigned to ${app}.`);
+  }).catch(err => toast(err.message, 'error'));
 }
 
 function esc(s) {
@@ -4101,7 +4221,7 @@ function setExportRowSelected(alias, selected) {
   updateExportPreview();
 }
 
-function doExport() {
+function doExport(preselect = null) {
   const scopeSel = document.getElementById('exportScope');
   scopeSel.innerHTML = '<option value="all">All Secrets (pool)</option>';
   for (const name of Object.keys(APPS)) {
@@ -4110,6 +4230,10 @@ function doExport() {
   if (currentView !== 'all') scopeSel.value = currentView;
   resetExportFilters();
   syncExportSelections(true);
+  if (preselect && preselect.length) {
+    const allowed = new Set(aliasesForExportScope(scopeSel.value));
+    exportSelectionAliases = new Set(preselect.filter(alias => allowed.has(alias)));
+  }
   syncExportTagFiltersToScope(scopeSel.value);
   renderExportSelectionList();
   updateExportPreview();
