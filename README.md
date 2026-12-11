@@ -10,7 +10,7 @@ injected into the exact child process that needs them.
   overrides change the injected variable name without touching the secret.
 - **LAN peer sync** — discover paired Enva devices on the local network, sync
   encrypted vaults, and apply portable config after explicit confirmation.
-- **Embedded web UI** — browse, edit, assign, import/export with copy or file download, manage SSH hosts,
+- **Embedded web UI** — browse, edit, batch-select/assign/export/delete, import/export with copy or file download, manage SSH hosts,
   and run remote SSH or paired same-LAN vault/config sync from a single
   self-contained executable.
 - **SSH transfer** — deploy or pull a vault over SSH, preview diffs, and merge

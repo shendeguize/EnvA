@@ -46,8 +46,10 @@ enva lan accept <A-id-or-host:port> --code <code>
 
 Both devices store each other's static public key in `~/.enva/peers.json`.
 Subsequent connections reject a changed peer key; unpair and pair again if a
-device identity is intentionally reset. Codes are 128-bit, single-use, valid
-for two minutes, and rate-limited by client address.
+device identity is intentionally reset. Codes are eight characters in a `XXXX-XXXX` layout (Crockford Base32,
+about 40 bits), single-use, valid for two minutes, and rate-limited by client
+address. This deliberately favors typing/copying convenience; the short life,
+one-time use, and pinned keys limit the attack window.
 
 ## Sync vault
 
@@ -91,7 +93,7 @@ file as `config.yaml.bak.<unix-time>`; comments are not preserved.
 ## Web UI
 
 The **LAN** button in the toolbar lists paired and nearby devices, starts a
-pairing code, accepts a code, previews/merges vault changes, and previews/applies
+pairing code (`XXXX-XXXX`), accepts a code, previews/merges vault changes, and previews/applies
 or pushes portable config. The UI still talks only to the loopback Web server;
 the peer protocol runs on the separate LAN port.
 

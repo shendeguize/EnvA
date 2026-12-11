@@ -170,7 +170,7 @@ impl SecureChannel {
 
 pub async fn pair_as_initiator(
     addr: SocketAddr,
-    token: &[u8; 16],
+    psk: &[u8; 32],
     identity: &Identity,
     local_name: &str,
     local_port: u16,
@@ -183,7 +183,7 @@ pub async fn pair_as_initiator(
     let mut handshake = Builder::new(params)
         .local_private_key(identity.private_key())
         .map_err(LanError::from)?
-        .psk(3, &psk_from_token(token))
+        .psk(3, psk)
         .map_err(LanError::from)?
         .build_initiator()
         .map_err(LanError::from)?;
@@ -242,7 +242,7 @@ pub async fn pair_as_initiator(
 
 pub async fn pair_as_responder(
     mut stream: TcpStream,
-    token: &[u8; 16],
+    psk: &[u8; 32],
     identity: &Identity,
     local_name: &str,
     local_port: u16,
@@ -253,7 +253,7 @@ pub async fn pair_as_responder(
     let mut handshake = Builder::new(params)
         .local_private_key(identity.private_key())
         .map_err(LanError::from)?
-        .psk(3, &psk_from_token(token))
+        .psk(3, psk)
         .map_err(LanError::from)?
         .build_responder()
         .map_err(LanError::from)?;
@@ -493,14 +493,6 @@ fn peer_record(name: &str, public_key: &[u8]) -> PeerRecord {
     }
 }
 
-fn psk_from_token(token: &[u8; 16]) -> [u8; 32] {
-    use sha2::Digest as _;
-    let digest = Sha256::digest(token);
-    let mut psk = [0u8; 32];
-    psk.copy_from_slice(&digest);
-    psk
-}
-
 pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
     let mut hasher = Sha256::new();
     hasher.update(bytes);
@@ -545,7 +537,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let a = Identity::load_or_create_at(dir.path().join("a.json")).unwrap();
         let b = Identity::load_or_create_at(dir.path().join("b.json")).unwrap();
-        let token = [7u8; 16];
+        let psk = [7u8; 32];
         let b_for_sync = b.clone();
 
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -555,16 +547,14 @@ mod tests {
             let mut magic = [0u8; 8];
             stream.read_exact(&mut magic).await.unwrap();
             assert!(is_pair_magic(&magic));
-            let result = pair_as_responder(stream, &token, &b, "B", 19019)
+            let result = pair_as_responder(stream, &psk, &b, "B", 19019)
                 .await
                 .unwrap();
             assert_eq!(result.peer.name, "A");
             result.peer
         });
 
-        let client = pair_as_initiator(addr, &token, &a, "A", 19018)
-            .await
-            .unwrap();
+        let client = pair_as_initiator(addr, &psk, &a, "A", 19018).await.unwrap();
         assert_eq!(client.peer.name, "B");
         let server_peer = server.await.unwrap();
         assert_eq!(client.peer.public_key, B64.encode(b_for_sync.public_key()));
@@ -636,9 +626,9 @@ mod error_tests {
             let (mut stream, _) = listener.accept().await.unwrap();
             let mut magic = [0u8; 8];
             stream.read_exact(&mut magic).await.unwrap();
-            pair_as_responder(stream, &[1u8; 16], &b, "B", 9019).await
+            pair_as_responder(stream, &[1u8; 32], &b, "B", 9019).await
         });
-        let result = pair_as_initiator(addr, &[2u8; 16], &a, "A", 9018).await;
+        let result = pair_as_initiator(addr, &[2u8; 32], &a, "A", 9018).await;
         assert!(result.is_err());
         assert!(server.await.unwrap().is_err());
     }

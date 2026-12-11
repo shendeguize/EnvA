@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
-use rand::Rng;
+use rand::RngExt;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use zeroize::{Zeroize, Zeroizing};
@@ -132,18 +132,59 @@ fn hex(bytes: &[u8]) -> String {
     out
 }
 
-/// Generates a 128-bit one-time pairing token.
-pub fn generate_pairing_token() -> [u8; 16] {
-    let mut token = [0u8; 16];
-    rand::rng().fill_bytes(&mut token);
-    token
+/// Human-friendly pairing alphabet: Crockford Base32 without ambiguous
+/// characters (I, L, O, U). Eight characters carry 40 bits.
+const PAIRING_ALPHABET: &[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+
+/// Generates an eight-character, grouped `XXXX-XXXX` pairing code.
+pub fn generate_pairing_code() -> String {
+    let mut rng = rand::rng();
+    let mut chars = [0u8; 8];
+    for slot in &mut chars {
+        *slot = PAIRING_ALPHABET[rng.random_range(0..PAIRING_ALPHABET.len())];
+    }
+    format!(
+        "{}{}{}{}-{}{}{}{}",
+        chars[0] as char,
+        chars[1] as char,
+        chars[2] as char,
+        chars[3] as char,
+        chars[4] as char,
+        chars[5] as char,
+        chars[6] as char,
+        chars[7] as char
+    )
 }
 
-pub fn parse_pairing_code(code: &str) -> Result<[u8; 16], LanError> {
-    let decoded = B64
-        .decode(code.trim().as_bytes())
-        .map_err(|_| LanError::InvalidPairingCode)?;
-    decoded.try_into().map_err(|_| LanError::InvalidPairingCode)
+/// Normalizes user input to uppercase `XXXX-XXXX`, accepting lowercase,
+/// spaces, or missing separators.
+pub fn normalize_pairing_code(raw: &str) -> Result<String, LanError> {
+    let cleaned: Vec<u8> = raw
+        .bytes()
+        .filter(|byte| byte.is_ascii_alphanumeric())
+        .map(|byte| match byte.to_ascii_uppercase() {
+            b'I' | b'L' => b'1',
+            b'O' => b'0',
+            other => other,
+        })
+        .collect();
+    if cleaned.len() != 8 || cleaned.iter().any(|byte| !PAIRING_ALPHABET.contains(byte)) {
+        return Err(LanError::InvalidPairingCode);
+    }
+    Ok(format!(
+        "{}-{}",
+        String::from_utf8_lossy(&cleaned[..4]),
+        String::from_utf8_lossy(&cleaned[4..])
+    ))
+}
+
+/// Derives the Noise PSK from a normalized pairing code.
+pub fn pairing_psk(code: &str) -> Result<[u8; 32], LanError> {
+    let normalized = normalize_pairing_code(code)?;
+    let digest = Sha256::digest(normalized.as_bytes());
+    let mut psk = [0u8; 32];
+    psk.copy_from_slice(&digest);
+    Ok(psk)
 }
 
 pub(crate) fn write_private_atomic(path: &Path, content: &[u8]) -> Result<(), LanError> {
@@ -201,12 +242,17 @@ mod tests {
     }
 
     #[test]
-    fn pairing_tokens_are_128_bits_and_parse() {
-        let token = generate_pairing_token();
-        let encoded = B64.encode(token);
-        assert_eq!(encoded.len(), 24);
-        assert_eq!(parse_pairing_code(&encoded).unwrap(), token);
-        assert!(parse_pairing_code("not-a-code").is_err());
+    fn pairing_codes_are_grouped_and_normalized() {
+        let code = generate_pairing_code();
+        assert_eq!(code.len(), 9);
+        assert_eq!(&code[4..5], "-");
+        let lower = code.to_lowercase().replace('-', "");
+        assert_eq!(normalize_pairing_code(&lower).unwrap(), code);
+        assert!(pairing_psk(&code).is_ok());
+        assert!(pairing_psk("short").is_err());
+        assert_eq!(normalize_pairing_code("abcd-efgi").unwrap(), "ABCD-EFG1");
+        assert_eq!(normalize_pairing_code("ABCD-EFGO").unwrap(), "ABCD-EFG0");
+        assert!(normalize_pairing_code("ABCD-EFG!").is_err());
     }
 
     #[test]

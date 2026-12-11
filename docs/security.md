@@ -131,8 +131,10 @@ listener; it does not expose the loopback Web UI or its JWT API. Discovery is
 optional mDNS (`_enva._tcp.local.`) and advertises only device name, protocol
 version, port, and a public-key fingerprint.
 
-Pairing uses a 128-bit, single-use code valid for two minutes, rate-limited by
-client address. The code is a Noise PSK for `Noise_XXpsk3`, after which both
+Pairing uses an eight-character `XXXX-XXXX` code (Crockford Base32, about
+40 bits), single-use and valid for two minutes, rate-limited by client address.
+The shortened code is a deliberate usability tradeoff; pairing is local, the
+window is short, and both static keys are pinned after success. The code is a Noise PSK for `Noise_XXpsk3`, after which both
 static X25519 keys are pinned in `~/.enva/peers.json` (mode `0600`). Later syncs
 use Noise `XX` and reject a changed peer key. The LAN listener accepts only
 private/link-local source addresses and caps encrypted frames at 64 MiB.

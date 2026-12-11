@@ -16,7 +16,7 @@ use crate::config::Config;
 
 use super::config_sync::PortableConfig;
 use super::discovery::{is_private_ip, DiscoveredPeer, Discovery};
-use super::identity::{generate_pairing_token, parse_pairing_code, write_private_atomic, Identity};
+use super::identity::{generate_pairing_code, pairing_psk, write_private_atomic, Identity};
 use super::peers::{PeerRecord, PeerStore};
 use super::transport::{
     is_pair_magic, is_sync_magic, pair_as_initiator, pair_as_responder, read_magic, sha256_hex,
@@ -49,7 +49,7 @@ pub struct PairingCode {
 }
 
 struct PairingOffer {
-    token: [u8; 16],
+    psk: [u8; 32],
     expires_at: Instant,
     attempts: u32,
 }
@@ -238,11 +238,11 @@ impl LanService {
         if !self.running.load(Ordering::Relaxed) {
             return Err(LanError::NotRunning);
         }
-        let token = generate_pairing_token();
-        let code = B64.encode(token);
+        let code = generate_pairing_code();
+        let psk = pairing_psk(&code)?;
         if let Ok(mut offer) = self.pairing.lock() {
             *offer = Some(PairingOffer {
-                token,
+                psk,
                 expires_at: Instant::now() + Duration::from_secs(PAIRING_TTL_SECS),
                 attempts: 0,
             });
@@ -260,7 +260,7 @@ impl LanService {
         discovery_id: &str,
         code: &str,
     ) -> Result<PeerRecord, LanError> {
-        let token = parse_pairing_code(code)?;
+        let psk = pairing_psk(code)?;
         let peer = self
             .discovery
             .list()
@@ -271,7 +271,7 @@ impl LanService {
             .parse()
             .map_err(|_| LanError::InvalidAddress(format!("{}:{}", peer.host, peer.port)))?;
         let name = self.status().device_name;
-        let result = pair_as_initiator(addr, &token, &self.identity, &name, self.port).await?;
+        let result = pair_as_initiator(addr, &psk, &self.identity, &name, self.port).await?;
         let mut record = result.peer;
         record.last_host = Some(peer.host.clone());
         record.last_port = Some(peer.port);
@@ -370,7 +370,7 @@ impl LanService {
                 *offer = None;
                 return Err(LanError::PairingRateLimited);
             }
-            active.token
+            active.psk
         };
         let name = self.status().device_name;
         let result: PairingResult =
