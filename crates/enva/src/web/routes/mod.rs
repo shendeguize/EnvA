@@ -38,6 +38,8 @@ pub(super) fn api_router(state: Arc<AppState>) -> Router {
         .route("/lan/peers", get(lan::peers))
         .route("/lan/peers/manual", post(lan::add_manual))
         .route("/lan/peers/{peer_id}", axum::routing::delete(lan::unpair))
+        .route("/lan/device", put(lan::rename_device))
+        .route("/lan/discovery/refresh", post(lan::refresh_discovery))
         .route("/lan/pair/start", post(lan::pair_start))
         .route("/lan/pair/accept", post(lan::pair_accept))
         .route("/lan/sync/preview", post(lan::sync_preview))

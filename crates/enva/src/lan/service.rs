@@ -32,6 +32,7 @@ pub struct LanStatus {
     pub enabled: bool,
     pub running: bool,
     pub device_name: String,
+    pub device_name_auto: bool,
     pub port: u16,
     pub discovery: bool,
     pub id: String,
@@ -65,7 +66,7 @@ pub struct LanService {
     vault_path: String,
     identity: Identity,
     peers: Arc<Mutex<PeerStore>>,
-    discovery: Arc<Discovery>,
+    discovery: RwLock<Arc<Discovery>>,
     pairing: Arc<Mutex<Option<PairingOffer>>>,
     attempts: Arc<Mutex<HashMap<IpAddr, AttemptWindow>>>,
     running: AtomicBool,
@@ -97,7 +98,7 @@ impl LanService {
             vault_path,
             identity,
             peers: Arc::new(Mutex::new(peers)),
-            discovery,
+            discovery: RwLock::new(discovery),
             pairing: Arc::new(Mutex::new(None)),
             attempts: Arc::new(Mutex::new(HashMap::new())),
             running: AtomicBool::new(false),
@@ -165,6 +166,13 @@ impl LanService {
             enabled,
             running: self.running.load(Ordering::Relaxed),
             device_name,
+            device_name_auto: current.lan.device_name.is_none()
+                || current
+                    .lan
+                    .device_name
+                    .as_deref()
+                    .map(|name| name.trim().is_empty())
+                    .unwrap_or(true),
             port: self.port,
             discovery: self.discovery_enabled,
             id: self.identity.id(),
@@ -187,7 +195,9 @@ impl LanService {
         let paired_ids: std::collections::HashSet<_> =
             paired.iter().map(|p| p.id.as_str()).collect();
         self.discovery
-            .list()
+            .read()
+            .map(|discovery| discovery.list())
+            .unwrap_or_default()
             .into_iter()
             .filter(|peer| !paired_ids.contains(peer.id.as_str()))
             .collect()
@@ -199,7 +209,59 @@ impl LanService {
         port: u16,
         name: &str,
     ) -> Result<DiscoveredPeer, LanError> {
-        self.discovery.add_manual(host, port, name)
+        self.discovery
+            .read()
+            .map_err(|_| LanError::Discovery("discovery lock poisoned".into()))?
+            .add_manual(host, port, name)
+    }
+
+    /// Rebuild the mDNS browser/advertisement. Useful after Wi-Fi changes or
+    /// when a long-lived browser misses peer announcements.
+    pub fn refresh_discovery(&self) -> Result<(), LanError> {
+        let config = self.current_config();
+        let name = config.lan.device_name();
+        let fresh = Arc::new(Discovery::start(
+            &self.identity,
+            &name,
+            self.port,
+            config.lan.enabled && self.discovery_enabled,
+        )?);
+        let mut guard = self
+            .discovery
+            .write()
+            .map_err(|_| LanError::Discovery("discovery lock poisoned".into()))?;
+        *guard = fresh;
+        Ok(())
+    }
+
+    /// Persist a custom device name and re-advertise it immediately.
+    pub fn rename_device(&self, name: &str) -> Result<String, LanError> {
+        let name = name.trim();
+        if name.is_empty() || name.chars().count() > 64 || name.chars().any(char::is_control) {
+            return Err(LanError::Config(
+                "device name must be 1-64 printable characters".into(),
+            ));
+        }
+        let mut config = self.current_config();
+        config.lan.device_name = Some(name.to_string());
+        let yaml = serde_norway::to_string(&config)
+            .map_err(|error| LanError::Config(format!("serialize config: {error}")))?;
+        if self.config_path.exists() {
+            let backup = self.config_path.with_extension(format!(
+                "yaml.bak.{}",
+                SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .map(|duration| duration.as_secs())
+                    .unwrap_or(0)
+            ));
+            let _ = std::fs::copy(&self.config_path, &backup);
+        }
+        write_private_atomic(&self.config_path, yaml.as_bytes())?;
+        if let Ok(mut guard) = self.config.write() {
+            *guard = config;
+        }
+        self.refresh_discovery()?;
+        Ok(name.to_string())
     }
 
     pub fn config_snapshot(&self) -> Option<Config> {
@@ -263,7 +325,9 @@ impl LanService {
         let psk = pairing_psk(code)?;
         let peer = self
             .discovery
-            .list()
+            .read()
+            .map(|discovery| discovery.list())
+            .unwrap_or_default()
             .into_iter()
             .find(|peer| peer.id == discovery_id)
             .ok_or_else(|| LanError::InvalidAddress("peer is no longer visible".into()))?;
@@ -295,7 +359,9 @@ impl LanService {
             .ok_or(LanError::NotPaired)?;
         let discovered = self
             .discovery
-            .list()
+            .read()
+            .map(|discovery| discovery.list())
+            .unwrap_or_default()
             .into_iter()
             .find(|candidate| candidate.id == peer_id);
         let host = peer
