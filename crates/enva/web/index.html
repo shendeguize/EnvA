@@ -740,6 +740,10 @@ code, .mono { font-family:var(--font-mono); }
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12h16"/><path d="M12 4v16"/><circle cx="12" cy="12" r="9"/></svg>
         Remote
       </button>
+      <button class="btn btn-outline" onclick="openLanModal()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.55a11 11 0 0 1 14 0"/><path d="M8.5 15.5a6 6 0 0 1 7 0"/><circle cx="12" cy="19" r="1"/></svg>
+        LAN
+      </button>
       <button class="btn btn-primary" id="btnAddSecret" onclick="openSecretModal()">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
         <span data-i18n="addSecret">Add Secret</span>
@@ -1000,6 +1004,73 @@ code, .mono { font-family:var(--font-mono); }
   </div>
 </div>
 
+
+<!-- ─── LAN Peers Modal ───────────────────────────────── -->
+<div class="modal-overlay" id="lanModal">
+  <div class="modal modal-wide">
+    <div class="modal-header">
+      <h3>Nearby Devices</h3>
+      <button class="modal-close" onclick="closeModal('lanModal')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="field-hint" id="lanStatus">Checking LAN status...</div>
+      <div id="lanPairBox" class="field-group" style="display:none">
+        <label>Pairing code</label>
+        <div class="mono" id="lanPairCode" style="font-size:20px;letter-spacing:1px;word-break:break-all"></div>
+        <div class="field-hint">Enter this code on the other device's nearby peer entry. It expires in two minutes.</div>
+      </div>
+      <div class="field-group" style="margin-top:12px">
+        <div class="selection-actions">
+          <div class="selection-action-buttons">
+            <button class="btn btn-outline" type="button" onclick="refreshLan()">Refresh</button>
+            <button class="btn btn-primary" type="button" onclick="startLanPairing()">Show Pairing Code</button>
+          </div>
+          <div class="selection-summary" id="lanPairSummary">Paired and nearby devices.</div>
+        </div>
+      </div>
+      <div class="field-group">
+        <label>Paired devices</label>
+        <div class="selection-list" id="lanPairedList" style="max-height:180px"></div>
+      </div>
+      <div class="field-group">
+        <label>Nearby devices</label>
+        <div class="selection-list" id="lanNearbyList" style="max-height:180px"></div>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <input type="text" id="lanPairCodeInput" placeholder="Paste the code shown on the other device" class="mono" style="flex:1">
+          <button class="btn btn-primary" type="button" onclick="acceptLanPairing()">Accept Code</button>
+        </div>
+        <div class="field-hint">Select a nearby device below, paste its code, then Accept Code.</div>
+      </div>
+      <div class="field-group">
+        <div class="selection-actions">
+          <div class="selection-action-buttons">
+            <button class="btn btn-outline" type="button" onclick="previewLanVault()">Preview Vault</button>
+            <button class="btn btn-success" type="button" onclick="applyLanVault(true)">Merge Remote</button>
+            <button class="btn btn-outline" type="button" onclick="applyLanVault(false)">Merge Local</button>
+          </div>
+          <div class="selection-summary" id="lanPreviewSummary">Select a paired device, then preview before syncing.</div>
+        </div>
+        <div id="lanPreview" class="field-hint" style="white-space:pre-wrap"></div>
+      </div>
+      <div class="field-group">
+        <div class="selection-actions">
+          <div class="selection-action-buttons">
+            <button class="btn btn-outline" type="button" onclick="previewLanConfig()">Preview Config</button>
+            <button class="btn btn-success" type="button" onclick="applyLanConfig(true)">Apply Remote Config</button>
+            <button class="btn btn-outline" type="button" onclick="applyLanConfig(false, true)">Push Local Config</button>
+          </div>
+          <div class="selection-summary" id="lanConfigSummary">Portable config only; machine paths and LAN identity stay local.</div>
+        </div>
+        <div id="lanConfigPreview" class="field-hint" style="white-space:pre-wrap"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('lanModal')">Close</button>
+    </div>
+  </div>
+</div>
 <!-- ─── Add App Modal ─────────────────────────────────── -->
 <div class="modal-overlay" id="addAppModal">
   <div class="modal" style="width:420px">
@@ -1059,7 +1130,7 @@ code, .mono { font-family:var(--font-mono); }
       </div>
       <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border);">
         <div style="font-size:13px;font-weight:600;color:var(--text-secondary);margin-bottom:8px;">Self Update</div>
-        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.1.3</div>
+        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.2.0</div>
         <button class="btn btn-outline btn-sm" onclick="checkForUpdates()">Check for Updates</button>
       </div>
     </div>
@@ -1317,7 +1388,7 @@ const SECRETS = {};
 const APPS = {};
 
 const SSH_HOSTS = {};
-let APP_VERSION = 'v2.1.3';
+let APP_VERSION = 'v2.2.0';
 
 let currentView = 'all';
 let revealedValues = new Set();
@@ -4145,6 +4216,191 @@ function downloadExport() {
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   toast(`Downloaded ${filename}.`);
+}
+
+
+/* ─── LAN peers ───────────────────────────────────────── */
+let LAN_PAIRED = [];
+let LAN_NEARBY = [];
+let LAN_SELECTED = null;
+let LAN_PREVIEW = null;
+
+async function openLanModal() {
+  openModal('lanModal');
+  await refreshLan();
+}
+
+async function refreshLan() {
+  const statusEl = document.getElementById('lanStatus');
+  try {
+    const data = await apiFetch('/lan/peers');
+    LAN_PAIRED = data.paired || [];
+    LAN_NEARBY = data.nearby || [];
+    const st = data.status || {};
+    statusEl.textContent = st.running
+      ? `Running as ${st.device_name} · ${st.paired_peers} paired · ${st.nearby_peers} nearby · port ${st.port}`
+      : `LAN is stopped. Start with "enva serve --lan" or enable lan.enabled in config.`;
+    renderLanPeers();
+  } catch (err) {
+    statusEl.textContent = err.message;
+  }
+}
+
+function renderLanPeers() {
+  const paired = document.getElementById('lanPairedList');
+  const nearby = document.getElementById('lanNearbyList');
+  paired.innerHTML = '';
+  nearby.innerHTML = '';
+  if (!LAN_PAIRED.length) {
+    paired.innerHTML = '<div class="field-hint">No paired devices.</div>';
+  }
+  for (const peer of LAN_PAIRED) {
+    const row = document.createElement('div');
+    row.className = 'selection-row' + (LAN_SELECTED === peer.id ? ' selected' : '');
+    row.innerHTML = `<div><div class="mono">${esc(peer.name)}</div><div class="selection-meta">${esc(peer.id)} · ${esc(peer.last_host || 'address unknown')}:${peer.last_port || ''}</div></div>`;
+    row.onclick = () => { LAN_SELECTED = peer.id; renderLanPeers(); };
+    paired.appendChild(row);
+  }
+  if (!LAN_NEARBY.length) {
+    nearby.innerHTML = '<div class="field-hint">No nearby devices. Make sure the other device runs the LAN service.</div>';
+  }
+  for (const peer of LAN_NEARBY) {
+    const row = document.createElement('div');
+    row.className = 'selection-row' + (LAN_SELECTED === peer.id ? ' selected' : '');
+    row.innerHTML = `<div><div class="mono">${esc(peer.name)}</div><div class="selection-meta">${esc(peer.host)}:${peer.port} · v${peer.protocol}</div></div>`;
+    row.onclick = () => { LAN_SELECTED = peer.id; renderLanPeers(); };
+    nearby.appendChild(row);
+  }
+  document.getElementById('lanPairSummary').textContent = LAN_SELECTED
+    ? `Selected: ${LAN_SELECTED}`
+    : 'Select a paired or nearby device.';
+}
+
+async function startLanPairing() {
+  try {
+    const code = await apiFetch('/lan/pair/start', { method: 'POST', body: '{}' });
+    document.getElementById('lanPairBox').style.display = 'block';
+    document.getElementById('lanPairCode').textContent = code.code;
+    document.getElementById('lanStatus').textContent = `Pairing code shown for ${code.device_name}; expires in ${code.expires_in}s.`;
+    setTimeout(refreshLan, 2500);
+    setTimeout(refreshLan, 6000);
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+}
+
+async function acceptLanPairing() {
+  if (!LAN_SELECTED) {
+    toast('Select a nearby device first.', 'error');
+    return;
+  }
+  const code = document.getElementById('lanPairCodeInput').value.trim();
+  if (!code) {
+    toast('Paste the pairing code.', 'error');
+    return;
+  }
+  try {
+    const result = await apiFetch('/lan/pair/accept', {
+      method: 'POST',
+      body: JSON.stringify({ peer_id: LAN_SELECTED, code })
+    });
+    toast(`Paired with ${result.peer.name}.`);
+    document.getElementById('lanPairCodeInput').value = '';
+    LAN_SELECTED = result.peer.id;
+    await refreshLan();
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+}
+
+async function previewLanVault() {
+  if (!LAN_SELECTED) {
+    toast('Select a paired device first.', 'error');
+    return;
+  }
+  try {
+    LAN_PREVIEW = await apiFetch('/lan/sync/preview', {
+      method: 'POST',
+      body: JSON.stringify({ peer_id: LAN_SELECTED })
+    });
+    const diff = LAN_PREVIEW.diff || {};
+    const count = status => (diff.secrets || []).filter(s => s.status === status).length + (diff.apps || []).filter(a => a.status === status).length;
+    document.getElementById('lanPreviewSummary').textContent =
+      `${LAN_PREVIEW.exists ? 'Vault found' : 'No remote vault'} · ` +
+      `${count('OnlyLocal')} local-only · ${count('OnlyRemote')} remote-only · ${count('Modified')} modified`;
+    document.getElementById('lanPreview').textContent = diff.has_conflicts
+      ? 'Conflicts exist. Merge Remote keeps the peer values; Merge Local keeps this device.'
+      : 'No conflicting values. Merge will add missing remote entries.';
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+}
+
+function buildLanResolutions(preferRemote) {
+  const diff = (LAN_PREVIEW && LAN_PREVIEW.diff) || {};
+  const resolutions = [];
+  const choice = preferRemote ? 'KeepRemote' : 'KeepLocal';
+  for (const item of diff.secrets || []) {
+    if (item.status === 'Modified') {
+      resolutions.push({ choice, target: { kind: 'secret', name: item.alias } });
+    }
+  }
+  for (const item of diff.apps || []) {
+    if (item.status === 'Modified') {
+      resolutions.push({ choice, target: { kind: 'app', name: item.name } });
+    }
+  }
+  return resolutions;
+}
+
+async function applyLanVault(preferRemote) {
+  if (!LAN_SELECTED) {
+    toast('Select a paired device first.', 'error');
+    return;
+  }
+  if (!LAN_PREVIEW) {
+    await previewLanVault();
+    if (!LAN_PREVIEW) return;
+  }
+  try {
+    const result = await apiFetch('/lan/sync/apply', {
+      method: 'POST',
+      body: JSON.stringify({
+        peer_id: LAN_SELECTED,
+        resolutions: buildLanResolutions(preferRemote),
+        overwrite: false,
+        push: false
+      })
+    });
+    toast(result.merged ? 'Vault merged.' : 'Vault updated.');
+    LAN_PREVIEW = null;
+    await refreshLan();
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+}
+
+
+async function previewLanConfig() {
+  if (!LAN_SELECTED) { toast('Select a paired device first.', 'error'); return; }
+  try {
+    const data = await apiFetch('/lan/config/preview', { method: 'POST', body: JSON.stringify({ peer_id: LAN_SELECTED }) });
+    const changes = data.changes || [];
+    document.getElementById('lanConfigSummary').textContent = changes.length ? `${changes.length} config change(s)` : 'Config already matches.';
+    document.getElementById('lanConfigPreview').textContent = changes.join('\n');
+  } catch (err) { toast(err.message, 'error'); }
+}
+
+async function applyLanConfig(applyRemote, pushLocal = false) {
+  if (!LAN_SELECTED) { toast('Select a paired device first.', 'error'); return; }
+  try {
+    await apiFetch('/lan/config/apply', {
+      method: 'POST',
+      body: JSON.stringify({ peer_id: LAN_SELECTED, apply: !!applyRemote, push: !!pushLocal })
+    });
+    toast(applyRemote ? 'Applied remote portable config.' : 'Pushed local portable config.');
+    await refreshLan();
+  } catch (err) { toast(err.message, 'error'); }
 }
 
 /* ─── Add / Edit / Delete App ─────────────────────────── */

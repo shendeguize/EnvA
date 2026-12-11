@@ -47,6 +47,22 @@ web:
   session_timeout: 1800
 
 # ---------------------------------------------------------------------------
+# lan — local-network discovery and peer sync (disabled by default)
+# ---------------------------------------------------------------------------
+lan:
+  # Explicit opt-in: opens a separate peer listener and advertises over mDNS.
+  enabled: false
+
+  # Name shown to nearby devices. Defaults to the hostname.
+  device_name: "my-laptop"
+
+  # Peer sync port. This is not the Web UI port.
+  port: 9018
+
+  # Browse/advertise with DNS-SD; set false when multicast is blocked.
+  discovery: true
+
+# ---------------------------------------------------------------------------
 # logging — diagnostics
 # ---------------------------------------------------------------------------
 logging:

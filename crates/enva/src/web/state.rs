@@ -13,6 +13,7 @@ use zeroize::Zeroizing;
 
 use super::auth::AuthManager;
 use super::error::ApiError;
+use crate::lan::LanService;
 use crate::paths;
 use crate::ssh_config::{self, SshConfigError, SshHostConfig};
 use crate::ssh_hosts::{self, ManagedSshHostsError};
@@ -192,6 +193,7 @@ pub struct AppState {
     managed_ssh_hosts_path: RwLock<String>,
     ssh_hosts: RwLock<Option<Vec<SshHostConfig>>>,
     remote_sync: Arc<dyn RemoteSyncExecutor>,
+    lan: RwLock<Option<Arc<LanService>>>,
     #[cfg(test)]
     reloads: std::sync::atomic::AtomicUsize,
 }
@@ -205,6 +207,16 @@ impl AppState {
             ssh_hosts::DEFAULT_MANAGED_SSH_HOSTS_PATH.to_string(),
             Arc::new(DefaultRemoteSyncExecutor),
         )
+    }
+
+    pub fn set_lan(&self, lan: Arc<LanService>) {
+        if let Ok(mut slot) = self.lan.write() {
+            *slot = Some(lan);
+        }
+    }
+
+    pub(crate) fn lan(&self) -> Option<Arc<LanService>> {
+        self.lan.read().ok().and_then(|slot| slot.clone())
     }
 
     pub(crate) fn new_with_options(
@@ -230,6 +242,7 @@ impl AppState {
             managed_ssh_hosts_path: RwLock::new(managed_ssh_hosts_path),
             ssh_hosts: RwLock::new(None),
             remote_sync,
+            lan: RwLock::new(None),
             #[cfg(test)]
             reloads: std::sync::atomic::AtomicUsize::new(0),
         })

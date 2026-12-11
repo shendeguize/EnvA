@@ -3,9 +3,13 @@
 use std::collections::BTreeMap;
 use std::fs::OpenOptions;
 use std::io::{Read, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
-use crate::cli::{Cli, Commands, VaultCommands};
+use crate::cli::{Cli, Commands, LanCommands, VaultCommands};
+use crate::config::{Config, ConfigLoader};
+use crate::lan::{LanService, SyncCommand, SyncResponse};
+use crate::vault::{ConflictResolution, DiffStatus, MergeTarget, VaultDiff, VaultStore};
 use crate::{config, inject, paths, sync, transfer, update, vault, web};
 
 pub(crate) type InjectedEnv = BTreeMap<String, String>;
@@ -358,6 +362,453 @@ fn run_update_command(
     Ok(())
 }
 
+fn lan_config_path(cli: &Cli) -> PathBuf {
+    cli.config.as_deref().map(PathBuf::from).unwrap_or_else(|| {
+        dirs::home_dir()
+            .unwrap_or_else(|| PathBuf::from("."))
+            .join(".enva")
+            .join("config.yaml")
+    })
+}
+
+fn lan_runtime(
+    cli: &Cli,
+    enable: bool,
+) -> Result<(Arc<LanService>, String, PathBuf), Box<dyn std::error::Error>> {
+    let mut cfg = ConfigLoader::load(cli.config.as_deref(), cli.env.as_deref());
+    if enable {
+        cfg.lan.enabled = true;
+    }
+    let vault_path = resolve_vault_path(cli)?;
+    let config_path = lan_config_path(cli);
+    let service = LanService::new(cfg, vault_path.clone(), config_path.clone())?;
+    Ok((service, vault_path, config_path))
+}
+
+fn run_lan_command(cli: &Cli, cmd: &LanCommands) -> Result<(), Box<dyn std::error::Error>> {
+    match cmd {
+        LanCommands::Status { json } => {
+            let (service, _, _) = lan_runtime(cli, false)?;
+            let status = service.status();
+            if *json {
+                println!("{}", serde_json::to_string_pretty(&status)?);
+            } else {
+                println!(
+                    "LAN sync: {}",
+                    if status.running { "running" } else { "stopped" }
+                );
+                println!("Enabled: {}", status.enabled);
+                println!("Device: {} ({})", status.device_name, status.id);
+                println!("Port: {}", status.port);
+                println!("mDNS discovery: {}", status.discovery);
+                println!("Paired peers: {}", status.paired_peers);
+                println!("Nearby peers: {}", status.nearby_peers);
+                if let Some(error) = status.error {
+                    println!("Error: {error}");
+                }
+            }
+        }
+        LanCommands::Discover { timeout, json } => {
+            let (service, _, _) = lan_runtime(cli, true)?;
+            std::thread::sleep(std::time::Duration::from_secs((*timeout).min(30)));
+            let peers = service.nearby();
+            if *json {
+                println!("{}", serde_json::to_string_pretty(&peers)?);
+            } else if peers.is_empty() {
+                println!("No nearby Enva peers found.");
+            } else {
+                println!("Nearby peers:");
+                for peer in peers {
+                    println!(
+                        "  {}  {}  {}:{}  protocol v{}",
+                        peer.id, peer.name, peer.host, peer.port, peer.protocol
+                    );
+                }
+            }
+        }
+        LanCommands::Peers { json } => {
+            let (service, _, _) = lan_runtime(cli, false)?;
+            let peers = service.peers();
+            if *json {
+                println!("{}", serde_json::to_string_pretty(&peers)?);
+            } else if peers.is_empty() {
+                println!("No paired LAN peers.");
+            } else {
+                for peer in peers {
+                    println!(
+                        "{}  {}  {}:{}  paired {}",
+                        peer.id,
+                        peer.name,
+                        peer.last_host.as_deref().unwrap_or("?"),
+                        peer.last_port.unwrap_or(0),
+                        peer.paired_at
+                    );
+                }
+            }
+        }
+        LanCommands::Pair { timeout } => {
+            let (service, _, _) = lan_runtime(cli, true)?;
+            run_async(async {
+                service.start(true).await?;
+                let before = service.peers().len();
+                let code = service.start_pairing()?;
+                println!("Pairing code: {}", code.code);
+                println!(
+                    "On the other device run: enva lan accept <this-device> --code {}",
+                    code.code
+                );
+                println!("Waiting up to {timeout}s for a peer...");
+                let deadline =
+                    tokio::time::Instant::now() + std::time::Duration::from_secs(*timeout);
+                loop {
+                    if service.peers().len() > before {
+                        if let Some(peer) = service.peers().into_iter().last() {
+                            println!("Paired with {} ({})", peer.name, peer.id);
+                        }
+                        return Ok::<(), Box<dyn std::error::Error>>(());
+                    }
+                    if tokio::time::Instant::now() >= deadline {
+                        return Err("pairing timed out".into());
+                    }
+                    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+                }
+            })??;
+        }
+        LanCommands::Accept { peer, code } => {
+            let (service, _, _) = lan_runtime(cli, true)?;
+            let id = resolve_discovered_peer(&service, peer)?;
+            let record = run_async(service.accept_pairing(&id, code))??;
+            println!("Paired with {} ({})", record.name, record.id);
+        }
+        LanCommands::Unpair { peer } => {
+            let (service, _, _) = lan_runtime(cli, false)?;
+            if service.unpair(peer)? {
+                println!("Unpaired {peer}.");
+            } else {
+                return Err(format!("unknown paired peer: {peer}").into());
+            }
+        }
+        LanCommands::Sync {
+            peer,
+            scope,
+            merge,
+            overwrite,
+            prefer_local,
+            prefer_remote,
+            push,
+            apply,
+        } => {
+            let (service, vault_path, _) = lan_runtime(cli, true)?;
+            let record = service
+                .peers()
+                .into_iter()
+                .find(|candidate| candidate.id == *peer || candidate.name == *peer)
+                .ok_or_else(|| format!("unknown paired peer: {peer}"))?;
+            if *prefer_local && *prefer_remote {
+                return Err("--prefer-local and --prefer-remote are mutually exclusive".into());
+            }
+            match scope.as_str() {
+                "vault" => run_async(lan_sync_vault(
+                    &service,
+                    cli,
+                    &vault_path,
+                    &record.id,
+                    VaultSyncOptions {
+                        merge: *merge,
+                        overwrite: *overwrite,
+                        prefer_remote: *prefer_remote,
+                        push: *push,
+                    },
+                ))??,
+                "config" => run_async(lan_sync_config(&service, cli, &record.id, *apply, *push))??,
+                "all" => {
+                    run_async(lan_sync_vault(
+                        &service,
+                        cli,
+                        &vault_path,
+                        &record.id,
+                        VaultSyncOptions {
+                            merge: *merge,
+                            overwrite: *overwrite,
+                            prefer_remote: *prefer_remote,
+                            push: *push,
+                        },
+                    ))??;
+                    run_async(lan_sync_config(&service, cli, &record.id, *apply, *push))??;
+                }
+                other => {
+                    return Err(
+                        format!("unknown sync scope '{other}'; use vault, config, or all").into(),
+                    )
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn parse_host_port(raw: &str) -> Result<(String, u16), Box<dyn std::error::Error>> {
+    let (host, port) = raw
+        .rsplit_once(':')
+        .ok_or_else(|| "expected host:port".to_string())?;
+    let port: u16 = port.parse().map_err(|_| "invalid port")?;
+    if host.trim().is_empty() {
+        return Err("empty host".into());
+    }
+    Ok((host.trim().to_string(), port))
+}
+
+fn resolve_discovered_peer(
+    service: &LanService,
+    query: &str,
+) -> Result<String, Box<dyn std::error::Error>> {
+    if query.contains(':') {
+        let (host, port) = parse_host_port(query)?;
+        return Ok(service.add_manual(&host, port, query)?.id);
+    }
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    loop {
+        if let Some(peer) = service
+            .nearby()
+            .into_iter()
+            .find(|peer| peer.id == query || peer.name == query)
+        {
+            return Ok(peer.id);
+        }
+        if std::time::Instant::now() >= deadline {
+            return Err(format!("peer not found: {query}").into());
+        }
+        std::thread::sleep(std::time::Duration::from_millis(500));
+    }
+}
+
+fn print_vault_diff(diff: &VaultDiff) {
+    let mut only_local = 0;
+    let mut only_remote = 0;
+    let mut modified = 0;
+    for item in &diff.secrets {
+        match item.status {
+            DiffStatus::OnlyLocal => only_local += 1,
+            DiffStatus::OnlyRemote => only_remote += 1,
+            DiffStatus::Modified => modified += 1,
+        }
+    }
+    for item in &diff.apps {
+        match item.status {
+            DiffStatus::OnlyLocal => only_local += 1,
+            DiffStatus::OnlyRemote => only_remote += 1,
+            DiffStatus::Modified => modified += 1,
+        }
+    }
+    println!("Vault diff: {only_local} local-only, {only_remote} remote-only, {modified} modified");
+    if diff.has_conflicts && !diff.secrets.is_empty() {
+        for item in diff
+            .secrets
+            .iter()
+            .filter(|item| item.status == DiffStatus::Modified)
+        {
+            println!(
+                "  modified secret: {} (local {}, remote {})",
+                item.alias,
+                item.local_updated_at.as_deref().unwrap_or("?"),
+                item.remote_updated_at.as_deref().unwrap_or("?")
+            );
+        }
+    }
+}
+
+fn vault_resolutions(diff: &VaultDiff, prefer_remote: bool) -> Vec<ConflictResolution> {
+    let mut resolutions = Vec::new();
+    for item in diff
+        .secrets
+        .iter()
+        .filter(|item| item.status == DiffStatus::Modified)
+    {
+        let target = MergeTarget::secret(item.alias.clone());
+        resolutions.push(if prefer_remote {
+            ConflictResolution::KeepRemote { target }
+        } else {
+            ConflictResolution::KeepLocal { target }
+        });
+    }
+    for item in diff
+        .apps
+        .iter()
+        .filter(|item| item.status == DiffStatus::Modified)
+    {
+        let target = MergeTarget::app(item.name.clone());
+        resolutions.push(if prefer_remote {
+            ConflictResolution::KeepRemote { target }
+        } else {
+            ConflictResolution::KeepLocal { target }
+        });
+    }
+    resolutions
+}
+
+#[derive(Debug, Clone, Copy)]
+struct VaultSyncOptions {
+    merge: bool,
+    overwrite: bool,
+    prefer_remote: bool,
+    push: bool,
+}
+
+async fn lan_sync_vault(
+    service: &LanService,
+    cli: &Cli,
+    vault_path: &str,
+    peer_id: &str,
+    options: VaultSyncOptions,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let VaultSyncOptions {
+        merge,
+        overwrite,
+        prefer_remote,
+        push,
+    } = options;
+    let info = match service.sync_with(peer_id, SyncCommand::VaultInfo).await? {
+        SyncResponse::VaultInfo {
+            exists,
+            size,
+            sha256,
+        } => (exists, size, sha256),
+        other => return Err(format!("unexpected vault info response: {other:?}").into()),
+    };
+    if !info.0 {
+        if push && Path::new(vault_path).exists() {
+            let bytes = std::fs::read(vault_path)?;
+            service
+                .sync_with(
+                    peer_id,
+                    SyncCommand::PutVault {
+                        expected_sha256: None,
+                        bytes,
+                    },
+                )
+                .await?;
+            println!("Pushed local vault to {peer_id} (remote had no vault).");
+            return Ok(());
+        }
+        return Err("remote has no vault; use --push to create it".into());
+    }
+    if !merge && !overwrite {
+        println!(
+            "Remote vault: {} ({} bytes, sha256 {})",
+            peer_id,
+            info.1,
+            info.2.as_deref().unwrap_or("?")
+        );
+        println!("Preview copied; rerun with --merge or --overwrite to apply.");
+        return Ok(());
+    }
+    let password = get_password(cli)?;
+    let bytes = match service.sync_with(peer_id, SyncCommand::GetVault).await? {
+        SyncResponse::Vault { bytes, sha256 } => {
+            if info.2.as_deref() != Some(sha256.as_str()) {
+                return Err("remote vault changed while reading; retry".into());
+            }
+            bytes
+        }
+        other => return Err(format!("unexpected vault response: {other:?}").into()),
+    };
+    let remote = VaultStore::load_from_bytes(&bytes, &password)?;
+    if overwrite {
+        write_vault_file(vault_path, &bytes)?;
+        println!("Replaced local vault with remote vault from {peer_id}.");
+        return Ok(());
+    }
+    let mut local = VaultStore::load(vault_path, &password)?;
+    let diff = local.diff(&remote);
+    print_vault_diff(&diff);
+    if diff.has_conflicts {
+        if !prefer_remote {
+            // Keep local is an explicit choice too; the flag is only required
+            // for remote because it is the destructive direction.
+            println!("Conflicts default to local; use --prefer-remote to keep remote values.");
+        }
+        let resolutions = vault_resolutions(&diff, prefer_remote);
+        local.merge_from(&remote, &resolutions, None, None)?;
+        local.save()?;
+    } else {
+        let resolutions = vault_resolutions(&diff, prefer_remote);
+        local.merge_from(&remote, &resolutions, None, None)?;
+        local.save()?;
+    }
+    println!("Merged remote vault into {vault_path}.");
+    if push {
+        let merged = std::fs::read(vault_path)?;
+        service
+            .sync_with(
+                peer_id,
+                SyncCommand::PutVault {
+                    expected_sha256: info.2.clone(),
+                    bytes: merged,
+                },
+            )
+            .await?;
+        println!("Pushed merged vault to {peer_id}.");
+    }
+    Ok(())
+}
+
+async fn lan_sync_config(
+    service: &LanService,
+    cli: &Cli,
+    peer_id: &str,
+    apply: bool,
+    push: bool,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let remote = match service.sync_with(peer_id, SyncCommand::ConfigGet).await? {
+        SyncResponse::Config(config) => config,
+        other => return Err(format!("unexpected config response: {other:?}").into()),
+    };
+    let local = ConfigLoader::load(cli.config.as_deref(), cli.env.as_deref());
+    let changes = remote.diff(&local);
+    if changes.is_empty() {
+        println!("Config already matches {peer_id}.");
+    } else {
+        println!("Config changes from {peer_id}:");
+        for change in changes {
+            println!("  {change}");
+        }
+    }
+    if apply {
+        service.apply_config_local(remote)?;
+        println!("Applied portable config. Previous file was backed up beside config.yaml.");
+    }
+    if push {
+        let current = ConfigLoader::load(cli.config.as_deref(), cli.env.as_deref());
+        let portable = crate::lan::PortableConfig::from_config(&current);
+        service
+            .sync_with(peer_id, SyncCommand::ConfigPut(portable))
+            .await?;
+        println!("Pushed local portable config to {peer_id}.");
+    }
+    if !apply && !push {
+        println!("Config preview only; use --apply and/or --push to change anything.");
+    }
+    Ok(())
+}
+
+fn write_vault_file(path: &str, content: &[u8]) -> Result<(), Box<dyn std::error::Error>> {
+    let path = Path::new(path);
+    let parent = path.parent().unwrap_or_else(|| Path::new("."));
+    std::fs::create_dir_all(parent)?;
+    let mut temp = tempfile::NamedTempFile::new_in(parent)?;
+    temp.write_all(content)?;
+    temp.flush()?;
+    temp.as_file().sync_all()?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        temp.as_file()
+            .set_permissions(std::fs::Permissions::from_mode(0o600))?;
+    }
+    temp.persist(path).map_err(|error| error.error)?;
+    Ok(())
+}
+
 fn last_port_path() -> Option<std::path::PathBuf> {
     dirs::home_dir().map(|h| h.join(".enva").join("last_port"))
 }
@@ -387,20 +838,23 @@ pub fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
         None => {
             let cfg = config::ConfigLoader::load(cli.config.as_deref(), cli.env.as_deref());
             let port = read_last_port().unwrap_or(cfg.web.port);
-            run_serve(&cli, &cfg.web.host, port, true, cfg.web.session_timeout)
+            let host = cfg.web.host.clone();
+            run_serve(&cli, cfg, &host, port, true, false)
         }
         Some(Commands::Update {
             version,
             force,
             check,
         }) => run_update_command(&cli, version.as_deref(), *force, *check),
+        Some(Commands::Lan { cmd }) => run_lan_command(&cli, cmd),
         Some(Commands::Serve {
             port,
             host,
             no_open,
+            lan,
         }) => {
             let cfg = config::ConfigLoader::load(cli.config.as_deref(), cli.env.as_deref());
-            run_serve(&cli, host, *port, !no_open, cfg.web.session_timeout)
+            run_serve(&cli, cfg, host, *port, !no_open, *lan)
         }
         Some(Commands::Vault { cmd }) => run_vault_command(&cli, cmd),
         Some(Commands::External(args)) => run_app(&cli, args),
@@ -409,11 +863,15 @@ pub fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
 
 fn run_serve(
     cli: &Cli,
+    mut cfg: Config,
     host: &str,
     port: u16,
     open_browser: bool,
-    session_timeout: u64,
+    force_lan: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    if force_lan {
+        cfg.lan.enabled = true;
+    }
     let vp = resolve_vault_path(cli)?;
     tracing::debug!(host, port, vault_path = %vp, "starting web server");
     save_last_port(port);
@@ -426,7 +884,7 @@ fn run_serve(
             tracing::warn!("failed to open browser: {e}");
         }
     }
-    run_async(web::serve(&vp, host, port, session_timeout))??;
+    run_async(web::serve(&vp, host, port, cfg.clone(), force_lan))??;
     Ok(())
 }
 

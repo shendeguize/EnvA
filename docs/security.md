@@ -122,3 +122,23 @@ These are deliberate boundaries, not bugs:
    external dependencies of the delivery path; supply-chain compromises are
    mitigated by checksum verification, digest verification in `enva update`, and
    CI dependency policy (`cargo deny`), not eliminated.
+
+
+## LAN discovery and peer sync
+
+LAN sync is off by default (`lan.enabled: false`) and uses a separate TCP
+listener; it does not expose the loopback Web UI or its JWT API. Discovery is
+optional mDNS (`_enva._tcp.local.`) and advertises only device name, protocol
+version, port, and a public-key fingerprint.
+
+Pairing uses a 128-bit, single-use code valid for two minutes, rate-limited by
+client address. The code is a Noise PSK for `Noise_XXpsk3`, after which both
+static X25519 keys are pinned in `~/.enva/peers.json` (mode `0600`). Later syncs
+use Noise `XX` and reject a changed peer key. The LAN listener accepts only
+private/link-local source addresses and caps encrypted frames at 64 MiB.
+
+Vault sync transfers only the already-encrypted vault file; the local password
+decrypts it in memory for diff/merge. Secret values are not included in preview
+responses. Config sync exchanges only portable, non-secret keys and writes a
+timestamped `config.yaml.bak.*` before applying. Do not port-forward the LAN
+port to the internet; a paired device is trusted to read and update the vault.

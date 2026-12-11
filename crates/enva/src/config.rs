@@ -14,27 +14,28 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::paths;
 use crate::vault::KdfParams;
 
 /// Fully resolved configuration.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
 pub struct Config {
     pub vault_path: Option<String>,
     pub defaults: Defaults,
     pub web: WebConfig,
     pub logging: LoggingConfig,
+    pub lan: LanConfig,
     pub apps: BTreeMap<String, AppConfig>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
 pub struct Defaults {
     pub kdf: KdfConfig,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
 pub struct KdfConfig {
     pub algorithm: String,
     pub memory_cost: u32,
@@ -86,7 +87,7 @@ impl KdfConfig {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
 pub struct WebConfig {
     pub host: String,
     pub port: u16,
@@ -103,7 +104,7 @@ impl Default for WebConfig {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
 pub struct LoggingConfig {
     pub level: String,
 }
@@ -116,7 +117,45 @@ impl Default for LoggingConfig {
     }
 }
 
-#[derive(Debug, Clone, Default)]
+/// LAN discovery and peer-sync settings. Disabled by default: enabling this
+/// opens a separate peer listener and advertises the device over mDNS.
+#[derive(Debug, Clone, Serialize)]
+pub struct LanConfig {
+    pub enabled: bool,
+    pub device_name: Option<String>,
+    pub port: u16,
+    pub discovery: bool,
+}
+
+impl Default for LanConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            device_name: None,
+            port: 9018,
+            discovery: true,
+        }
+    }
+}
+
+impl LanConfig {
+    pub fn device_name(&self) -> String {
+        self.device_name
+            .as_deref()
+            .map(str::trim)
+            .filter(|name| !name.is_empty())
+            .map(str::to_owned)
+            .unwrap_or_else(|| {
+                hostname::get()
+                    .ok()
+                    .and_then(|name| name.into_string().ok())
+                    .filter(|name| !name.trim().is_empty())
+                    .unwrap_or_else(|| "enva".to_string())
+            })
+    }
+}
+
+#[derive(Debug, Clone, Default, Serialize)]
 pub struct AppConfig {
     pub description: String,
     pub app_path: String,
@@ -132,6 +171,7 @@ impl Default for Config {
             },
             web: WebConfig::default(),
             logging: LoggingConfig::default(),
+            lan: LanConfig::default(),
             apps: BTreeMap::new(),
         }
     }
@@ -145,6 +185,7 @@ struct ConfigLayer {
     defaults: Option<DefaultsLayer>,
     web: Option<WebLayer>,
     logging: Option<LoggingLayer>,
+    lan: Option<LanLayer>,
     apps: Option<BTreeMap<String, AppLayer>>,
 }
 
@@ -175,6 +216,15 @@ struct WebLayer {
 #[serde(default)]
 struct LoggingLayer {
     level: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+struct LanLayer {
+    enabled: Option<bool>,
+    device_name: Option<String>,
+    port: Option<u16>,
+    discovery: Option<bool>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -223,6 +273,21 @@ impl Config {
         if let Some(logging) = layer.logging {
             if let Some(value) = logging.level.filter(|value| !value.trim().is_empty()) {
                 self.logging.level = value;
+            }
+        }
+
+        if let Some(lan) = layer.lan {
+            if let Some(value) = lan.enabled {
+                self.lan.enabled = value;
+            }
+            if let Some(value) = lan.device_name.filter(|value| !value.trim().is_empty()) {
+                self.lan.device_name = Some(value);
+            }
+            if let Some(value) = lan.port {
+                self.lan.port = value;
+            }
+            if let Some(value) = lan.discovery {
+                self.lan.discovery = value;
             }
         }
 

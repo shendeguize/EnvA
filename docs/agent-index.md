@@ -15,11 +15,12 @@ Short machine-readable orientation. The linked documents are authoritative.
 ```text
 enva [APP] [ARGS...]                 launch an app with injected env
 enva --cmd "<command>" APP           inject env and run a shell command
-enva serve [--host H] [-p N]         start the web UI
+enva serve [--host H] [-p N] [--lan] start the web UI (optional LAN listener)
 enva vault init|set|edit|get|list|delete
 enva vault assign|unassign|export|import   (export -o FILE writes plaintext)
 enva vault deploy|sync-from|self-test
-enva update [--version TAG] [--force]
+enva update [--version TAG] [--force] [--check]
+enva lan status|discover|peers|pair|accept|unpair|sync
 ```
 
 Full command syntax, global flags, and exit codes: [cli.md](cli.md).
@@ -35,5 +36,6 @@ endpoints. Endpoint list and payloads: [api.md](api.md).
 - Configuration keys: [configuration.md](configuration.md)
 - Install/update/assets: [deployment.md](deployment.md)
 - Release process: [releasing.md](releasing.md)
+- LAN discovery/pairing/sync: [lan-sync.md](lan-sync.md)
 - Security model: [security.md](security.md)
 - Gates and CI: [verification.md](verification.md)

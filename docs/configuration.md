@@ -57,6 +57,21 @@ stored in their own `_meta.kdf`.
 | `web.port` | integer | `8080` | Default bind port. Bare `enva` prefers the last used port (`~/.enva/last_port`); `serve --port` always wins |
 | `web.session_timeout` | integer (seconds) | `1800` | Idle web session lifetime; expired sessions must sign in again (which re-derives the key) |
 
+### `lan`
+
+LAN discovery and peer sync are disabled by default. The Web UI stays on
+`web.host`; the LAN listener uses its own port.
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `lan.enabled` | bool | `false` | Enable the LAN listener and mDNS advertisement |
+| `lan.device_name` | string | hostname | Name shown to nearby devices |
+| `lan.port` | integer | `9018` | TCP port for paired peer sync |
+| `lan.discovery` | bool | `true` | Advertise/browse via `_enva._tcp.local.`; set false for manual addresses |
+
+LAN sync requires a one-time pairing code and pinned device keys. See
+[lan-sync.md](lan-sync.md).
+
 ### `logging`
 
 | Key | Type | Default | Description |
@@ -129,6 +144,12 @@ web:
   host: "127.0.0.1"
   port: 8080
   session_timeout: 1800
+
+lan:
+  enabled: false
+  device_name: "macbook"
+  port: 9018
+  discovery: true
 
 logging:
   level: "warn"

@@ -31,6 +31,7 @@ crates/
     │   ├── paths.rs            # ~ and relative path resolution
     │   ├── transfer.rs         # env/json/enva-json/yaml import & export
     │   ├── sync.rs             # SSH deploy / download of vault files
+    │   ├── lan/                # mDNS discovery, Noise pairing, LAN vault/config sync
     │   ├── ssh_config.rs       # ~/.ssh/config parser
     │   ├── ssh_hosts.rs        # web-managed SSH host list
     │   ├── update.rs           # GitHub Releases self-update (incl. Windows replace)
@@ -185,3 +186,17 @@ request; nothing is persisted by the server.
 
 See [api.md](api.md) for endpoints and [security.md](security.md) for the threat
 model and known limitations.
+
+
+## LAN peer sync
+
+`lan/` adds a separate peer path that never exposes the Web UI:
+
+- `discovery.rs` advertises `_enva._tcp.local.` and resolves nearby peers.
+- `transport.rs` frames Noise handshakes and encrypted request/response
+  payloads; pairing uses `XXpsk3`, sync uses pinned `XX`.
+- `service.rs` owns the LAN listener, pairing offers, peer store, vault bytes,
+  and portable config apply.
+- `config_sync.rs` defines the non-secret portable config subset.
+- Web routes under `/api/lan/*` expose status, pairing, vault preview/merge, and
+  config preview/apply to the already-authenticated loopback UI.

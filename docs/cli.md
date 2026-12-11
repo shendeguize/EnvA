@@ -11,6 +11,8 @@ enva <APP> [ARGS...]              # launch apps.<APP>.app_path with injected env
 enva --cmd "<command>" <APP>      # inject env and run a shell command
 enva serve [--host H] [--port N] [--no-open]
 enva update [--version <tag>] [--force] [--check]
+enva serve [--lan]
+enva lan status|discover|peers|pair|accept|unpair|sync
 enva vault <subcommand> ...
 ```
 
@@ -69,6 +71,26 @@ Supported self-update platforms: Linux x86_64/aarch64, macOS x86_64/aarch64,
 Windows x86_64/aarch64 (the Windows asset is the `.exe`). npm-managed binaries
 print a warning pointing at `npm update -g @shendeguize/enva` unless `--force`
 is used.
+
+### `enva lan`
+
+Named local-network peer operations. See [lan-sync.md](lan-sync.md) for the
+pairing workflow.
+
+```bash
+enva lan status [--json]
+enva lan discover [--timeout 5] [--json]
+enva lan peers [--json]
+enva lan pair [--timeout 120]
+enva lan accept <peer-id|host:port> --code <CODE>
+enva lan unpair <peer-id>
+enva lan sync <peer-id> --scope vault|config|all [--merge|--overwrite]   [--prefer-local|--prefer-remote] [--push] [--apply]
+```
+
+All sync commands preview by default. Vault changes require `--merge` or
+`--overwrite`; config changes require `--apply` or `--push`. `--push` writes the
+result back to the paired peer after a successful local change. Vault sync
+requires the same vault password on both devices.
 
 ### `enva vault <subcommand>`
 

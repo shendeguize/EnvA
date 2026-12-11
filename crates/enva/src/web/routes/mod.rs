@@ -5,6 +5,7 @@
 //! perform their own token checks.
 
 pub(super) mod apps;
+pub(super) mod lan;
 pub(super) mod secrets;
 pub(super) mod session;
 pub(super) mod ssh;
@@ -33,6 +34,16 @@ pub(super) fn api_router(state: Arc<AppState>) -> Router {
         .route("/session/settings", put(session::update_session_settings))
         .route("/update/check", get(update::check_for_updates))
         .route("/update/apply", post(update::apply_update))
+        .route("/lan/status", get(lan::status))
+        .route("/lan/peers", get(lan::peers))
+        .route("/lan/peers/manual", post(lan::add_manual))
+        .route("/lan/peers/{peer_id}", axum::routing::delete(lan::unpair))
+        .route("/lan/pair/start", post(lan::pair_start))
+        .route("/lan/pair/accept", post(lan::pair_accept))
+        .route("/lan/sync/preview", post(lan::sync_preview))
+        .route("/lan/sync/apply", post(lan::sync_apply))
+        .route("/lan/config/preview", post(lan::config_preview))
+        .route("/lan/config/apply", post(lan::config_apply))
         .route(
             "/ssh/hosts",
             get(ssh::list_ssh_hosts).post(ssh::create_ssh_host),
