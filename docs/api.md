@@ -241,6 +241,23 @@ SSH errors use the same `{"error":"…"}` shape (`502` for SSH transport errors,
   binary. Supported platforms: Linux x86_64/aarch64, macOS x86_64/aarch64,
   Windows x86_64/aarch64; an unknown platform returns `422`.
 
+### LAN peers
+
+All LAN routes require a normal Web session. The peer socket itself is a
+separate Noise-authenticated TCP listener and is not this HTTP API.
+
+| Method | Route | Body / purpose |
+|---|---|---|
+| GET | `/api/lan/status` | Listener/discovery status |
+| GET | `/api/lan/peers` | `{status, paired, nearby}` |
+| POST | `/api/lan/pair/start` | Show a two-minute pairing code |
+| POST | `/api/lan/pair/accept` | `{peer_id, code}` |
+| POST | `/api/lan/sync/preview` | `{peer_id}` vault diff (no values) |
+| POST | `/api/lan/sync/apply` | `{peer_id, resolutions, overwrite, push}` |
+| POST | `/api/lan/config/preview` | `{peer_id}` portable config diff |
+| POST | `/api/lan/config/apply` | `{peer_id, apply, push}` |
+| DELETE | `/api/lan/peers/{peer_id}` | Remove a paired peer |
+
 ### Miscellaneous
 
 - `GET /api/version` → `{"version":"v<CARGO_PKG_VERSION>"}`.

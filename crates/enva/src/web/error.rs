@@ -8,6 +8,7 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 
+use crate::lan::LanError;
 use crate::ssh_config::SshConfigError;
 use crate::ssh_hosts::ManagedSshHostsError;
 use crate::sync::SyncError;
@@ -73,6 +74,25 @@ impl IntoResponse for ApiError {
 impl std::fmt::Display for ApiError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(formatter, "{}: {}", self.status, self.message)
+    }
+}
+
+impl From<LanError> for ApiError {
+    fn from(error: LanError) -> Self {
+        let status = match &error {
+            LanError::Disabled | LanError::NotRunning => StatusCode::BAD_REQUEST,
+            LanError::InvalidAddress(_) | LanError::InvalidPairingCode => StatusCode::BAD_REQUEST,
+            LanError::PairingExpired => StatusCode::GONE,
+            LanError::PairingRateLimited => StatusCode::TOO_MANY_REQUESTS,
+            LanError::NotPaired | LanError::PeerIdentityChanged => StatusCode::FORBIDDEN,
+            LanError::ProtocolMismatch { .. } => StatusCode::CONFLICT,
+            LanError::Io(_) | LanError::Transport(_) => StatusCode::BAD_GATEWAY,
+            LanError::Sync(_) | LanError::Config(_) => StatusCode::UNPROCESSABLE_ENTITY,
+            LanError::Json(_) | LanError::Discovery(_) | LanError::KeyStore(_) => {
+                StatusCode::INTERNAL_SERVER_ERROR
+            }
+        };
+        Self::new(status, error.to_string())
     }
 }
 

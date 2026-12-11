@@ -68,6 +68,7 @@ separate frontend server is required.
 | Web API | HTTP endpoints, Bearer JWT auth, rate limiting, error shape | [api.md](api.md) |
 | Configuration | Config layers, supported keys, environment variables | [configuration.md](configuration.md) |
 | Deployment | Six release assets, installers, SHA256SUMS, self-update, CI matrix | [deployment.md](deployment.md) |
+| LAN sync | mDNS discovery, one-time pairing, encrypted vault and portable config sync | [lan-sync.md](lan-sync.md) |
 | Releasing | Tag-driven release runbook, dry run, npm publishing, recovery | [releasing.md](releasing.md) |
 | Performance | Benchmark methodology and baseline/final tables | [performance.md](performance.md) |
 | Verification | Required gates, CI matrix, and last recorded results | [verification.md](verification.md) |

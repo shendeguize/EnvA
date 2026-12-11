@@ -56,6 +56,76 @@ pub struct Cli {
 }
 
 #[derive(Debug, Subcommand)]
+pub enum LanCommands {
+    /// Show LAN discovery/pairing state
+    Status {
+        /// Output JSON instead of human-readable text
+        #[arg(long)]
+        json: bool,
+    },
+    /// Browse for nearby Enva peers
+    Discover {
+        /// How long to listen, in seconds
+        #[arg(long, default_value_t = 5)]
+        timeout: u64,
+        /// Output JSON
+        #[arg(long)]
+        json: bool,
+    },
+    /// Show paired peers
+    Peers {
+        /// Output JSON
+        #[arg(long)]
+        json: bool,
+    },
+    /// Start a pairing session and print its one-time code
+    Pair {
+        /// Seconds to wait for the other device
+        #[arg(long, default_value_t = 120)]
+        timeout: u64,
+    },
+    /// Accept a pairing code shown on another device
+    Accept {
+        /// Peer id, name, or host:port
+        peer: String,
+        /// One-time code shown on the other device
+        #[arg(long)]
+        code: String,
+    },
+    /// Remove a paired peer
+    Unpair {
+        /// Peer id
+        peer: String,
+    },
+    /// Preview or apply vault/config sync with a paired peer
+    Sync {
+        /// Peer id or name
+        peer: String,
+        /// vault, config, or all
+        #[arg(long, default_value = "vault")]
+        scope: String,
+        /// Merge remote vault into local (required to apply vault changes)
+        #[arg(long)]
+        merge: bool,
+        /// Replace local vault with the remote vault
+        #[arg(long, conflicts_with = "merge")]
+        overwrite: bool,
+        /// Keep local values for vault conflicts
+        #[arg(long, requires = "merge")]
+        prefer_local: bool,
+        /// Keep remote values for vault conflicts
+        #[arg(long, requires = "merge", conflicts_with = "prefer_local")]
+        prefer_remote: bool,
+        /// Push the resulting local vault/config back to the peer
+        #[arg(long)]
+        push: bool,
+        /// Apply config changes (config scope)
+        #[arg(long)]
+        apply: bool,
+    },
+}
+
+#[derive(Debug, Subcommand)]
 pub enum Commands {
     /// Vault management operations (init, set, get, list, delete, assign, etc.)
     Vault {
@@ -74,6 +144,11 @@ pub enum Commands {
         #[arg(long)]
         check: bool,
     },
+    /// Discover, pair with, and sync peers on the local network
+    Lan {
+        #[command(subcommand)]
+        cmd: LanCommands,
+    },
     /// Start the web configuration UI
     Serve {
         /// Port to listen on
@@ -85,6 +160,9 @@ pub enum Commands {
         /// Do not open the browser automatically
         #[arg(long)]
         no_open: bool,
+        /// Enable LAN discovery and peer sync for this run
+        #[arg(long)]
+        lan: bool,
     },
     #[command(external_subcommand)]
     External(Vec<String>),
@@ -273,10 +351,12 @@ mod tests {
                 port,
                 host,
                 no_open,
+                lan,
             }) => {
                 assert_eq!(*port, 9091);
                 assert_eq!(host, "127.0.0.1");
                 assert!(!no_open);
+                assert!(!*lan);
             }
             other => panic!("unexpected command: {other:?}"),
         }
@@ -290,10 +370,12 @@ mod tests {
                 port,
                 host,
                 no_open,
+                lan,
             }) => {
                 assert_eq!(*port, 8080);
                 assert_eq!(host, "127.0.0.1");
                 assert!(*no_open);
+                assert!(!*lan);
             }
             other => panic!("unexpected command: {other:?}"),
         }

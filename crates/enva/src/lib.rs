@@ -4,6 +4,7 @@ pub mod cli;
 pub mod commands;
 pub mod config;
 pub mod inject;
+pub mod lan;
 pub mod paths;
 pub mod ssh_config;
 pub mod ssh_hosts;

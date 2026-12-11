@@ -16,7 +16,7 @@ name = "enva"
 path = "src/main.rs"
 
 [dependencies]
-enva-core = { path = "../enva-core", version = "2.1.3" }
+enva-core = { path = "../enva-core", version = "2.2.0" }
 
 serde.workspace = true
 serde_json.workspace = true
@@ -37,6 +37,8 @@ dirs = "6"
 jiff = { version = "1", default-features = false, features = ["std"] }
 base64 = "0.23"
 ureq = { version = "2.12", default-features = false, features = ["tls"] }
+mdns-sd = { version = "0.22", default-features = false }
+snow = { version = "0.10", default-features = false, features = ["default-resolver-crypto", "std"] }
 semver = "1"
 sha2 = "0.11"
 hmac = "0.13"

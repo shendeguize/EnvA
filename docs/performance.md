@@ -221,6 +221,13 @@ feature, the `rust-embed` axum responder feature, and tracing-subscriber's
 log-bridge/default features; the stripped binary dropped a further 198,928
 bytes (-3.1%) with no logging behavior change.
 
+v2.2.0 adds mDNS discovery (`mdns-sd`) and the Noise protocol (`snow`) for LAN
+peer sync. The stripped binary grows from 6,199,536 to 7,143,472 bytes
+(+943,936 bytes, +15.2%); the feature is default-off at runtime. Two isolated
+local instances were paired through the LAN listener, a vault was synced and
+pushed back, and portable config was pulled; the Web UI LAN panel was exercised
+in a browser at the same time.
+
 ### Reproduction notes
 
 - Run criterion from a quiet machine; `cargo bench` output is archived by the

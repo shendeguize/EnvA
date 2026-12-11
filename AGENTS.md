@@ -20,6 +20,9 @@ contributors; the authoritative details live in [docs/](docs/README.md).
   order, honoring per-app overrides and `override_system`.
 - **No plaintext leakage**: never write secret values to disk, logs, errors, or
   test fixtures.
+- **LAN boundary**: keep LAN sync default-off, Noise-authenticated, pinned to
+  paired keys, limited to private addresses, and never expose the loopback Web
+  UI/API on the LAN socket.
 
 ## Verification (must pass)
 

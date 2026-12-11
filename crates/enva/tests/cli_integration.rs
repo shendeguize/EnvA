@@ -1804,3 +1804,64 @@ fn sync_from_prefer_local_requires_merge() {
         .failure()
         .stderr(predicate::str::contains("--merge"));
 }
+
+#[test]
+fn lan_status_peers_and_error_paths_are_usable() {
+    let tmp = tempfile::tempdir().unwrap();
+    let config = tmp.path().join("config.yaml");
+    std::fs::write(
+        &config,
+        format!(
+            "vault_path: \"{}\"\nlan:\n  enabled: false\n  discovery: false\n  port: 19118\n",
+            tmp.path().join("vault.json").display()
+        ),
+    )
+    .unwrap();
+    let identity = tmp.path().join("identity.json");
+    let peers = tmp.path().join("peers.json");
+
+    enva_cmd()
+        .args(["lan", "status", "--json"])
+        .env("ENVA_CONFIG", &config)
+        .env("ENVA_LAN_IDENTITY_PATH", &identity)
+        .env("ENVA_LAN_PEERS_PATH", &peers)
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("\"enabled\": false"));
+
+    enva_cmd()
+        .args(["lan", "peers", "--json"])
+        .env("ENVA_CONFIG", &config)
+        .env("ENVA_LAN_IDENTITY_PATH", &identity)
+        .env("ENVA_LAN_PEERS_PATH", &peers)
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("[]"));
+
+    enva_cmd()
+        .args(["lan", "discover", "--timeout", "0", "--json"])
+        .env("ENVA_CONFIG", &config)
+        .env("ENVA_LAN_IDENTITY_PATH", &identity)
+        .env("ENVA_LAN_PEERS_PATH", &peers)
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("[]"));
+
+    enva_cmd()
+        .args(["lan", "unpair", "missing"])
+        .env("ENVA_CONFIG", &config)
+        .env("ENVA_LAN_IDENTITY_PATH", &identity)
+        .env("ENVA_LAN_PEERS_PATH", &peers)
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("unknown paired peer"));
+
+    enva_cmd()
+        .args(["lan", "accept", "missing", "--code", "bad"])
+        .env("ENVA_CONFIG", &config)
+        .env("ENVA_LAN_IDENTITY_PATH", &identity)
+        .env("ENVA_LAN_PEERS_PATH", &peers)
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("peer not found"));
+}
