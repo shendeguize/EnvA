@@ -41,6 +41,7 @@ fn index_html_keeps_stable_dom_ids() {
         "lanPairCodeInput",
         "lanPreview",
         "lanDeviceName",
+        "lanPushVault",
         "lanManualAddress",
         "bulkBar",
         "exportSelectionList",

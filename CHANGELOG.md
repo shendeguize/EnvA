@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.2.4] - 2026-12-12
+
+### Fixed
+
+- **Vault sync from the Web UI** now reloads secrets and apps immediately after
+  a merge, offers an explicit **Push merged vault** option, and explains when a
+  merge was local-only. Remote vault decryption failures now say that both
+  devices must use the same vault password.
+
+- **Config sync feedback** now refreshes the app list and re-previews after
+  applying or pushing portable configuration.
+
 ## [2.2.3] - 2026-12-12
 
 
@@ -425,7 +437,8 @@ First stable release of the Enva CLI and vault tooling.
 
 - Prebuilt binaries for this release: `enva-linux-x86_64`, `enva-linux-aarch64`, `enva-macos-aarch64`. Verify with `SHA256SUMS` attached to the GitHub release.
 
-[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.2.3...HEAD
+[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.2.4...HEAD
+[2.2.4]: https://github.com/shendeguize/EnvA/releases/tag/v2.2.4
 [2.2.3]: https://github.com/shendeguize/EnvA/releases/tag/v2.2.3
 [2.2.2]: https://github.com/shendeguize/EnvA/releases/tag/v2.2.2
 [2.2.1]: https://github.com/shendeguize/EnvA/releases/tag/v2.2.1
