@@ -56,6 +56,20 @@ enva serve --no-open         # do not open a browser
 The web UI binds to `127.0.0.1` by default and is served from the binary; no
 separate frontend server is required.
 
+### Web UI and LAN / Web 界面与局域网
+
+The LAN panel is **LAN Devices & Sync**. It supports a device-name field,
+mDNS refresh, manual private `host:port` entry, one-time 4-4 pairing codes,
+vault preview/merge with an explicit push-back option, and portable config
+sync. The advertised name defaults to the hostname and can be changed in the
+panel or with:
+
+```bash
+enva lan rename "studio-mac"
+```
+
+See [lan-sync.md](lan-sync.md) for pairing, password, and recovery details.
+
 ---
 
 ## Documentation Index / 文档索引
