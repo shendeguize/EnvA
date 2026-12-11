@@ -152,17 +152,15 @@ impl LanService {
     }
 
     pub fn status(&self) -> LanStatus {
-        let enabled = self.config.read().map(|c| c.lan.enabled).unwrap_or(false);
-        let device_name = self
-            .config
-            .read()
-            .map(|c| c.lan.device_name())
-            .unwrap_or_else(|_| "enva".into());
+        let current = self.current_config();
+        let enabled = current.lan.enabled;
+        let device_name = current.lan.device_name();
         let paired = self
             .peers
             .lock()
             .map(|peers| peers.all().len())
             .unwrap_or(0);
+        let nearby = self.nearby().len();
         LanStatus {
             enabled,
             running: self.running.load(Ordering::Relaxed),
@@ -172,7 +170,7 @@ impl LanService {
             id: self.identity.id(),
             fingerprint: self.identity.fingerprint(),
             paired_peers: paired,
-            nearby_peers: self.discovery.list().len(),
+            nearby_peers: nearby,
             error: self.error.clone(),
         }
     }
@@ -205,7 +203,22 @@ impl LanService {
     }
 
     pub fn config_snapshot(&self) -> Option<Config> {
-        self.config.read().ok().map(|config| config.clone())
+        Some(self.current_config())
+    }
+
+    /// Re-read the config file so CLI/UI changes from another process are
+    /// visible to the long-running LAN service on its next request.
+    fn current_config(&self) -> Config {
+        let path = self.config_path.to_str();
+        if let Some(path) = path {
+            if self.config_path.exists() {
+                return crate::config::ConfigLoader::load(Some(path), None);
+            }
+        }
+        self.config
+            .read()
+            .map(|config| config.clone())
+            .unwrap_or_default()
     }
 
     pub fn unpair(&self, peer_id: &str) -> Result<bool, LanError> {
@@ -487,11 +500,7 @@ impl LanService {
                 channel.send_wire(&Wire::PutAck { sha256 }).await?;
             }
             Wire::ConfigGet => {
-                let config = self
-                    .config
-                    .read()
-                    .map(|config| PortableConfig::from_config(&config))
-                    .map_err(|_| LanError::Config("config lock poisoned".into()))?;
+                let config = PortableConfig::from_config(&self.current_config());
                 channel.send_wire(&Wire::ConfigData { config }).await?;
             }
             Wire::ConfigPut { config } => {
@@ -658,6 +667,8 @@ mod tests {
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
         let a_peer = a_peer.expect("A should record B after pairing");
+        assert_eq!(a.status().nearby_peers, 0);
+        assert_eq!(a.status().paired_peers, 1);
 
         let info = b
             .sync_with(&a_peer.id, SyncCommand::VaultInfo)
@@ -703,6 +714,18 @@ mod tests {
             .unwrap();
         let written = std::fs::read_to_string(&config_a).unwrap();
         assert!(written.contains("level: debug"));
+        let mut external =
+            crate::config::ConfigLoader::load(Some(config_a.to_str().unwrap()), None);
+        external.apps.insert(
+            "external".into(),
+            crate::config::AppConfig {
+                description: "external".into(),
+                app_path: "/tmp/external".into(),
+                override_system: false,
+            },
+        );
+        std::fs::write(&config_a, serde_norway::to_string(&external).unwrap()).unwrap();
+        assert!(a.config_snapshot().unwrap().apps.contains_key("external"));
         assert!(written.contains("memory_cost: 8192"));
 
         if let Some(value) = old_identity {

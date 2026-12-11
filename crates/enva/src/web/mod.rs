@@ -52,13 +52,10 @@ pub async fn serve(
     host: &str,
     port: u16,
     cfg: crate::config::Config,
+    config_path: std::path::PathBuf,
     force_lan: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let state = state::AppState::new(vault_path.to_string(), cfg.web.session_timeout);
-    let config_path = dirs::home_dir()
-        .unwrap_or_else(|| std::path::PathBuf::from("."))
-        .join(".enva")
-        .join("config.yaml");
     let lan = crate::lan::LanService::new(cfg, vault_path.to_string(), config_path)?;
     if force_lan || lan.status().enabled {
         if let Err(error) = lan.start(force_lan).await {

@@ -873,6 +873,18 @@ fn run_serve(
         cfg.lan.enabled = true;
     }
     let vp = resolve_vault_path(cli)?;
+    let config_path = if let Some(path) = cli.config.as_deref() {
+        PathBuf::from(path)
+    } else if let Some(path) = std::env::var_os("ENVA_CONFIG") {
+        PathBuf::from(path)
+    } else if let Some(dir) = std::env::var_os("ENVA_CONFIG_DIR") {
+        PathBuf::from(dir).join("config.yaml")
+    } else {
+        dirs::home_dir()
+            .unwrap_or_else(|| PathBuf::from("."))
+            .join(".enva")
+            .join("config.yaml")
+    };
     tracing::debug!(host, port, vault_path = %vp, "starting web server");
     save_last_port(port);
     let url = format!("http://{host}:{port}");
@@ -884,7 +896,14 @@ fn run_serve(
             tracing::warn!("failed to open browser: {e}");
         }
     }
-    run_async(web::serve(&vp, host, port, cfg.clone(), force_lan))??;
+    run_async(web::serve(
+        &vp,
+        host,
+        port,
+        cfg.clone(),
+        config_path,
+        force_lan,
+    ))??;
     Ok(())
 }
 
