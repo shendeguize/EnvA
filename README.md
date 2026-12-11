@@ -1,70 +1,55 @@
 # Enva
 
-Enva is a local-first encrypted environment-variable manager. Secrets live in
-one AES-256-GCM vault on disk; apps receive only the secrets assigned to them,
-injected into the exact child process that needs them.
+**Local-first secrets for the apps that need them.** Enva keeps encrypted
+environment variables in one vault, gives each app only the values assigned to
+it, and injects them into the exact child process you launch.
 
-- **Encrypted vault** — AES-256-GCM values, Argon2id key derivation,
-  HMAC-SHA256 integrity check over the whole file, alias-bound ciphertexts.
-- **App-aware injection** — each app gets only its assigned secrets; per-app
-  overrides change the injected variable name without touching the secret.
-- **LAN peer sync** — discover paired Enva devices on the local network, sync
-  encrypted vaults, and apply portable config after explicit confirmation.
-- **Embedded web UI** — browse, edit, batch-select/assign/export/delete, import/export with copy or file download, manage SSH hosts,
-  and run remote SSH or paired same-LAN vault/config sync from a single
-  self-contained executable.
-- **SSH transfer** — deploy or pull a vault over SSH, preview diffs, and merge
-  changes from the CLI or the web UI.
-- **Self-update** — `enva update` verifies and atomically replaces the binary;
-  the web UI has the same update flow.
-- **Six native release targets** — Linux and macOS on x86_64/aarch64, Windows on
-  x86_64/aarch64.
+[CI](https://github.com/shendeguize/EnvA/actions/workflows/ci.yml) ·
+[Latest release](https://github.com/shendeguize/EnvA/releases/latest) ·
+[Documentation](docs/README.md) · [Project site](https://shendeguize.github.io/EnvA/) ·
+[Interactive demo](https://shendeguize.github.io/EnvA/demo.html)
 
-Front door: [project site](https://shendeguize.github.io/EnvA/) ·
-[interactive demo](https://shendeguize.github.io/EnvA/demo.html) ·
-[docs](docs/README.md) · [agent index](docs/agent-index.md)
+```bash
+enva vault init
+enva vault set db-url -k DATABASE_URL -V "postgres://user:pass@host/db"
+enva vault assign db-url --app backend
+enva --cmd 'printenv DATABASE_URL' backend
+```
 
----
+No plaintext `.env` files, no shell-history leaks, no “all secrets to every
+process” shortcuts.
 
-## Supported platforms
+## Why Enva
 
-Prebuilt release assets (see [docs/deployment.md](docs/deployment.md)):
+- **One encrypted vault** — AES-256-GCM per value with alias-bound AAD,
+  Argon2id key derivation, and a file-wide HMAC-SHA256 integrity check.
+- **Per-app isolation** — an app receives only its assigned secrets, in binding
+  order, with per-app variable-name overrides.
+- **Child-process injection** — values are injected into `enva --cmd … <APP>`
+  or an app launch, never into the parent shell.
+- **Local network sync** — discover paired devices over mDNS, preview and merge
+  vaults, and sync portable config without a cloud account.
+- **One self-contained binary** — CLI, embedded Web UI, SSH transfer, LAN sync,
+  and self-update in a single native executable.
 
-| OS | Architecture | Asset |
-|----|--------------|-------|
-| Linux | x86_64 | `enva-linux-x86_64` |
-| Linux | aarch64 | `enva-linux-aarch64` |
-| macOS | x86_64 (Intel) | `enva-macos-x86_64` |
-| macOS | aarch64 (Apple Silicon) | `enva-macos-aarch64` |
-| Windows | x86_64 | `enva-windows-x86_64.exe` |
-| Windows | aarch64 | `enva-windows-aarch64.exe` |
+## Install
 
-Assets are built natively on their target OS/architecture, shipped with a
-`SHA256SUMS` manifest, and verified by the installers and by `enva update`.
-
-## Installation
-
-### Linux / macOS: install script
+### Linux / macOS
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/shendeguize/EnvA/main/scripts/install.sh | bash
 ```
 
-Installs to `~/.local/bin/enva` (override with `INSTALL_DIR=/usr/local/bin`),
-verifies `SHA256SUMS`, and runs `enva vault self-test`. Pin a release with
-`ENVA_RELEASE_TAG=<tag>`.
+Installs to `~/.local/bin/enva` (`INSTALL_DIR=/usr/local/bin` to override),
+verifies `SHA256SUMS`, and runs the vault self-test.
 
-### Windows: PowerShell script
+### Windows
 
 ```powershell
 irm https://raw.githubusercontent.com/shendeguize/EnvA/main/scripts/install.ps1 | iex
 ```
 
-Installs to `%LOCALAPPDATA%\Enva\bin\enva.exe`, verifies `SHA256SUMS` with
-`Get-FileHash`, and runs `enva vault self-test`.
-
-Releases published from a fork: set `ENVA_RELEASE_REPO=owner/EnvA` (and
-optionally `ENVA_RELEASE_TAG=vX.Y.Z`) before running either installer.
+Installs to `%LOCALAPPDATA%\Enva\bin\enva.exe` and verifies `SHA256SUMS`.
 
 ### npm
 
@@ -72,156 +57,176 @@ optionally `ENVA_RELEASE_TAG=vX.Y.Z`) before running either installer.
 npm install -g @shendeguize/enva
 ```
 
-The launcher resolves a platform package for all six targets (Linux, macOS, and
-Windows on x64/arm64). Upgrade with `npm update -g @shendeguize/enva`; running
-`enva update` on an npm-managed binary warns and points at npm.
+The launcher selects a native package for Linux, macOS, or Windows on x64/arm64.
+Running `enva update` on an npm-managed binary warns and points at npm.
 
 ### From source
 
-Requires the Rust toolchain pinned in `rust-toolchain.toml` (1.98.0 with
-`clippy`, `rustfmt`, and `llvm-tools-preview`).
+Requires the Rust toolchain pinned in `rust-toolchain.toml`.
 
 ```bash
 git clone https://github.com/shendeguize/EnvA.git
 cd EnvA
 cargo build --release
-# Linux/macOS:
 install -m 0755 target/release/enva ~/.local/bin/enva
-# Windows (PowerShell):
-# Copy-Item target\release\enva.exe "$env:LOCALAPPDATA\Enva\bin\enva.exe"
 enva vault self-test
-```
-
-### Build release packages
-
-```bash
-./scripts/package-release.sh            # host target
-./scripts/package-release.sh <triple>   # one of the six release triples
-```
-
-Artifacts land in `release/` under the asset names above.
-
-### Verify
-
-```bash
-enva --version
-enva vault self-test
-enva update --help
 ```
 
 ## Quick start
 
 ```bash
-# 1. Create a vault (password prompted twice)
+# Create an encrypted vault (password prompted twice)
 enva vault init --vault ~/.enva/vault.json
 
-# 2. Store a secret: alias is stable, --key is the injected variable name
+# Store a secret: alias is stable; --key is the injected variable name
 enva vault set db-url -k DATABASE_URL -V "postgres://user:pass@host/db"
 
-# 3. Assign it to an app
+# Assign it to one app
 enva vault assign db-url --app backend
 
-# 4. Run a command with the app environment injected
-enva --cmd "printenv DATABASE_URL" backend
-
-# 5. Dry run: show the redacted variables an app would receive
+# Dry run: show the redacted variables backend would receive
 enva backend
+
+# Run a command in a child process with only backend's secrets
+enva --cmd 'printenv DATABASE_URL' backend
 ```
 
-If the app has an `app_path` configured (in the vault or project config),
-`enva backend [ARGS...]` launches it directly with the environment injected and
-arguments forwarded.
-
-For scripts and CI, pipe the password instead of using a flag:
+Use `--password-stdin` or `ENVA_PASSWORD` for scripts and CI:
 
 ```bash
-printf '%s\n' "$VAULT_PW" | enva --password-stdin --cmd "./run-tests.sh" backend
+printf '%s\n' "$VAULT_PW" | enva --password-stdin --cmd ./run-tests.sh backend
 ```
 
-`--cmd` injects into a child shell only; the parent shell and its history never
-see the plaintext values.
+### Injection rules
 
-### App injection notes
-
-- Assignment order matters: when two bindings resolve to the same environment
-  variable name, the later binding in the app's list wins.
-- `$NAME` / `${NAME}` references inside secret values are interpolated from
-  earlier injected values (use `\$` for a literal dollar sign).
-- By default an existing parent-environment variable is not overwritten; set
-  `apps.<name>.override_system: true` to force the vault value.
+- Assignments are ordered; when two bindings resolve to the same variable name,
+  the later one wins.
+- `$NAME` / `${NAME}` references in values resolve from earlier injected values;
+  use `\$` for a literal dollar sign.
+- Existing parent-environment variables are preserved unless
+  `apps.<name>.override_system: true`.
 
 ## Web UI
 
 ```bash
-enva                        # start server, reuse last port or config default, open browser
-enva serve --port 3000      # explicit port, open browser
-enva serve --no-open        # do not open a browser
+enva                         # reuse last port or config default, open browser
+enva serve --port 3000       # explicit port
+enva serve --no-open         # do not open a browser
 ```
 
-The UI is embedded in the binary and served on `127.0.0.1:8080` by default. It
-manages secrets and apps, imports/exports, manages SSH hosts, previews remote
-vault diffs, and applies updates. Sign in with the vault password; the session
-lasts `web.session_timeout` (default 30 minutes) and the key is derived once at
-login, so requests are fast.
+The UI is embedded in the binary and binds to `127.0.0.1` by default. It includes:
 
-## SSH remote vaults
+- secret CRUD, search, tag filters, reveal/copy, import/export
+- checkbox selection with bulk export, assign, unassign, and delete
+- app management and ordered secret assignment
+- SSH host management and remote vault preview/merge
+- LAN devices, pairing, vault preview/merge/push, and portable config sync
+- self-update check/apply
+
+Sign in with the vault password; the derived key is cached for
+`web.session_timeout` (default 30 minutes).
+
+## LAN sync
+
+Enable the separate LAN listener:
+
+```yaml
+# ~/.enva/config.yaml
+lan:
+  enabled: true
+  port: 9018
+  discovery: true
+  # device_name: optional; hostname is used when omitted
+```
 
 ```bash
-# Upload the vault to a remote path
-enva vault deploy --to user@host:/srv/enva/vault.json --ssh-key ~/.ssh/id_ed25519
-
-# Pull a remote vault (replace local)
-enva vault sync-from --from user@host:/srv/enva/vault.json --overwrite
-
-# Pull and merge with conflict resolution
-enva vault sync-from --from user@host:/srv/enva/vault.json --merge
+enva serve --port 9019
+# or for one run without editing config:
+enva serve --port 9019 --lan
 ```
 
-The web UI reads `~/.ssh/config` and a web-managed host list, supports remote
-preview, selective deploy/sync, diff preview, and merge. See
-[docs/cli.md](docs/cli.md) and [docs/api.md](docs/api.md).
-
-## Self-update
+Pair once:
 
 ```bash
-enva update                    # latest release
-enva update --version <tag>    # a specific tag
-enva update --force            # reinstall current version / allow downgrade
+# Device A shows a one-time code
+enva lan pair
+
+# Device B accepts it
+enva lan accept <A-id-or-host:port> --code ABCD-EFGH
 ```
 
-`enva update` downloads the asset for the current OS/architecture (including the
-Windows `.exe`), verifies size and the release-provided SHA-256 digest, and
-replaces the running binary atomically. The web UI exposes the same check/apply
-flow under Settings. Exit codes for update failures are documented in
-[docs/cli.md](docs/cli.md#exit-codes).
+Pairing codes are eight Crockford Base32 characters in a `XXXX-XXXX` layout,
+single-use, valid for two minutes, and rate-limited. Both devices pin each
+other's static keys after pairing; a changed key is rejected.
 
-## Configuration
+Vault and config sync:
 
-Configuration is optional layered YAML plus a few environment variables.
+```bash
+enva lan sync <peer> --scope vault
+enva lan sync <peer> --scope vault --merge --prefer-remote --push
+enva lan sync <peer> --scope config --apply
+```
 
-- Global: `~/.enva/config.yaml` (or `$ENVA_CONFIG_DIR/config.yaml`)
-- Project: `.enva.yaml` discovered upward from the current directory
-- Environment overlay: `.enva.<env>.yaml` selected with `--env <name>`
-- Explicit: `--config <path>` / `ENVA_CONFIG`
-- Vault override: `--vault` / `ENVA_VAULT_PATH`
+In the Web UI, open **LAN Devices & Sync**, select a paired device, preview the
+vault, then merge. **Push merged vault** is enabled by default so both devices
+are updated; uncheck it for a local-only merge. Both vaults must use the same
+vault password. Portable config excludes machine paths, the Web UI host/port,
+and LAN identity.
 
-Supported keys: `vault_path`, `defaults.kdf`, `web.{host,port,session_timeout}`,
-`logging.level`, and `apps.{description,app_path,override_system}`. Secret
-bindings and per-app injection names live in the vault (`enva vault assign`),
-not in config. See [docs/configuration.md](docs/configuration.md) and the example files
-[config/enva.example.yaml](config/enva.example.yaml) and
-[config/enva.project.example.yaml](config/enva.project.example.yaml).
+Change the advertised device name in the LAN panel or with:
 
-## Architecture
+```bash
+enva lan rename "studio-mac"
+```
 
-| Crate | Responsibility |
-|-------|----------------|
-| `enva-core` | Library: Argon2id KDF, AES-256-GCM value crypto, HMAC-SHA256, vault format 2.1 types and canonical HMAC input |
-| `enva` | Binary: clap CLI, layered config, `VaultStore`, import/export, SSH transfer, self-update, embedded Axum web UI |
+If multicast is blocked, use **Add address** with a private `host:port`.
 
-One executable provides both the CLI and the web server; the UI is compiled into
-the binary. See [docs/architecture.md](docs/architecture.md) for module layout,
-the session cache, and vault/transfer data flows.
+See [docs/lan-sync.md](docs/lan-sync.md) for the threat model and workflow.
+
+## Security model
+
+| Layer | Choice |
+|-------|--------|
+| Value encryption | AES-256-GCM, unique nonce, `secrets:<alias>` AAD |
+| Key derivation | Argon2id (configurable cost; secure defaults) |
+| File integrity | HMAC-SHA256 over canonical vault bytes |
+| Vault persistence | atomic replace, `0600` on Unix / ACL on Windows |
+| Web UI | loopback-only, Bearer JWT, login rate limiting |
+| LAN | private/link-local peers only, Noise handshake, pinned keys |
+
+Enva is a local tool, not a hosted service. Back up the vault and protect the
+vault password and `~/.enva` directory. See [docs/security.md](docs/security.md).
+
+## CLI at a glance
+
+```bash
+enva vault init|set|get|list|edit|delete|assign|unassign|export|import
+enva <app> [args...]                 # launch an app with injected env
+enva --cmd "<command>" <app>         # inject into a child shell
+enva serve [--port N] [--lan]        # embedded Web UI
+enva lan status|discover|peers|pair|accept|unpair|rename|sync
+enva vault deploy|sync-from          # SSH transfer
+enva update [--version TAG]          # verified self-update
+```
+
+Full command reference: [docs/cli.md](docs/cli.md). Config keys:
+[docs/configuration.md](docs/configuration.md). HTTP API: [docs/api.md](docs/api.md).
+
+## Supported platforms
+
+Six native release assets, built on their target OS/architecture and shipped
+with `SHA256SUMS`:
+
+| OS | Architecture | Asset |
+|----|--------------|-------|
+| Linux | x86_64 | `enva-linux-x86_64` |
+| Linux | aarch64 | `enva-linux-aarch64` |
+| macOS | x86_64 | `enva-macos-x86_64` |
+| macOS | Apple Silicon | `enva-macos-aarch64` |
+| Windows | x86_64 | `enva-windows-x86_64.exe` |
+| Windows | arm64 | `enva-windows-aarch64.exe` |
+
+See [docs/deployment.md](docs/deployment.md).
 
 ## Development
 
@@ -232,31 +237,28 @@ cargo test --workspace --all-targets
 cargo deny check
 ./scripts/check-coverage.sh
 cargo bench --workspace --no-run
+bash ./scripts/e2e.sh target/release/enva
 ```
 
-CI runs these gates on Linux, macOS, and Windows. See
-[CONTRIBUTING.md](CONTRIBUTING.md) for prerequisites and the full workflow, and
-[AGENTS.md](AGENTS.md) for the engineering contract.
+CI runs the lint/test matrix natively on Linux, macOS, and Windows. Start with
+[CONTRIBUTING.md](CONTRIBUTING.md); automated contributors must follow
+[AGENTS.md](AGENTS.md).
 
 ## Documentation
 
 | Document | Contents |
 |----------|----------|
-| [docs/README.md](docs/README.md) | Documentation index and quick start |
-| [docs/architecture.md](docs/architecture.md) | Crate/module layout, data flows, web session cache |
-| [docs/vault-format.md](docs/vault-format.md) | Vault format 2.1, ENC encoding, KDF, canonical HMAC, migration, KATs |
+| [docs/README.md](docs/README.md) | Documentation index and concepts |
+| [docs/architecture.md](docs/architecture.md) | Crate layout, data flows, session cache |
+| [docs/vault-format.md](docs/vault-format.md) | Vault 2.1 format, crypto, canonical HMAC |
 | [docs/cli.md](docs/cli.md) | Commands, flags, exit codes |
-| [docs/api.md](docs/api.md) | HTTP endpoints, auth, rate limiting, error shape |
-| [docs/configuration.md](docs/configuration.md) | Config layers, keys, environment variables |
-| [docs/deployment.md](docs/deployment.md) | Six assets, installers, SHA256SUMS, self-update, CI |
-| [docs/releasing.md](docs/releasing.md) | Release runbook, dry run, npm publishing, recovery |
-| [docs/performance.md](docs/performance.md) | Benchmark methodology and result tables |
-| [docs/verification.md](docs/verification.md) | Required gates, CI matrix, and last recorded results |
-| [docs/security.md](docs/security.md) | Crypto, file permissions, hardening, limitations |
-| [docs/agent-index.md](docs/agent-index.md) | Short machine-readable orientation and links |
+| [docs/api.md](docs/api.md) | HTTP endpoints, auth, errors |
+| [docs/configuration.md](docs/configuration.md) | Config layers and keys |
+| [docs/lan-sync.md](docs/lan-sync.md) | Discovery, pairing, vault/config sync |
+| [docs/security.md](docs/security.md) | Crypto, permissions, threat model |
+| [docs/deployment.md](docs/deployment.md) | Assets, installers, self-update |
+| [docs/verification.md](docs/verification.md) | Required gates and recorded results |
 
 ## License
 
 MIT
-
-Last updated: 2026-12-10
