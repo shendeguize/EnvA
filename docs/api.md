@@ -251,6 +251,8 @@ separate Noise-authenticated TCP listener and is not this HTTP API.
 | GET | `/api/lan/status` | Listener/discovery status |
 | GET | `/api/lan/peers` | `{status, paired, nearby}` |
 | POST | `/api/lan/pair/start` | Show a two-minute `XXXX-XXXX` pairing code |
+| PUT | `/api/lan/device` | Rename the advertised device |
+| POST | `/api/lan/discovery/refresh` | Rebuild the mDNS browser and advertisement |
 | POST | `/api/lan/pair/accept` | `{peer_id, code}` |
 | POST | `/api/lan/sync/preview` | `{peer_id}` vault diff (no values) |
 | POST | `/api/lan/sync/apply` | `{peer_id, resolutions, overwrite, push}` |

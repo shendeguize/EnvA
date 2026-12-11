@@ -1025,6 +1025,14 @@ code, .mono { font-family:var(--font-mono); }
     </div>
     <div class="modal-body">
       <div class="field-hint" id="lanStatus">Checking LAN status...</div>
+      <div class="field-group">
+        <label>Device name</label>
+        <div style="display:flex;gap:8px">
+          <input type="text" id="lanDeviceName" maxlength="64" placeholder="Defaults to this computer's hostname" style="flex:1">
+          <button class="btn btn-outline" type="button" onclick="saveLanDeviceName()">Save Name</button>
+        </div>
+        <div class="field-hint">This name is shown to nearby Enva devices.</div>
+      </div>
       <div id="lanPairBox" class="field-group" style="display:none">
         <label>Pairing code</label>
         <div class="mono" id="lanPairCode" style="font-size:20px;letter-spacing:1px;word-break:break-all"></div>
@@ -1033,7 +1041,7 @@ code, .mono { font-family:var(--font-mono); }
       <div class="field-group" style="margin-top:12px">
         <div class="selection-actions">
           <div class="selection-action-buttons">
-            <button class="btn btn-outline" type="button" onclick="refreshLan()">Refresh</button>
+            <button class="btn btn-outline" type="button" onclick="refreshLan(true)">Refresh</button>
             <button class="btn btn-primary" type="button" onclick="startLanPairing()">Show Pairing Code</button>
           </div>
           <div class="selection-summary" id="lanPairSummary">Paired and nearby devices.</div>
@@ -1051,6 +1059,11 @@ code, .mono { font-family:var(--font-mono); }
           <button class="btn btn-primary" type="button" onclick="acceptLanPairing()">Accept Code</button>
         </div>
         <div class="field-hint">Select a nearby device below, paste its code, then Accept Code.</div>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <input type="text" id="lanManualAddress" placeholder="192.168.1.23:9018" class="mono" style="flex:1">
+          <button class="btn btn-outline" type="button" onclick="addManualLanPeer()">Add Address</button>
+        </div>
+        <div class="field-hint">Use this when mDNS is blocked; enter a private IP and the LAN port.</div>
       </div>
       <div class="field-group">
         <div class="selection-actions">
@@ -1139,7 +1152,7 @@ code, .mono { font-family:var(--font-mono); }
       </div>
       <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border);">
         <div style="font-size:13px;font-weight:600;color:var(--text-secondary);margin-bottom:8px;">Self Update</div>
-        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.2.2</div>
+        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.2.3</div>
         <button class="btn btn-outline btn-sm" onclick="checkForUpdates()">Check for Updates</button>
       </div>
     </div>
@@ -1398,7 +1411,7 @@ let selectedSecretAliases = new Set();
 const APPS = {};
 
 const SSH_HOSTS = {};
-let APP_VERSION = 'v2.2.2';
+let APP_VERSION = 'v2.2.3';
 
 let currentView = 'all';
 let revealedValues = new Set();
@@ -4351,22 +4364,72 @@ let LAN_PREVIEW = null;
 
 async function openLanModal() {
   openModal('lanModal');
-  await refreshLan();
+  await refreshLan(true);
 }
 
-async function refreshLan() {
+async function refreshLan(restartDiscovery = false) {
   const statusEl = document.getElementById('lanStatus');
   try {
+    if (restartDiscovery) {
+      await apiFetch('/lan/discovery/refresh', { method: 'POST', body: '{}' });
+      await new Promise(resolve => setTimeout(resolve, 1500));
+    }
     const data = await apiFetch('/lan/peers');
     LAN_PAIRED = data.paired || [];
     LAN_NEARBY = data.nearby || [];
     const st = data.status || {};
     statusEl.textContent = st.running
-      ? `Running as ${st.device_name} · ${st.paired_peers} paired · ${st.nearby_peers} nearby · port ${st.port}`
+      ? `Running as ${st.device_name}${st.device_name_auto ? ' (auto)' : ''} · ${st.paired_peers} paired · ${st.nearby_peers} nearby · port ${st.port}`
       : `LAN is stopped. Start with "enva serve --lan" or enable lan.enabled in config.`;
+    const nameInput = document.getElementById('lanDeviceName');
+    if (nameInput && document.activeElement !== nameInput) nameInput.value = st.device_name || '';
     renderLanPeers();
   } catch (err) {
     statusEl.textContent = err.message;
+  }
+}
+
+async function saveLanDeviceName() {
+  const input = document.getElementById('lanDeviceName');
+  const name = input.value.trim();
+  if (!name) {
+    toast('Device name cannot be empty.', 'error');
+    return;
+  }
+  try {
+    await apiFetch('/lan/device', { method: 'PUT', body: JSON.stringify({ name }) });
+    toast(`Device name set to ${name}.`);
+    await refreshLan(true);
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+}
+
+async function addManualLanPeer() {
+  const raw = document.getElementById('lanManualAddress').value.trim();
+  if (!raw) { toast('Enter a LAN address.', 'error'); return; }
+  let host = raw;
+  let port = 9018;
+  const bracket = raw.match(/^\[([^\]]+)\](?::(\d+))?$/);
+  if (bracket) {
+    host = bracket[1];
+    port = bracket[2] ? Number(bracket[2]) : port;
+  } else if ((raw.match(/:/g) || []).length === 1) {
+    const [h, p] = raw.split(':');
+    host = h;
+    if (p) port = Number(p);
+  }
+  try {
+    const result = await apiFetch('/lan/peers/manual', {
+      method: 'POST',
+      body: JSON.stringify({ host, port, name: host })
+    });
+    LAN_SELECTED = result.peer.id;
+    document.getElementById('lanManualAddress').value = '';
+    await refreshLan();
+    toast(`Added ${host}:${port}.`);
+  } catch (err) {
+    toast(err.message, 'error');
   }
 }
 

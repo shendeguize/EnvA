@@ -97,6 +97,11 @@ pub enum LanCommands {
         /// Peer id
         peer: String,
     },
+    /// Set the device name advertised to nearby peers
+    Rename {
+        /// New 1-64 character device name
+        name: String,
+    },
     /// Preview or apply vault/config sync with a paired peer
     Sync {
         /// Peer id or name

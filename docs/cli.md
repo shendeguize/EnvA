@@ -12,7 +12,7 @@ enva --cmd "<command>" <APP>      # inject env and run a shell command
 enva serve [--host H] [--port N] [--no-open]
 enva update [--version <tag>] [--force] [--check]
 enva serve [--lan]
-enva lan status|discover|peers|pair|accept|unpair|sync
+enva lan status|discover|peers|pair|accept|unpair|rename|sync
 enva vault <subcommand> ...
 ```
 
@@ -82,6 +82,7 @@ enva lan status [--json]
 enva lan discover [--timeout 5] [--json]
 enva lan peers [--json]
 enva lan pair [--timeout 120]
+enva lan rename <name>
 enva lan accept <peer-id|host:port> --code <CODE>
 enva lan unpair <peer-id>
 enva lan sync <peer-id> --scope vault|config|all [--merge|--overwrite]   [--prefer-local|--prefer-remote] [--push] [--apply]

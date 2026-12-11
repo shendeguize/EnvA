@@ -19,6 +19,11 @@ pub(super) struct PairAcceptInput {
 }
 
 #[derive(Debug, Deserialize)]
+pub(super) struct DeviceNameInput {
+    name: String,
+}
+
+#[derive(Debug, Deserialize)]
 pub(super) struct ManualPeerInput {
     host: String,
     port: u16,
@@ -94,6 +99,25 @@ pub(super) async fn pair_accept(
     let service = lan(&state)?;
     let peer = service.accept_pairing(&body.peer_id, &body.code).await?;
     Ok(Json(serde_json::json!({ "peer": peer })))
+}
+
+pub(super) async fn rename_device(
+    State(state): State<Arc<AppState>>,
+    Json(body): Json<DeviceNameInput>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let service = lan(&state)?;
+    let name = service.rename_device(&body.name)?;
+    Ok(Json(
+        serde_json::json!({ "device_name": name, "status": "updated" }),
+    ))
+}
+
+pub(super) async fn refresh_discovery(
+    State(state): State<Arc<AppState>>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let service = lan(&state)?;
+    service.refresh_discovery()?;
+    Ok(Json(serde_json::json!({ "status": "refreshed" })))
 }
 
 pub(super) async fn add_manual(
@@ -375,8 +399,20 @@ mod tests {
         );
         state.set_lan(service);
 
-        let status = status(State(state.clone())).await.unwrap();
-        assert_eq!(status.0["running"], true);
+        let initial_status = status(State(state.clone())).await.unwrap();
+        assert_eq!(initial_status.0["running"], true);
+        let renamed = rename_device(
+            State(state.clone()),
+            Json(DeviceNameInput {
+                name: "UI device".into(),
+            }),
+        )
+        .await
+        .unwrap();
+        assert_eq!(renamed.0["device_name"], "UI device");
+        let _ = refresh_discovery(State(state.clone())).await.unwrap();
+        let status_after = status(State(state.clone())).await.unwrap();
+        assert_eq!(status_after.0["device_name"], "UI device");
         let peers = peers(State(state.clone())).await.unwrap();
         assert!(peers.0["paired"].is_array());
         let code = pair_start(State(state.clone())).await.unwrap();

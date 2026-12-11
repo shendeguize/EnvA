@@ -488,6 +488,11 @@ fn run_lan_command(cli: &Cli, cmd: &LanCommands) -> Result<(), Box<dyn std::erro
                 return Err(format!("unknown paired peer: {peer}").into());
             }
         }
+        LanCommands::Rename { name } => {
+            let (service, _, _) = lan_runtime(cli, true)?;
+            let name = service.rename_device(name)?;
+            println!("Device name set to {name}.");
+        }
         LanCommands::Sync {
             peer,
             scope,

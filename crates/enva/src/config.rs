@@ -149,7 +149,8 @@ impl LanConfig {
                 hostname::get()
                     .ok()
                     .and_then(|name| name.into_string().ok())
-                    .filter(|name| !name.trim().is_empty())
+                    .map(|name| name.trim().trim_end_matches(".local").to_string())
+                    .filter(|name| !name.is_empty())
                     .unwrap_or_else(|| "enva".to_string())
             })
     }

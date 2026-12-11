@@ -28,6 +28,11 @@ The LAN listener is separate from the Web UI port. It binds `0.0.0.0:lan.port`
 and accepts only private/link-local peers. mDNS advertises only the device
 name, protocol version, port, and public-key fingerprint.
 
+The advertised name defaults to the computer hostname. Change it in the Web
+UI's LAN panel or with `enva lan rename <name>`; the name is persisted and
+re-advertised immediately. Use **Refresh** to rebuild mDNS discovery, or
+**Add Address** to add a private `host:port` manually when multicast is blocked.
+
 ## Pair
 
 On device A:
