@@ -815,7 +815,14 @@ mod error_tests {
 
     #[tokio::test]
     async fn disabled_and_unpaired_operations_fail_cleanly() {
+        let _lock = crate::paths::process_lock()
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
         let dir = tempfile::tempdir().unwrap();
+        let old_identity = std::env::var_os("ENVA_LAN_IDENTITY_PATH");
+        let old_peers = std::env::var_os("ENVA_LAN_PEERS_PATH");
+        std::env::set_var("ENVA_LAN_IDENTITY_PATH", dir.path().join("identity.json"));
+        std::env::set_var("ENVA_LAN_PEERS_PATH", dir.path().join("peers.json"));
         let mut config = Config::default();
         config.lan.enabled = false;
         config.lan.discovery = false;
@@ -874,5 +881,16 @@ mod error_tests {
             Err(LanError::InvalidAddress(_))
         ));
         record.id.clear();
+
+        if let Some(value) = old_identity {
+            std::env::set_var("ENVA_LAN_IDENTITY_PATH", value);
+        } else {
+            std::env::remove_var("ENVA_LAN_IDENTITY_PATH");
+        }
+        if let Some(value) = old_peers {
+            std::env::set_var("ENVA_LAN_PEERS_PATH", value);
+        } else {
+            std::env::remove_var("ENVA_LAN_PEERS_PATH");
+        }
     }
 }
