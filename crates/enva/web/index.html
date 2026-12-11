@@ -1130,7 +1130,7 @@ code, .mono { font-family:var(--font-mono); }
       </div>
       <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border);">
         <div style="font-size:13px;font-weight:600;color:var(--text-secondary);margin-bottom:8px;">Self Update</div>
-        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.2.0</div>
+        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.2.1</div>
         <button class="btn btn-outline btn-sm" onclick="checkForUpdates()">Check for Updates</button>
       </div>
     </div>
@@ -1388,7 +1388,7 @@ const SECRETS = {};
 const APPS = {};
 
 const SSH_HOSTS = {};
-let APP_VERSION = 'v2.2.0';
+let APP_VERSION = 'v2.2.1';
 
 let currentView = 'all';
 let revealedValues = new Set();
@@ -4374,6 +4374,9 @@ async function applyLanVault(preferRemote) {
     });
     toast(result.merged ? 'Vault merged.' : 'Vault updated.');
     LAN_PREVIEW = null;
+    document.getElementById('lanPreviewSummary').textContent =
+      result.merged ? 'Vault merged. Preview again to confirm.' : 'Vault updated.';
+    document.getElementById('lanPreview').textContent = '';
     await refreshLan();
   } catch (err) {
     toast(err.message, 'error');

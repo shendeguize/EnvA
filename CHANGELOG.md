@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.2.1] - 2026-12-12
+
+### Fixed
+
+- **LAN status counts**: `nearby_peers` now excludes already-paired devices, so
+  the status text matches the nearby list.
+- **LAN config freshness**: the running LAN service re-reads its config file, so
+  config changes applied by a CLI process are visible to the Web UI/API; the
+  service now honors the same `--config` / `ENVA_CONFIG` path as the server.
+- **LAN merge feedback**: the Web UI clears the stale diff summary after a vault
+  merge and asks for a fresh preview.
+
 ## [2.2.0] - 2026-12-11
 
 ### Added
@@ -391,7 +403,8 @@ First stable release of the Enva CLI and vault tooling.
 
 - Prebuilt binaries for this release: `enva-linux-x86_64`, `enva-linux-aarch64`, `enva-macos-aarch64`. Verify with `SHA256SUMS` attached to the GitHub release.
 
-[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.2.0...HEAD
+[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.2.1...HEAD
+[2.2.1]: https://github.com/shendeguize/EnvA/releases/tag/v2.2.1
 [2.2.0]: https://github.com/shendeguize/EnvA/releases/tag/v2.2.0
 [2.1.3]: https://github.com/shendeguize/EnvA/releases/tag/v2.1.3
 [2.1.2]: https://github.com/shendeguize/EnvA/releases/tag/v2.1.2
