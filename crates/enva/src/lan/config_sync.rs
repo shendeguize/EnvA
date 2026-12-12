@@ -95,9 +95,17 @@ impl PortableConfig {
         let mut changes = Vec::new();
         let local_portable = Self::from_config(local);
         if self.logging_level != local_portable.logging_level {
+            let show = |value: &Option<String>| {
+                value
+                    .as_deref()
+                    .filter(|value| !value.trim().is_empty())
+                    .unwrap_or("(unset)")
+                    .to_string()
+            };
             changes.push(format!(
-                "logging.level: {:?} -> {:?}",
-                local_portable.logging_level, self.logging_level
+                "logging.level: {} -> {}",
+                show(&local_portable.logging_level),
+                show(&self.logging_level)
             ));
         }
         if self.kdf != local_portable.kdf {

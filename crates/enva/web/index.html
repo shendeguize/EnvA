@@ -1331,10 +1331,12 @@ body {
             <div class="lan-panel-title">Portable config</div>
             <div class="selection-action-buttons">
               <button class="btn btn-outline" type="button" onclick="previewLanConfig()">Preview Config</button>
-              <button class="btn btn-success" type="button" onclick="applyLanConfig(true)">Apply Remote</button>
-              <button class="btn btn-outline" type="button" onclick="applyLanConfig(false, true)">Push Local</button>
+              <button class="btn btn-success" type="button" onclick="applyLanConfig(true)">Apply to This Device</button>
+              <button class="btn btn-outline" type="button" onclick="applyLanConfig(false, true)">Push to Peer</button>
             </div>
             <div class="selection-summary" id="lanConfigSummary">Portable config only; machine paths and LAN identity stay local.</div>
+            <div class="field-hint" id="lanConfigStatus" style="margin-top:8px"></div>
+            <div class="field-hint">Config covers logging, KDF defaults, and configured app paths/metadata. Secret assignments sync through Vault; a remote logging-level change takes effect after the remote service restarts.</div>
             <div id="lanConfigPreview" class="field-hint lan-preview"></div>
           </div>
         </section>
@@ -1405,7 +1407,7 @@ body {
       </div>
       <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border);">
         <div style="font-size:13px;font-weight:600;color:var(--text-secondary);margin-bottom:8px;">Self Update</div>
-        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.3.5</div>
+        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.3.6</div>
         <button class="btn btn-outline btn-sm" onclick="checkForUpdates()">Check for Updates</button>
       </div>
     </div>
@@ -1661,7 +1663,8 @@ const MODAL_ZH = {
   'Preview Vault':'预览密钥库','Merge Remote':'合并远端','Merge Local':'合并本地',
   'Push merged vault back to this peer':'将合并后的密钥库推送到对端',
   'Portable config':'可移植配置','Preview Config':'预览配置',
-  'Apply Remote':'应用远端','Push Local':'推送本地',
+  'Apply Remote':'应用远端','Push Local':'推送本地','Apply to This Device':'应用到本机','Push to Peer':'推送到对端',
+  'Config covers logging, KDF defaults, and configured app paths/metadata. Secret assignments sync through Vault; a remote logging-level change takes effect after the remote service restarts.':'配置同步涵盖日志级别、KDF 默认值和已配置的应用路径/元数据。密钥分配通过密钥库同步；远端日志级别变更需重启远端服务后生效。',
   'Add address':'添加地址','Accept':'接受',
   'Add Application':'添加应用','Edit Application':'编辑应用',
   'Alias (unique identifier)':'别名（唯一标识）',
@@ -1821,7 +1824,7 @@ let selectedSecretAliases = new Set();
 const APPS = {};
 
 const SSH_HOSTS = {};
-let APP_VERSION = 'v2.3.5';
+let APP_VERSION = 'v2.3.6';
 
 let currentView = 'all';
 let revealedValues = new Set();
@@ -5137,19 +5140,25 @@ async function previewLanConfig() {
 
 async function applyLanConfig(applyRemote, pushLocal = false) {
   if (!LAN_SELECTED) { toast('Select a paired device first.', 'error'); return; }
-  if (!selectedLanPairedPeer()) { toast('Pair with this nearby device before syncing its config.', 'error'); return; }
+  const peer = selectedLanPairedPeer();
+  if (!peer) { toast('Pair with this nearby device before syncing its config.', 'error'); return; }
   try {
     await apiFetch('/lan/config/apply', {
       method: 'POST',
       body: JSON.stringify({ peer_id: LAN_SELECTED, apply: !!applyRemote, push: !!pushLocal })
     });
-    toast(applyRemote ? 'Applied remote portable config.' : 'Pushed local portable config.');
+    const action = applyRemote
+      ? lanText('Applied remote portable config to this device.', `已将 ${peer.name} 的配置应用到本机。`)
+      : lanText(`Pushed local portable config to ${peer.name}. Remote config.yaml was updated.`, `已将本机可移植配置推送到 ${peer.name}；对端 config.yaml 已更新。`);
+    toast(action);
+    document.getElementById('lanConfigStatus').textContent = action;
     await Promise.all([loadSecretsFromAPI(), loadAppsFromAPI()]);
     await refreshLan();
-    document.getElementById('lanConfigSummary').textContent =
-      applyRemote ? lanText('Applied remote portable config.', '已应用远端可移植配置。') : lanText('Pushed local portable config.', '已推送本地可移植配置。');
     await previewLanConfig();
-  } catch (err) { toast(err.message, 'error'); }
+  } catch (err) {
+    document.getElementById('lanConfigStatus').textContent = lanText('Config sync failed; the remote config was not changed.', '配置同步失败，对端配置未被修改。');
+    toast(err.message, 'error');
+  }
 }
 
 /* ─── Add / Edit / Delete App ─────────────────────────── */
