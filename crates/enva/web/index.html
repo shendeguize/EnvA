@@ -1405,7 +1405,7 @@ body {
       </div>
       <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border);">
         <div style="font-size:13px;font-weight:600;color:var(--text-secondary);margin-bottom:8px;">Self Update</div>
-        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.3.4</div>
+        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.3.5</div>
         <button class="btn btn-outline btn-sm" onclick="checkForUpdates()">Check for Updates</button>
       </div>
     </div>
@@ -1791,6 +1791,8 @@ function setLanguage(lang) {
     const key = el.getAttribute('data-i18n-placeholder');
     if (TRANSLATIONS[lang][key]) el.placeholder = TRANSLATIONS[lang][key];
   });
+  const viewTitle = document.getElementById('viewTitle');
+  if (viewTitle && currentView === 'all') viewTitle.textContent = lanText('All Secrets', '全部密钥');
   applyModalTranslations();
   if (document.getElementById('lanModal')?.classList.contains('show')) {
     refreshLan(false);
@@ -1819,7 +1821,7 @@ let selectedSecretAliases = new Set();
 const APPS = {};
 
 const SSH_HOSTS = {};
-let APP_VERSION = 'v2.3.4';
+let APP_VERSION = 'v2.3.5';
 
 let currentView = 'all';
 let revealedValues = new Set();
@@ -2112,6 +2114,25 @@ function bindPathField(inputId, checkboxId, previewId, kind, persistVaultPath = 
 }
 
 /* ─── Utilities ───────────────────────────────────────── */
+const ERROR_ZH = {
+  'Invalid password':'密码错误。','Invalid password. Please enter any text to unlock.':'密码错误。请输入密码解锁。',
+  'Password is required.':'请输入密码。',
+  'Password must not be empty':'密码不能为空。',
+  'Alias is required.':'请输入别名。',
+  'Value is required for new secrets.':'新密钥需要填写密钥值。',
+  'Alias already exists.':'别名已存在。',
+  'App name is required.':'请输入应用名称。',
+  'App name already exists.':'应用名称已存在。',
+  'Missing or invalid Authorization header':'登录状态已失效，请重新登录。',
+  'remote has no vault to sync':'对端没有可同步的密钥库。',
+  'LAN sync is not available in this build/session':'当前构建或会话不支持局域网同步。'
+};
+function localizeError(message) {
+  if (currentLang !== 'zh' || typeof message !== 'string') return message;
+  const trimmed = message.trim();
+  return ERROR_ZH[trimmed] || message;
+}
+
 const TOAST_ZH = {
   'Only web-managed hosts can be edited.':'只能编辑由 Web UI 管理的主机。',
   'Only web-managed hosts can be deleted.':'只能删除由 Web UI 管理的主机。',
@@ -2167,6 +2188,8 @@ const TOAST_PATTERNS = [
 ];
 function localizeToast(message) {
   if (currentLang !== 'zh' || typeof message !== 'string') return message;
+  const localizedError = localizeError(message);
+  if (localizedError !== message) return localizedError;
   if (TOAST_ZH[message]) return TOAST_ZH[message];
   for (const [pattern, format] of TOAST_PATTERNS) {
     const match = message.match(pattern);
@@ -2279,7 +2302,7 @@ async function doInit() {
     document.getElementById('loginPassword').placeholder = 'Enter vault password (any text)';
     toast(TRANSLATIONS[currentLang].vaultInitialized || 'Vault initialized! Enter password to unlock.');
   } catch (err) {
-    errText.textContent = err.message;
+    errText.textContent = localizeError(err.message);
     errEl.classList.add('show');
   } finally {
     btn.disabled = false;
@@ -2292,9 +2315,7 @@ async function doLogin() {
   const errEl = document.getElementById('loginError');
   const errText = document.getElementById('loginErrorText');
   if (!pw) {
-    errText.textContent = TRANSLATIONS[currentLang].password
-      ? TRANSLATIONS[currentLang].password + ' required'
-      : 'Password is required.';
+    errText.textContent = lanText('Password is required.', '请输入密码。');
     errEl.classList.add('show');
     return;
   }
@@ -2325,7 +2346,7 @@ async function doLogin() {
     loadSecretsFromAPI();
     loadAppsFromAPI();
   } catch (err) {
-    errText.textContent = err.message;
+    errText.textContent = localizeError(err.message);
     errEl.classList.add('show');
   } finally {
     if (loginBtn) loginBtn.disabled = false;
@@ -3303,17 +3324,17 @@ function renderTable() {
   const reorderHint = canReorder ? 'Drag to reorder secrets' : 'Clear search to reorder secrets';
 
   if (isApp) {
-    thead.innerHTML = '<tr><th style="width:32px"><input type="checkbox" id="selectAllVisible" onchange="toggleSelectAllVisible(this.checked)"></th><th style="width:28px"></th><th>Alias</th><th>Key</th><th>Injected As</th><th>Value</th><th>Tags</th><th>Updated</th><th>Actions</th></tr>';
+    thead.innerHTML = `<tr><th style="width:32px"><input type="checkbox" id="selectAllVisible" onchange="toggleSelectAllVisible(this.checked)"></th><th style="width:28px"></th><th>${lanText('Alias','别名')}</th><th>${lanText('Key','变量名')}</th><th>${lanText('Injected As','注入为')}</th><th>${lanText('Value','密钥值')}</th><th>${lanText('Tags','标签')}</th><th>${lanText('Updated','更新时间')}</th><th>${lanText('Actions','操作')}</th></tr>`;
   } else {
     thead.innerHTML = '<tr>'
       + '<th style="width:32px"><input type="checkbox" id="selectAllVisible" onchange="toggleSelectAllVisible(this.checked)"></th>'
-      + makeSortableHeader('alias', 'Alias')
-      + makeSortableHeader('key', 'Key')
-      + '<th>Value</th>'
-      + makeSortableHeader('tags', 'Tags')
-      + makeSortableHeader('usedby', 'Used By')
-      + makeSortableHeader('updated', 'Updated')
-      + '<th>Actions</th></tr>';
+      + makeSortableHeader('alias', lanText('Alias', '别名'))
+      + makeSortableHeader('key', lanText('Key', '变量名'))
+      + `<th>${lanText('Value','密钥值')}</th>`
+      + makeSortableHeader('tags', lanText('Tags', '标签'))
+      + makeSortableHeader('usedby', lanText('Used By', '使用应用'))
+      + makeSortableHeader('updated', lanText('Updated', '更新时间'))
+      + `<th>${lanText('Actions','操作')}</th></tr>`;
   }
 
   let aliases;
@@ -3707,20 +3728,20 @@ function saveSecret() {
 
   if (!alias || !key) {
     if (!alias) {
-      document.getElementById('aliasError').textContent = 'Alias is required.';
+      document.getElementById('aliasError').textContent = localizeError('Alias is required.');
       document.getElementById('aliasError').classList.add('show');
     }
     return;
   }
 
   if (!editingAlias && !value) {
-    document.getElementById('aliasError').textContent = 'Value is required for new secrets.';
+    document.getElementById('aliasError').textContent = localizeError('Value is required for new secrets.');
     document.getElementById('aliasError').classList.add('show');
     return;
   }
 
   if ((!editingAlias && SECRETS[alias]) || (editingAlias && alias !== editingAlias && SECRETS[alias])) {
-    document.getElementById('aliasError').textContent = 'Alias already exists.';
+    document.getElementById('aliasError').textContent = localizeError('Alias already exists.');
     document.getElementById('aliasError').classList.add('show');
     return;
   }
@@ -5203,12 +5224,12 @@ async function doEditApp() {
   const nextName = document.getElementById('newAppName').value.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
   const desc = document.getElementById('newAppDesc').value.trim();
   if (!nextName) {
-    document.getElementById('appNameError').textContent = 'App name is required.';
+    document.getElementById('appNameError').textContent = localizeError('App name is required.');
     document.getElementById('appNameError').classList.add('show');
     return;
   }
   if (nextName !== name && APPS[nextName]) {
-    document.getElementById('appNameError').textContent = 'App name already exists.';
+    document.getElementById('appNameError').textContent = localizeError('App name already exists.');
     document.getElementById('appNameError').classList.add('show');
     return;
   }
