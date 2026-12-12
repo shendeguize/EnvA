@@ -1405,7 +1405,7 @@ body {
       </div>
       <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border);">
         <div style="font-size:13px;font-weight:600;color:var(--text-secondary);margin-bottom:8px;">Self Update</div>
-        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.3.2</div>
+        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.3.3</div>
         <button class="btn btn-outline btn-sm" onclick="checkForUpdates()">Check for Updates</button>
       </div>
     </div>
@@ -1700,7 +1700,19 @@ const MODAL_ZH = {
   'Remote Hosts':'远程主机','Remote Preview':'远程预览',
   'Delete Secret':'删除密钥','Delete Secrets':'删除所选密钥','Unassign Secrets':'取消分配密钥','Delete Application':'删除应用','Delete SSH Host':'删除 SSH 主机',
   'export DATABASE_URL=postgres://... or KEY=value':'export DATABASE_URL=postgres://... 或 KEY=value',
-  'Current version':'当前版本','Replace existing':'替换现有值','Ready to import.':'可以导入。','Skipped.':'已跳过。','Load a file to preview import rows.':'加载文件以预览导入项。','No secrets available in this scope.':'此范围内没有密钥。','No secrets match the current filters.':'没有符合当前筛选条件的密钥。','No secrets available.':'没有可用密钥。','Choose which secrets to export.':'选择要导出的密钥。',
+  'Current version':'当前版本',
+  'Lowercase letters, numbers, hyphens only. Immutable after creation.':'仅限小写字母、数字和连字符；创建后不可修改。',
+  'UPPER_SNAKE_CASE convention.':'建议使用大写蛇形命名。',
+  'Comma-separated tag list.':'逗号分隔的标签列表。',
+  '— None —':'— 无 —','Auto-detect':'自动检测','Flat JSON':'扁平 JSON','Enva JSON Bundle':'Enva JSON 包','YAML Bundle':'YAML 包',
+  'Use':'使用','Value (preview)':'值（预览）','Conflict':'冲突',
+  'Exports contain plaintext secrets. Downloaded files are unencrypted; delete them when no longer needed.':'导出内容包含明文密钥；下载文件未加密，请在使用后及时删除。',
+  'No SSH hosts are available from the current SSH config.':'当前 SSH 配置中没有可用的主机。',
+  'No conflicts detected. All remote additions will be merged automatically.':'未发现冲突，远端新增项将自动合并。',
+  'No conflicts detected. Remote additions will be merged automatically.':'未发现冲突，远端新增项将自动合并。',
+  'Vaults are identical — nothing to merge.':'密钥库完全一致，无需合并。',
+  'Override env var (optional)':'覆盖变量名（可选）',
+  'Fix the file format and try again.':'请修正文件格式后重试。','Replace existing':'替换现有值','Ready to import.':'可以导入。','Skipped.':'已跳过。','Load a file to preview import rows.':'加载文件以预览导入项。','No secrets available in this scope.':'此范围内没有密钥。','No secrets match the current filters.':'没有符合当前筛选条件的密钥。','No secrets available.':'没有可用密钥。','Choose which secrets to export.':'选择要导出的密钥。',
   'Add Host':'添加主机','New Host':'新建主机',
   'Search aliases, keys, tags...':'搜索别名、变量名、标签...',
   'e.g. prod.example.com':'例如 prod.example.com','e.g. deploy':'例如 deploy',
@@ -1732,6 +1744,10 @@ function applyModalTranslations() {
       const raw = node.nodeValue;
       const trimmed = raw.trim();
       if (trimmed && map[trimmed]) node.nodeValue = raw.replace(trimmed, map[trimmed]);
+      else if (currentLang === 'zh' && trimmed.startsWith('Resolved path:')) node.nodeValue = raw.replace('Resolved path:', '解析后路径:');
+      else if (currentLang === 'en' && trimmed.startsWith('解析后路径:')) node.nodeValue = raw.replace('解析后路径:', 'Resolved path:');
+      else if (currentLang === 'zh' && trimmed.startsWith('Current version:')) node.nodeValue = raw.replace('Current version:', '当前版本:');
+      else if (currentLang === 'en' && trimmed.startsWith('当前版本:')) node.nodeValue = raw.replace('当前版本:', 'Current version:');
     }
     root.querySelectorAll('[placeholder]').forEach(el => {
       const value = el.getAttribute('placeholder');
@@ -1803,7 +1819,7 @@ let selectedSecretAliases = new Set();
 const APPS = {};
 
 const SSH_HOSTS = {};
-let APP_VERSION = 'v2.3.2';
+let APP_VERSION = 'v2.3.3';
 
 let currentView = 'all';
 let revealedValues = new Set();
@@ -2842,13 +2858,13 @@ function renderMergeTable(diff) {
   const noConflict = document.getElementById('mergeNoConflicts');
   if (allItems.length === 0) {
     noConflict.style.display = 'block';
-    noConflict.textContent = 'Vaults are identical — nothing to merge.';
+    noConflict.textContent = lanText('Vaults are identical — nothing to merge.', '密钥库完全一致，无需合并。');
     return;
   }
   const hasConflicts = allItems.some(i => i.status === 'Modified');
   if (!hasConflicts) {
     noConflict.style.display = 'block';
-    noConflict.textContent = 'No conflicts detected. Remote additions will be merged automatically.';
+    noConflict.textContent = lanText('No conflicts detected. Remote additions will be merged automatically.', '未发现冲突，远端新增项将自动合并。');
   } else {
     noConflict.style.display = 'none';
   }
@@ -3730,7 +3746,7 @@ function unassignSecret(alias) {
 function openAssignModal() {
   const app = APPS[currentView];
   if (!app) return;
-  document.getElementById('assignModalTitle').textContent = `Assign Secrets to ${currentView}`;
+  document.getElementById('assignModalTitle').textContent = lanText(`Assign Secrets to ${currentView}`, `将密钥分配到 ${currentView}`);
   const list = document.getElementById('assignList');
   const emptyMsg = document.getElementById('assignEmpty');
   list.innerHTML = '';
@@ -4604,8 +4620,10 @@ function renderExportSelectionList() {
 
   const selectedVisibleCount = visibleAliases.filter(alias => exportSelectionAliases.has(alias)).length;
   summary.textContent = visibleAliases.length === allAliases.length
-    ? `${exportSelectionAliases.size} selected of ${allAliases.length}`
-    : `${selectedVisibleCount} selected of ${visibleAliases.length} shown (${exportSelectionAliases.size} total selected of ${allAliases.length})`;
+    ? (currentLang === 'zh' ? `已选择 ${exportSelectionAliases.size} / ${allAliases.length}` : `${exportSelectionAliases.size} selected of ${allAliases.length}`)
+    : (currentLang === 'zh'
+        ? `显示 ${visibleAliases.length} 项中已选 ${selectedVisibleCount} 项（总计 ${exportSelectionAliases.size} / ${allAliases.length}）`
+        : `${selectedVisibleCount} selected of ${visibleAliases.length} shown (${exportSelectionAliases.size} total selected of ${allAliases.length})`);
 }
 
 function setAllExportRows(selected) {

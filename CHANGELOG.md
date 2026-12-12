@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.3.3] - 2026-12-12
+
+### Fixed
+
+- Remaining Chinese dialog strings: assignment titles, secret helper hints,
+  import format/table labels, export warnings and counts, remote empty state,
+  settings path/version text, and merge empty states.
+- Modal language switching now updates dynamic summaries and path previews
+  without losing icons or code formatting.
+
 ## [2.3.2] - 2026-12-12
 
 ### Fixed
@@ -473,7 +483,8 @@ First stable release of the Enva CLI and vault tooling.
 
 - Prebuilt binaries for this release: `enva-linux-x86_64`, `enva-linux-aarch64`, `enva-macos-aarch64`. Verify with `SHA256SUMS` attached to the GitHub release.
 
-[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.3.2...HEAD
+[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.3.3...HEAD
+[2.3.3]: https://github.com/shendeguize/EnvA/releases/tag/v2.3.3
 [2.3.2]: https://github.com/shendeguize/EnvA/releases/tag/v2.3.2
 [2.3.1]: https://github.com/shendeguize/EnvA/releases/tag/v2.3.1
 [2.3.0]: https://github.com/shendeguize/EnvA/releases/tag/v2.3.0
