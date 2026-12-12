@@ -184,10 +184,30 @@ impl LanService {
     }
 
     pub fn peers(&self) -> Vec<PeerRecord> {
-        self.peers
-            .lock()
-            .map(|peers| peers.all())
-            .unwrap_or_default()
+        let discovered = self
+            .discovery
+            .read()
+            .map(|discovery| discovery.list())
+            .unwrap_or_default();
+        let Ok(mut peers) = self.peers.lock() else {
+            return Vec::new();
+        };
+        for record in peers.all() {
+            let Some(current) = discovered.iter().find(|peer| peer.id == record.id) else {
+                continue;
+            };
+            let name = current.name.trim();
+            if name.is_empty() || name == record.name {
+                continue;
+            }
+            let mut updated = record;
+            updated.name = name.to_string();
+            updated.last_host = Some(current.host.clone());
+            updated.last_port = Some(current.port);
+            updated.last_seen = Some(now_iso());
+            let _ = peers.upsert(updated);
+        }
+        peers.all()
     }
 
     pub fn nearby(&self) -> Vec<DiscoveredPeer> {
@@ -378,7 +398,14 @@ impl LanService {
         let addr: SocketAddr = format!("{host}:{port}")
             .parse()
             .map_err(|_| LanError::InvalidAddress(format!("{host}:{port}")))?;
-        let response = sync_request(addr, &peer, &self.identity, command).await?;
+        let response = sync_request(
+            addr,
+            &peer,
+            &self.identity,
+            &self.status().device_name,
+            command,
+        )
+        .await?;
         if let Ok(mut peers) = self.peers.lock() {
             if let Some(mut entry) = peers.get(peer_id).cloned() {
                 entry.last_seen = Some(now_iso());
@@ -459,8 +486,8 @@ impl LanService {
     ) -> Result<(), LanError> {
         let (mut channel, remote_static) = sync_as_responder(stream, &self.identity).await?;
         let hello = channel.recv_wire().await?;
-        let protocol = match hello {
-            Wire::SyncHello { protocol, .. } => protocol,
+        let (protocol, remote_name) = match hello {
+            Wire::SyncHello { protocol, name } => (protocol, name),
             other => {
                 let _ = channel
                     .send_wire(&Wire::Error {
@@ -483,11 +510,22 @@ impl LanService {
                 local: PROTOCOL_VERSION,
             });
         }
-        let authorized = self
+        let mut authorized_peer = self
             .peers
             .lock()
-            .map(|peers| peers.by_public_key(&remote_static).is_some())
-            .unwrap_or(false);
+            .ok()
+            .and_then(|peers| peers.by_public_key(&remote_static).cloned());
+        let authorized = authorized_peer.is_some();
+        if let Some(peer) = authorized_peer.as_mut() {
+            let name = remote_name.trim();
+            if !name.is_empty() && name != peer.name {
+                peer.name = name.to_string();
+                peer.last_seen = Some(now_iso());
+                if let Ok(mut peers) = self.peers.lock() {
+                    let _ = peers.upsert(peer.clone());
+                }
+            }
+        }
         if !authorized {
             let _ = channel
                 .send_wire(&Wire::Error {
@@ -736,6 +774,8 @@ mod tests {
         assert_eq!(a.status().nearby_peers, 0);
         assert_eq!(a.status().paired_peers, 1);
 
+        let renamed_b = b.rename_device("B renamed").unwrap();
+        assert_eq!(renamed_b, "B renamed");
         let info = b
             .sync_with(&a_peer.id, SyncCommand::VaultInfo)
             .await
@@ -744,6 +784,12 @@ mod tests {
             info,
             SyncResponse::VaultInfo { exists: false, .. }
         ));
+        let a_peer_after = a
+            .peers()
+            .into_iter()
+            .find(|peer| peer.name == "B renamed")
+            .expect("A should learn B's renamed device name during sync");
+        assert_eq!(a_peer_after.id, a_peer.id);
 
         let payload = b"encrypted-vault-bytes".to_vec();
         let ack = b

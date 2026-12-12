@@ -343,6 +343,7 @@ pub async fn sync_request(
     addr: SocketAddr,
     expected_peer: &PeerRecord,
     identity: &Identity,
+    local_name: &str,
     command: SyncCommand,
 ) -> Result<SyncResponse, LanError> {
     let mut stream = TcpStream::connect(addr).await?;
@@ -370,7 +371,7 @@ pub async fn sync_request(
     channel
         .send_wire(&Wire::SyncHello {
             protocol: PROTOCOL_VERSION,
-            name: identity.id(),
+            name: local_name.to_string(),
         })
         .await?;
     let welcome = channel.recv_wire().await?;
@@ -587,7 +588,7 @@ mod tests {
                 .unwrap();
         });
 
-        let response = sync_request(addr, &expected, &a, SyncCommand::VaultInfo)
+        let response = sync_request(addr, &expected, &a, "A", SyncCommand::VaultInfo)
             .await
             .unwrap();
         match response {
