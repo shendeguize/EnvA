@@ -1405,7 +1405,7 @@ body {
       </div>
       <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border);">
         <div style="font-size:13px;font-weight:600;color:var(--text-secondary);margin-bottom:8px;">Self Update</div>
-        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.3.3</div>
+        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.3.4</div>
         <button class="btn btn-outline btn-sm" onclick="checkForUpdates()">Check for Updates</button>
       </div>
     </div>
@@ -1819,7 +1819,7 @@ let selectedSecretAliases = new Set();
 const APPS = {};
 
 const SSH_HOSTS = {};
-let APP_VERSION = 'v2.3.3';
+let APP_VERSION = 'v2.3.4';
 
 let currentView = 'all';
 let revealedValues = new Set();
@@ -2112,7 +2112,71 @@ function bindPathField(inputId, checkboxId, previewId, kind, persistVaultPath = 
 }
 
 /* ─── Utilities ───────────────────────────────────────── */
+const TOAST_ZH = {
+  'Only web-managed hosts can be edited.':'只能编辑由 Web UI 管理的主机。',
+  'Only web-managed hosts can be deleted.':'只能删除由 Web UI 管理的主机。',
+  'SSH hosts refreshed.':'SSH 主机已刷新。',
+  'Merge applied successfully.':'合并已成功应用。',
+  'Clear the search filter before reordering.':'重新排序前请清除搜索条件。',
+  'Failed to save secret order.':'保存密钥顺序失败。',
+  'Choose an app first.':'请先选择应用。',
+  'Value copied to clipboard.':'密钥值已复制到剪贴板。',
+  'Copied to clipboard.':'已复制到剪贴板。',
+  'Nothing to copy yet.':'暂无可复制内容。',
+  'Nothing to download yet.':'暂无可下载内容。',
+  'Choose an import file first.':'请先选择导入文件。',
+  'Select at least one secret to import.':'请至少选择一个要导入的密钥。',
+  'Device name cannot be empty.':'设备名称不能为空。',
+  'Enter a LAN address.':'请输入局域网地址。',
+  'Select a nearby device first.':'请先选择附近设备。',
+  'Paste the pairing code.':'请输入配对码。',
+  'Select a paired device first.':'请先选择已配对设备。',
+  'Pair with this nearby device before previewing its vault.':'请先与此附近设备配对，再预览其密钥库。',
+  'Pair with this nearby device before syncing its vault.':'请先与此附近设备配对，再同步其密钥库。',
+  'Pair with this nearby device before previewing its config.':'请先与此附近设备配对，再预览其配置。',
+  'Pair with this nearby device before syncing its config.':'请先与此附近设备配对，再同步其配置。',
+  'No "=" found. Expected format: KEY=VALUE or export KEY=VALUE':'未找到“=”。格式应为 KEY=VALUE 或 export KEY=VALUE。',
+  'Saved':'已保存'
+};
+const TOAST_PATTERNS = [
+  [/^Failed to load secrets for (.+): (.+)$/, m => `加载 ${m[1]} 的密钥失败：${m[2]}`],
+  [/^SSH host "(.+)" updated\.$/, m => `SSH 主机“${m[1]}”已更新。`],
+  [/^SSH host "(.+)" added\.$/, m => `SSH 主机“${m[1]}”已添加。`],
+  [/^SSH host "(.+)" deleted\.$/, m => `SSH 主机“${m[1]}”已删除。`],
+  [/^Loaded remote preview from (.+)\.$/, m => `已从 ${m[1]} 加载远程预览。`],
+  [/^Selected items deployed to (.+)\.$/, m => `所选项目已部署到 ${m[1]}。`],
+  [/^Selected items synced from (.+)\.$/, m => `已从 ${m[1]} 同步所选项目。`],
+  [/^Vault deployed to (.+)\.$/, m => `密钥库已部署到 ${m[1]}。`],
+  [/^Vault synced from (.+)\.$/, m => `已从 ${m[1]} 同步密钥库。`],
+  [/^(\d+) secret\(s\) deleted\.$/, m => `已删除 ${m[1]} 个密钥。`],
+  [/^(\d+) secret\(s\) unassigned from (.+)\.$/, m => `已从 ${m[2]} 取消分配 ${m[1]} 个密钥。`],
+  [/^(\d+) secret\(s\) assigned to (.+)\.$/, m => `已将 ${m[1]} 个密钥分配到 ${m[2]}。`],
+  [/^Secret "(.+)" updated\.$/, m => `密钥“${m[1]}”已更新。`],
+  [/^Secret "(.+)" added\.$/, m => `密钥“${m[1]}”已添加。`],
+  [/^Secret "(.+)" deleted\.$/, m => `密钥“${m[1]}”已删除。`],
+  [/^"(.+)" unassigned from (.+)\.$/, m => `已从 ${m[2]} 取消分配“${m[1]}”。`],
+  [/^(\d+) secret\(s\) added\.$/, m => `已添加 ${m[1]} 个密钥。`],
+  [/^Imported (\d+) secret\(s\)(?: and (\d+) app\(s\))?\.$/, m => `已导入 ${m[1]} 个密钥${m[2] ? `和 ${m[2]} 个应用` : ''}。`],
+  [/^Downloaded (.+)\.$/, m => `已下载 ${m[1]}。`],
+  [/^Device name set to (.+)\.$/, m => `设备名称已设置为 ${m[1]}。`],
+  [/^Added (.+)\.$/, m => `已添加 ${m[1]}。`],
+  [/^Paired with (.+)\.$/, m => `已与 ${m[1]} 配对。`],
+  [/^App "(.+)" created\.$/, m => `应用“${m[1]}”已创建。`],
+  [/^App "(.+)" updated\.$/, m => `应用“${m[1]}”已更新。`],
+  [/^App "(.+)" deleted\.$/, m => `应用“${m[1]}”已删除。`]
+];
+function localizeToast(message) {
+  if (currentLang !== 'zh' || typeof message !== 'string') return message;
+  if (TOAST_ZH[message]) return TOAST_ZH[message];
+  for (const [pattern, format] of TOAST_PATTERNS) {
+    const match = message.match(pattern);
+    if (match) return format(match);
+  }
+  return message;
+}
+
 function toast(msg, type = 'success') {
+  msg = localizeToast(msg);
   const c = document.getElementById('toastContainer');
   const d = document.createElement('div');
   d.className = `toast toast-${type}`;
@@ -2128,6 +2192,12 @@ function timeAgo(iso) {
   const d = new Date(iso);
   const now = new Date();
   const diff = Math.floor((now - d) / 1000);
+  if (currentLang === 'zh') {
+    if (diff < 60) return '刚刚';
+    if (diff < 3600) return `${Math.floor(diff / 60)} 分钟前`;
+    if (diff < 86400) return `${Math.floor(diff / 3600)} 小时前`;
+    return `${Math.floor(diff / 86400)} 天前`;
+  }
   if (diff < 60) return 'just now';
   if (diff < 3600) return Math.floor(diff / 60) + 'm ago';
   if (diff < 86400) return Math.floor(diff / 3600) + 'h ago';
