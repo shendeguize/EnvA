@@ -33,7 +33,7 @@ tower-http = { version = "0.7", features = ["cors"] }
 rust-embed = { version = "8" }
 
 serde_norway = "0.9"
-dirs = "6"
+dirs = "7"
 jiff = { version = "1", default-features = false, features = ["std"] }
 base64 = "0.23"
 ureq = { version = "2.12", default-features = false, features = ["tls"] }
