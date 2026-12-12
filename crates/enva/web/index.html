@@ -1405,7 +1405,7 @@ body {
       </div>
       <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border);">
         <div style="font-size:13px;font-weight:600;color:var(--text-secondary);margin-bottom:8px;">Self Update</div>
-        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.3.1</div>
+        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.3.2</div>
         <button class="btn btn-outline btn-sm" onclick="checkForUpdates()">Check for Updates</button>
       </div>
     </div>
@@ -1803,7 +1803,7 @@ let selectedSecretAliases = new Set();
 const APPS = {};
 
 const SSH_HOSTS = {};
-let APP_VERSION = 'v2.3.1';
+let APP_VERSION = 'v2.3.2';
 
 let currentView = 'all';
 let revealedValues = new Set();
@@ -5200,9 +5200,26 @@ document.addEventListener('keydown', e => {
 });
 
 /* ─── Confirm Dialog ──────────────────────────────────── */
+function localizeConfirmText(text) {
+  if (currentLang !== 'zh') return text;
+  let match = text.match(/^Delete "(.+)"\? This removes it from all apps\.$/);
+  if (match) return `删除“${match[1]}”？这会从所有应用中移除该密钥。`;
+  match = text.match(/^Delete (\d+) selected secret\(s\)\? This removes them from all apps\.$/);
+  if (match) return `删除所选 ${match[1]} 个密钥？这会从所有应用中移除它们。`;
+  match = text.match(/^Unassign (\d+) selected secret\(s\) from (.+)\?$/);
+  if (match) return `从 ${match[2]} 取消分配所选 ${match[1]} 个密钥？`;
+  match = text.match(/^Delete SSH host "(.+)"\?$/);
+  if (match) return `删除 SSH 主机“${match[1]}”？`;
+  match = text.match(/^Delete app "(.+)"\? It has (\d+) assigned secret\(s\)\. Secrets themselves are NOT deleted\.$/);
+  if (match) return `删除应用“${match[1]}”？它有 ${match[2]} 个已分配密钥。密钥本身不会被删除。`;
+  match = text.match(/^Delete app "(.+)"\?$/);
+  if (match) return `删除应用“${match[1]}”？`;
+  return text;
+}
+
 function showConfirm(title, text, onConfirm) {
   document.getElementById('confirmTitle').textContent = title;
-  document.getElementById('confirmText').textContent = text;
+  document.getElementById('confirmText').textContent = localizeConfirmText(text);
   confirmCallback = onConfirm;
   document.getElementById('confirmOverlay').classList.add('show');
   applyModalTranslations();
