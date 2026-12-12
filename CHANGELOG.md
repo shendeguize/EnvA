@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.3.7] - 2026-12-13
+
+### Fixed
+
+- Paired-device names now refresh from current mDNS advertisements, and sync
+  handshakes carry the local device name so the responder updates its stored
+  peer name. Renaming a device no longer leaves the other side showing the
+  name captured at pairing time.
+
 ## [2.3.6] - 2026-12-13
 
 ### Fixed
@@ -511,7 +520,8 @@ First stable release of the Enva CLI and vault tooling.
 
 - Prebuilt binaries for this release: `enva-linux-x86_64`, `enva-linux-aarch64`, `enva-macos-aarch64`. Verify with `SHA256SUMS` attached to the GitHub release.
 
-[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.3.6...HEAD
+[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.3.7...HEAD
+[2.3.7]: https://github.com/shendeguize/EnvA/releases/tag/v2.3.7
 [2.3.6]: https://github.com/shendeguize/EnvA/releases/tag/v2.3.6
 [2.3.5]: https://github.com/shendeguize/EnvA/releases/tag/v2.3.5
 [2.3.4]: https://github.com/shendeguize/EnvA/releases/tag/v2.3.4
