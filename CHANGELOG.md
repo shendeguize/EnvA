@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.3.5] - 2026-12-12
+
+### Fixed
+
+- Login password errors are localized, including the initial wrong-password
+  state.
+- Table headers and the All Secrets view title follow the selected language.
+
 ## [2.3.4] - 2026-12-12
 
 ### Fixed
@@ -491,7 +499,8 @@ First stable release of the Enva CLI and vault tooling.
 
 - Prebuilt binaries for this release: `enva-linux-x86_64`, `enva-linux-aarch64`, `enva-macos-aarch64`. Verify with `SHA256SUMS` attached to the GitHub release.
 
-[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.3.4...HEAD
+[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.3.5...HEAD
+[2.3.5]: https://github.com/shendeguize/EnvA/releases/tag/v2.3.5
 [2.3.4]: https://github.com/shendeguize/EnvA/releases/tag/v2.3.4
 [2.3.3]: https://github.com/shendeguize/EnvA/releases/tag/v2.3.3
 [2.3.2]: https://github.com/shendeguize/EnvA/releases/tag/v2.3.2
