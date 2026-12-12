@@ -1,6 +1,6 @@
 {
   "name": "@shendeguize/enva",
-  "version": "2.3.0",
+  "version": "2.3.1",
   "description": "Encrypted environment variable manager",
   "license": "MIT",
   "repository": {
@@ -11,12 +11,12 @@
     "enva": "bin/enva.js"
   },
   "optionalDependencies": {
-    "@shendeguize/enva-linux-x64": "2.3.0",
-    "@shendeguize/enva-linux-arm64": "2.3.0",
-    "@shendeguize/enva-darwin-x64": "2.3.0",
-    "@shendeguize/enva-darwin-arm64": "2.3.0",
-    "@shendeguize/enva-win32-x64": "2.3.0",
-    "@shendeguize/enva-win32-arm64": "2.3.0"
+    "@shendeguize/enva-linux-x64": "2.3.1",
+    "@shendeguize/enva-linux-arm64": "2.3.1",
+    "@shendeguize/enva-darwin-x64": "2.3.1",
+    "@shendeguize/enva-darwin-arm64": "2.3.1",
+    "@shendeguize/enva-win32-x64": "2.3.1",
+    "@shendeguize/enva-win32-arm64": "2.3.1"
   },
   "engines": {
     "node": ">=18"

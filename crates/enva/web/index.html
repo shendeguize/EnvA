@@ -921,20 +921,20 @@ body {
       <svg viewBox="0 0 24 24" width="24" height="24" fill="none"><rect width="24" height="24" rx="2" fill="#cfc7b8" opacity="0.15"/><path d="M12 7a2.5 2.5 0 0 0-2.5 2.5V11H9a1.5 1.5 0 0 0-1.5 1.5v4A1.5 1.5 0 0 0 9 18h6a1.5 1.5 0 0 0 1.5-1.5v-4A1.5 1.5 0 0 0 15 11h-.5V9.5A2.5 2.5 0 0 0 12 7z" fill="#cfc7b8"/></svg>
       <h2>Enva</h2>
     </div>
-    <div class="sidebar-section">Secrets Pool</div>
+    <div class="sidebar-section" data-i18n="secretsPool">Secrets Pool</div>
     <div style="padding:0 8px">
       <div class="app-item active" data-view="all" onclick="switchView('all')">
-        <span class="name">
+        <span class="name" data-i18n="allSecrets">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
           All Secrets
         </span>
         <span class="count" id="countAll">0</span>
       </div>
     </div>
-    <div class="sidebar-section">Applications</div>
+    <div class="sidebar-section" data-i18n="applications">Applications</div>
     <div class="app-list" id="appList"></div>
     <div class="sidebar-footer">
-      <button class="btn-outline" onclick="openAddAppModal()">
+      <button class="btn-outline" onclick="openAddAppModal()" data-i18n="addApp">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
         Add App
       </button>
@@ -958,7 +958,7 @@ body {
       <span class="view-title" id="viewTitle">All Secrets</span>
       <div class="search-box">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        <input type="text" id="searchInput" placeholder="Search aliases, keys, values..." oninput="renderTable()">
+        <input type="text" id="searchInput" data-i18n-placeholder="searchPlaceholder" placeholder="Search aliases, keys, values..." oninput="renderTable()">
       </div>
       <div class="tag-filter-wrap" id="tagFilterWrap">
         <button class="tag-filter-btn" id="tagFilterBtn" onclick="toggleTagFilter()" aria-haspopup="true" aria-expanded="false">
@@ -970,19 +970,19 @@ body {
       </div>
     </div>
     <div class="topbar-right">
-      <button class="btn btn-outline" onclick="openImportModal()">
+      <button class="btn btn-outline" onclick="openImportModal()" data-i18n="importBtn">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
         Import
       </button>
-      <button class="btn btn-outline" onclick="doExport()">
+      <button class="btn btn-outline" onclick="doExport()" data-i18n="exportBtn">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
         Export
       </button>
-      <button class="btn btn-outline" onclick="openRemoteModal()">
+      <button class="btn btn-outline" onclick="openRemoteModal()" data-i18n="remoteBtn">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12h16"/><path d="M12 4v16"/><circle cx="12" cy="12" r="9"/></svg>
         Remote
       </button>
-      <button class="btn btn-outline" onclick="openLanModal()">
+      <button class="btn btn-outline" onclick="openLanModal()" data-i18n="lanBtn">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.55a11 11 0 0 1 14 0"/><path d="M8.5 15.5a6 6 0 0 1 7 0"/><circle cx="12" cy="19" r="1"/></svg>
         LAN
       </button>
@@ -994,7 +994,7 @@ body {
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
         <span data-i18n="batchAdd">Batch Add</span>
       </button>
-      <button class="btn btn-success" id="btnAssign" style="display:none" onclick="openAssignModal()">
+      <button class="btn btn-success" id="btnAssign" style="display:none" onclick="openAssignModal()" data-i18n="assignSecret">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
         Assign Secret
       </button>
@@ -1005,11 +1005,11 @@ body {
     <div id="bulkBar" style="display:none;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 14px;margin:0 0 8px;background:var(--bg-secondary);border:1px solid var(--border);border-radius:8px">
       <strong id="bulkCount">0 selected</strong>
       <select id="bulkAppSelect" style="max-width:180px"></select>
-      <button class="btn btn-success btn-sm" id="bulkAssignBtn" onclick="bulkAssignSelected()">Assign</button>
-      <button class="btn btn-outline btn-sm" id="bulkUnassignBtn" onclick="bulkUnassignSelected()">Unassign</button>
-      <button class="btn btn-outline btn-sm" onclick="bulkExportSelected()">Export</button>
-      <button class="btn btn-danger btn-sm" onclick="bulkDeleteSelected()">Delete</button>
-      <button class="btn btn-outline btn-sm" onclick="clearSecretSelection()">Clear</button>
+      <button class="btn btn-success btn-sm" id="bulkAssignBtn" onclick="bulkAssignSelected()" data-i18n="bulkAssign">Assign</button>
+      <button class="btn btn-outline btn-sm" id="bulkUnassignBtn" onclick="bulkUnassignSelected()" data-i18n="bulkUnassign">Unassign</button>
+      <button class="btn btn-outline btn-sm" onclick="bulkExportSelected()" data-i18n="bulkExport">Export</button>
+      <button class="btn btn-danger btn-sm" onclick="bulkDeleteSelected()" data-i18n="bulkDelete">Delete</button>
+      <button class="btn btn-outline btn-sm" onclick="clearSecretSelection()" data-i18n="bulkClear">Clear</button>
     </div>
     <table class="secrets-table" id="secretsTable">
       <thead id="tableHead"></thead>
@@ -1405,7 +1405,7 @@ body {
       </div>
       <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border);">
         <div style="font-size:13px;font-weight:600;color:var(--text-secondary);margin-bottom:8px;">Self Update</div>
-        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.3.0</div>
+        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.3.1</div>
         <button class="btn btn-outline btn-sm" onclick="checkForUpdates()">Check for Updates</button>
       </div>
     </div>
@@ -1591,7 +1591,9 @@ const TRANSLATIONS = {
     batchAdd: 'Batch Add', batchPasteLabel: 'Paste multiple lines',
     batchPasteHint: 'One per line: <code>export KEY=VALUE</code>, <code>KEY=VALUE</code>, or <code>KEY="VALUE"</code>',
     addRow: 'Add Row', batchAssignApp: 'Assign all to app (optional)',
-    batchSubmit: 'Add All', filterTags: 'Tags'
+    batchSubmit: 'Add All', filterTags: 'Tags',
+    bulkAssign: 'Assign', bulkUnassign: 'Unassign', bulkExport: 'Export', bulkDelete: 'Delete', bulkClear: 'Clear', assignSecret: 'Assign Secret', secretsPool: 'Secrets Pool', applications: 'Applications',
+    remoteBtn: 'Remote', lanBtn: 'LAN'
   },
   zh: {
     appTitle: 'Enva', loginTitle: 'Enva', loginSubtitle: '环境变量管理器',
@@ -1623,9 +1625,123 @@ const TRANSLATIONS = {
     batchAdd: '批量添加', batchPasteLabel: '粘贴多行',
     batchPasteHint: '每行一个: <code>export KEY=VALUE</code>、<code>KEY=VALUE</code> 或 <code>KEY="VALUE"</code>',
     addRow: '添加行', batchAssignApp: '分配到应用（可选）',
-    batchSubmit: '全部添加', filterTags: '标签'
+    batchSubmit: '全部添加', filterTags: '标签',
+    bulkAssign: '分配', bulkUnassign: '取消分配', bulkExport: '导出', bulkDelete: '删除', bulkClear: '清除', assignSecret: '分配密钥', secretsPool: '密钥池', applications: '应用',
+    remoteBtn: '远程', lanBtn: '局域网'
   }
 };
+
+const MODAL_ZH = {
+  'Cancel':'取消','Save':'保存','Delete':'删除','Close':'关闭','Confirm':'确认',
+  'Are you sure?':'确定吗？','Add':'添加','Edit':'编辑','Unassign':'取消分配',
+  'Refresh':'刷新','Clear':'清除','Accept':'接受','Assign':'分配','Export':'导出',
+  'Import':'导入','Copy':'复制','Apply':'应用','Add Secret':'添加密钥',
+  'Add New Secret':'添加新密钥','Edit Secret':'编辑密钥','Save Changes':'保存更改',
+  'Alias':'别名','Key (env var name)':'变量名（环境变量）','Value':'密钥值',
+  'Description':'描述','Tags':'标签','Assign to Apps':'分配到应用',
+  'Quick Paste':'快速粘贴','Parse':'解析','Add a secret':'添加密钥',
+  'Batch Add Secrets':'批量添加密钥','Batch Add':'批量添加',
+  'Paste multiple lines':'粘贴多行','Add Row':'添加行',
+  'Assign all to app (optional)':'分配到应用（可选）','Add All':'全部添加',
+  'Assign Secrets':'分配密钥','Assign Selected':'分配所选',
+  'Import Secrets':'导入密钥','Import format':'导入格式',
+  'Assign flat imports to app (optional)':'将平铺导入分配到应用（可选）',
+  'Select All':'全选','Clear All':'清空',
+  'Export Secrets':'导出密钥','Export scope':'导出范围','Format':'格式',
+  'All Secrets':'全部密钥','All Secrets (pool)':'全部密钥（池）',
+  'Selected secrets':'所选密钥','Preview':'预览',
+  'Copy to Clipboard':'复制到剪贴板','Download File':'下载文件',
+  'LAN Devices & Sync':'局域网设备与同步',
+  'Pair once, then preview before anything changes.':'配对一次，后续操作均先预览再确认。',
+  'This device':'本机','Device name':'设备名称','Save':'保存',
+  'Paired devices':'已配对设备','Nearby devices':'附近设备',
+  'Pairing code':'配对码','Show Pairing Code':'显示配对码',
+  'Select a paired device, then preview before syncing.':'选择已配对设备，先预览再同步。',
+  'Vault':'密钥库','Vault found':'找到密钥库','No remote vault':'对端没有密钥库',
+  'Preview Vault':'预览密钥库','Merge Remote':'合并远端','Merge Local':'合并本地',
+  'Push merged vault back to this peer':'将合并后的密钥库推送到对端',
+  'Portable config':'可移植配置','Preview Config':'预览配置',
+  'Apply Remote':'应用远端','Push Local':'推送本地',
+  'Add address':'添加地址','Accept':'接受',
+  'Add Application':'添加应用','Edit Application':'编辑应用',
+  'Alias (unique identifier)':'别名（唯一标识）',
+  'App Path (executable to launch)':'应用路径（要启动的可执行文件）',
+  'Create App':'创建应用','New App Name':'新应用名称',
+  'Settings':'设置','Vault Path':'密钥库路径','Port':'端口',
+  'Check for Updates':'检查更新','Current version':'当前版本',
+  'Remote Vault Actions':'远程密钥库操作','Remote Hosts':'远程主机',
+  'New Host':'新建主机','Alias':'别名','Hostname':'主机名','User':'用户',
+  'Identity File (optional)':'身份文件（可选）',
+  'Remote vault path':'远程密钥库路径','Remote password':'远程密码',
+  'Allow overwrite':'允许覆盖','Include bindings':'包含绑定',
+  'Remote Preview':'远程预览','Preview Remote':'预览远程',
+  'Deploy Selected':'部署所选','Sync Selected':'同步所选',
+  'Deploy':'部署','Sync From':'从远端同步','Diff':'差异','Add Host':'添加主机',
+  'Vault Diff':'密钥库差异','No conflicts detected. All remote additions will be merged automatically.':'未发现冲突，远端新增项将自动合并。',
+  'All Local':'全部本地','All Remote':'全部远端','Type':'类型',
+  'Alias / Name':'别名 / 名称','Key':'变量名','Status':'状态','Resolution':'处理方式',
+  'Apply Merge':'应用合并','Overwrite':'覆盖',
+  'Use absolute path':'使用绝对路径','Resolved path':'解析后路径',
+  'Defaults to this computer\'s hostname':'默认使用本机主机名',
+  'Private IP:port, e.g. 192.168.1.23:9018':'私有 IP:端口，例如 192.168.1.23:9018',
+  'ABCD-EFGH':'ABCD-EFGH',
+  'Select a paired or nearby device.':'选择已配对或附近设备。',
+  'Portable config only; machine paths and LAN identity stay local.':'仅同步可移植配置；机器路径和局域网身份保留在本机。',
+  'No paired devices.':'暂无已配对设备。',
+  'No nearby devices. Make sure the other device runs the LAN service.':'未发现附近设备，请确认对方的 LAN 服务已启动。',
+  'This name is shown to nearby Enva devices.':'此名称会显示在附近 Enva 设备上。',
+  'Shown to nearby Enva devices. The hostname is used until you save a custom name.':'显示在附近 Enva 设备上；未保存自定义名称时使用主机名。',
+  'Select a device, paste its 4-4 code, then accept.':'选择设备，输入 4-4 配对码后接受。',
+  'Enter this code on the other device. It expires in two minutes and works once.':'在另一台设备输入此配对码；两分钟内有效，仅可使用一次。',
+  'Click Add address to use a private host:port when multicast is blocked.':'多播被阻断时，点击“添加地址”输入私有 host:port。',
+  'Use for deploy or sync-from when the destination already exists.':'目标已存在时用于部署或从远端同步。',
+  'Include secret bindings when syncing or deploying selected apps.':'同步或部署所选应用时包含密钥绑定。',
+  'Preview the remote vault to choose secrets and apps for selective sync or deploy.':'预览远程密钥库，选择要同步或部署的密钥和应用。',
+  'Remote Hosts':'远程主机','Remote Preview':'远程预览',
+  'Delete Secret':'删除密钥','Delete Secrets':'删除所选密钥','Unassign Secrets':'取消分配密钥','Delete Application':'删除应用','Delete SSH Host':'删除 SSH 主机',
+  'export DATABASE_URL=postgres://... or KEY=value':'export DATABASE_URL=postgres://... 或 KEY=value',
+  'Current version':'当前版本','Replace existing':'替换现有值','Ready to import.':'可以导入。','Skipped.':'已跳过。','Load a file to preview import rows.':'加载文件以预览导入项。','No secrets available in this scope.':'此范围内没有密钥。','No secrets match the current filters.':'没有符合当前筛选条件的密钥。','No secrets available.':'没有可用密钥。','Choose which secrets to export.':'选择要导出的密钥。',
+  'Add Host':'添加主机','New Host':'新建主机',
+  'Search aliases, keys, tags...':'搜索别名、变量名、标签...',
+  'e.g. prod.example.com':'例如 prod.example.com','e.g. deploy':'例如 deploy',
+  'e.g. prod':'例如 prod','e.g. backend, worker-2':'例如 backend、worker-2',
+  'e.g. prod-db, jwt-secret':'例如 prod-db、jwt-secret',
+  'e.g. DATABASE_URL':'例如 DATABASE_URL',
+  'e.g. python app.py, ./start.sh, node server.js':'例如 python app.py、./start.sh、node server.js',
+  'Short description':'简短描述','Short description of this secret':'此密钥的简短描述',
+  'Comma-separated: production, database':'逗号分隔：生产、数据库',
+  'Secret value...':'密钥值...','Used to decrypt previewed remote vault':'用于解密预览的远程密钥库',
+  '/srv/enva/prod.vault.json':'/srv/enva/prod.vault.json',
+  '~/.ssh/id_ed25519':'~/.ssh/id_ed25519',
+};
+const MODAL_EN = {};
+for (const [en, zh] of Object.entries(MODAL_ZH)) {
+  if (zh && !(zh in MODAL_EN)) MODAL_EN[zh] = en;
+}
+
+function applyModalTranslations() {
+  const map = currentLang === 'zh' ? MODAL_ZH : MODAL_EN;
+  const ids = ['secretModal','batchAddModal','assignModal','importModal','exportModal','lanModal','addAppModal','settingsModal','remoteModal','mergeModal','confirmOverlay'];
+  for (const id of ids) {
+    const root = document.getElementById(id);
+    if (!root) continue;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    for (const node of nodes) {
+      const raw = node.nodeValue;
+      const trimmed = raw.trim();
+      if (trimmed && map[trimmed]) node.nodeValue = raw.replace(trimmed, map[trimmed]);
+    }
+    root.querySelectorAll('[placeholder]').forEach(el => {
+      const value = el.getAttribute('placeholder');
+      if (map[value]) el.setAttribute('placeholder', map[value]);
+      else if (el.dataset.enPlaceholder && currentLang === 'en') {
+        el.setAttribute('placeholder', el.dataset.enPlaceholder);
+      }
+    });
+  }
+}
 
 let currentLang = localStorage.getItem('enva-lang') || 'en';
 let currentTheme = localStorage.getItem('enva-theme') || 'dark';
@@ -1636,10 +1752,33 @@ function setLanguage(lang) {
   localStorage.setItem('enva-lang', lang);
   document.querySelectorAll('[data-i18n]').forEach(el => {
     const key = el.getAttribute('data-i18n');
-    if (TRANSLATIONS[lang][key]) el.textContent = TRANSLATIONS[lang][key];
+    if (TRANSLATIONS[lang][key]) {
+      const value = TRANSLATIONS[lang][key];
+      if (value.includes('<code>')) {
+        el.innerHTML = value;
+      } else if (!el.children.length) {
+        el.textContent = value;
+      } else {
+        const textNodes = [...el.childNodes].filter(node => node.nodeType === Node.TEXT_NODE && node.nodeValue.trim());
+        if (textNodes.length) {
+          const node = textNodes[textNodes.length - 1];
+          node.nodeValue = node.nodeValue.replace(node.nodeValue.trim(), value);
+        } else {
+          el.appendChild(document.createTextNode(value));
+        }
+      }
+    }
   });
   const langBtn = document.getElementById('langToggle');
   if (langBtn) langBtn.textContent = lang === 'en' ? 'EN | 中' : '中 | EN';
+  document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+    const key = el.getAttribute('data-i18n-placeholder');
+    if (TRANSLATIONS[lang][key]) el.placeholder = TRANSLATIONS[lang][key];
+  });
+  applyModalTranslations();
+  if (document.getElementById('lanModal')?.classList.contains('show')) {
+    refreshLan(false);
+  }
 }
 
 function toggleLanguage() {
@@ -1664,7 +1803,7 @@ let selectedSecretAliases = new Set();
 const APPS = {};
 
 const SSH_HOSTS = {};
-let APP_VERSION = 'v2.3.0';
+let APP_VERSION = 'v2.3.1';
 
 let currentView = 'all';
 let revealedValues = new Set();
@@ -2409,7 +2548,7 @@ function resetRemoteHostForm() {
   document.getElementById('remoteHostUser').value = '';
   document.getElementById('remoteHostPort').value = '22';
   document.getElementById('remoteHostIdentityFile').value = '';
-  document.getElementById('remoteHostSaveBtn').textContent = 'Add Host';
+  document.getElementById('remoteHostSaveBtn').textContent = lanText('Add Host', '添加主机');
 }
 
 function startEditRemoteHost(alias) {
@@ -2829,7 +2968,7 @@ function switchView(view) {
   });
   const isApp = view !== 'all';
   document.getElementById('btnAssign').style.display = isApp ? 'flex' : 'none';
-  document.getElementById('viewTitle').textContent = isApp ? `${view} — ${APPS[view]?.description || ''}` : 'All Secrets';
+  document.getElementById('viewTitle').textContent = isApp ? `${view} — ${APPS[view]?.description || ''}` : lanText('All Secrets', '全部密钥');
   document.getElementById('searchInput').value = '';
   revealedValues.clear();
   selectedSecretAliases.clear();
@@ -2973,10 +3112,10 @@ function buildTagFilterDropdown() {
     return;
   }
   let html = '<div class="tag-filter-header"><span>Filter by Tags</span>';
-  html += '<button class="tag-filter-clear" onclick="clearTagFilters()">Clear</button></div>';
+  html += `<button class="tag-filter-clear" onclick="clearTagFilters()">${lanText('Clear','清除')}</button></div>`;
   html += '<div class="tag-filter-mode">';
-  html += `<button class="${tagFilterMode === 'or' ? 'active' : ''}" onclick="setTagMode('or')">Any (OR)</button>`;
-  html += `<button class="${tagFilterMode === 'and' ? 'active' : ''}" onclick="setTagMode('and')">All (AND)</button>`;
+  html += `<button class="${tagFilterMode === 'or' ? 'active' : ''}" onclick="setTagMode('or')">${lanText('Any (OR)','任意（或）')}</button>`;
+  html += `<button class="${tagFilterMode === 'and' ? 'active' : ''}" onclick="setTagMode('and')">${lanText('All (AND)','全部（且）')}</button>`;
   html += '</div>';
   for (const [tag, count] of tags) {
     const checked = activeTagFilters.has(tag) ? 'checked' : '';
@@ -3122,14 +3261,14 @@ function renderTable() {
     table.style.display = 'none';
     empty.classList.add('show');
     if (search) {
-      document.getElementById('emptyTitle').textContent = 'No matches found';
-      document.getElementById('emptyText').textContent = 'Try a different search term.';
+      document.getElementById('emptyTitle').textContent = lanText('No matches found', '没有匹配结果');
+      document.getElementById('emptyText').textContent = lanText('Try a different search term.', '请尝试其他搜索词。');
     } else if (isApp) {
-      document.getElementById('emptyTitle').textContent = 'No secrets assigned';
-      document.getElementById('emptyText').textContent = 'Assign secrets from the pool to this app.';
+      document.getElementById('emptyTitle').textContent = lanText('No secrets assigned', '尚未分配密钥');
+      document.getElementById('emptyText').textContent = lanText('Assign secrets from the pool to this app.', '从密钥池向此应用分配密钥。');
     } else {
-      document.getElementById('emptyTitle').textContent = 'No secrets yet';
-      document.getElementById('emptyText').textContent = 'Add your first secret to get started.';
+      document.getElementById('emptyTitle').textContent = lanText('No secrets yet', '暂无密钥');
+      document.getElementById('emptyText').textContent = lanText('Add your first secret to get started.', '添加第一个密钥以开始使用。');
     }
     return;
   }
@@ -3176,12 +3315,12 @@ function renderTable() {
     let actionsHtml;
     if (isApp) {
       actionsHtml = `
-        <button class="edit-btn" onclick="openEditSecret('${esc(alias)}')" title="Edit">Edit</button>
-        <button class="unassign-btn" onclick="unassignSecret('${esc(alias)}')" title="Unassign">Unassign</button>`;
+        <button class="edit-btn" onclick="openEditSecret('${esc(alias)}')" title="${lanText('Edit','编辑')}">${lanText('Edit','编辑')}</button>
+        <button class="unassign-btn" onclick="unassignSecret('${esc(alias)}')" title="${lanText('Unassign','取消分配')}">${lanText('Unassign','取消分配')}</button>`;
     } else {
       actionsHtml = `
-        <button class="edit-btn" onclick="openEditSecret('${esc(alias)}')" title="Edit">Edit</button>
-        <button class="delete-btn" onclick="deleteSecret('${esc(alias)}')" title="Delete">Delete</button>`;
+        <button class="edit-btn" onclick="openEditSecret('${esc(alias)}')" title="${lanText('Edit','编辑')}">${lanText('Edit','编辑')}</button>
+        <button class="delete-btn" onclick="deleteSecret('${esc(alias)}')" title="${lanText('Delete','删除')}">${lanText('Delete','删除')}</button>`;
     }
 
     const gripCell = isApp
@@ -3820,11 +3959,11 @@ function openImportModal() {
   document.getElementById('fileInput').value = '';
   document.getElementById('importFormat').value = 'auto';
   const sel = document.getElementById('importTargetApp');
-  sel.innerHTML = '<option value="">— No app (pool only) —</option>';
+  sel.innerHTML = `<option value="">${lanText('— No app (pool only) —', '— 不分配应用（仅密钥池）—')}</option>`;
   for (const name of Object.keys(APPS)) {
     sel.innerHTML += `<option value="${esc(name)}">${esc(name)}</option>`;
   }
-  document.getElementById('importConflictSummary').textContent = 'Load a file to preview import rows.';
+  document.getElementById('importConflictSummary').textContent = lanText('Load a file to preview import rows.', '加载文件以预览导入项。');
   renderImportRows();
   updateImportTargetAppState();
   openModal('importModal');
@@ -4101,11 +4240,11 @@ function renderImportRows() {
         ${hasExistingConflict ? `
           <label class="replace-toggle">
             <input type="checkbox" ${item.replaceExisting ? 'checked' : ''} onchange="setImportRowReplace(${index}, this.checked)">
-            <span>Replace existing</span>
+            <span>${lanText('Replace existing', '替换现有值')}</span>
           </label>
         ` : ''}
         <div class="conflict-message ${messages.length > 0 ? 'error' : ''}">
-          ${esc(item.selected ? (messages.join(' ') || 'Ready to import.') : 'Skipped.')}
+          ${esc(item.selected ? (messages.join(' ') || lanText('Ready to import.', '可以导入。')) : lanText('Skipped.', '已跳过。'))}
         </div>
       </td>`;
     body.appendChild(tr);
@@ -4113,9 +4252,12 @@ function renderImportRows() {
 
   document.getElementById('importPreview').classList.toggle('show', importData.length > 0);
   document.getElementById('importConflictSummary').textContent = importData.length === 0
-    ? 'Load a file to preview import rows.'
-    : `${selectedCount} selected${unresolvedCount > 0 ? ` • ${unresolvedCount} need attention` : ' • ready to import'}`;
+    ? lanText('Load a file to preview import rows.', '加载文件以预览导入项。')
+    : (currentLang === 'zh'
+        ? `已选择 ${selectedCount} 项${unresolvedCount > 0 ? ` · ${unresolvedCount} 项需要处理` : ' · 可以导入'}`
+        : `${selectedCount} selected${unresolvedCount > 0 ? ` • ${unresolvedCount} need attention` : ' • ready to import'}`);
   document.getElementById('importBtn').disabled = selectedCount === 0 || unresolvedCount > 0;
+  applyModalTranslations();
 }
 
 function setAllImportRows(selected) {
@@ -4427,14 +4569,16 @@ function renderExportSelectionList() {
   list.innerHTML = '';
 
   if (allAliases.length === 0) {
-    list.innerHTML = '<div class="selection-empty">No secrets available in this scope.</div>';
-    summary.textContent = 'No secrets available.';
+    list.innerHTML = `<div class="selection-empty">${lanText('No secrets available in this scope.', '此范围内没有密钥。')}</div>`;
+    summary.textContent = lanText('No secrets available.', '没有可用密钥。');
     return;
   }
 
   if (visibleAliases.length === 0) {
-    list.innerHTML = '<div class="selection-empty">No secrets match the current filters.</div>';
-    summary.textContent = `${exportSelectionAliases.size} selected of ${allAliases.length} in scope`;
+    list.innerHTML = `<div class="selection-empty">${lanText('No secrets match the current filters.', '没有符合当前筛选条件的密钥。')}</div>`;
+    summary.textContent = currentLang === 'zh'
+      ? `已选择 ${exportSelectionAliases.size} / 范围内 ${allAliases.length}`
+      : `${exportSelectionAliases.size} selected of ${allAliases.length} in scope`;
     return;
   }
 
@@ -4615,6 +4759,7 @@ let LAN_NEARBY = [];
 let LAN_SELECTED = null;
 let LAN_PREVIEW = null;
 let LAN_BUSY = false;
+function lanText(en, zh) { return currentLang === 'zh' ? zh : en; }
 
 async function openLanModal() {
   openModal('lanModal');
@@ -4640,11 +4785,15 @@ async function refreshLan(restartDiscovery = false) {
     }
     const st = data.status || {};
     statusEl.textContent = st.running
-      ? `Running as ${st.device_name}${st.device_name_auto ? ' (auto)' : ''} · ${st.paired_peers} paired · ${st.nearby_peers} nearby · port ${st.port}`
-      : `LAN is stopped. Start with "enva serve --lan" or enable lan.enabled in config.`;
+      ? lanText(
+          `Running as ${st.device_name}${st.device_name_auto ? ' (auto)' : ''} · ${st.paired_peers} paired · ${st.nearby_peers} nearby · port ${st.port}`,
+          `正在以 ${st.device_name}${st.device_name_auto ? '（自动）' : ''} 运行 · 已配对 ${st.paired_peers} 台 · 附近 ${st.nearby_peers} 台 · 端口 ${st.port}`
+        )
+      : lanText('LAN is stopped. Start with "enva serve --lan" or enable lan.enabled in config.', '局域网已停止。请运行 "enva serve --lan" 或在配置中启用 lan.enabled。');
     const nameInput = document.getElementById('lanDeviceName');
     if (nameInput && document.activeElement !== nameInput) nameInput.value = st.device_name || '';
     renderLanPeers();
+    applyModalTranslations();
   } catch (err) {
     statusEl.textContent = err.message;
   }
@@ -4700,7 +4849,7 @@ function renderLanPeers() {
   paired.innerHTML = '';
   nearby.innerHTML = '';
   if (!LAN_PAIRED.length) {
-    paired.innerHTML = '<div class="field-hint">No paired devices.</div>';
+    paired.innerHTML = `<div class="field-hint">${lanText('No paired devices.', '暂无已配对设备。')}</div>`;
   }
   for (const peer of LAN_PAIRED) {
     const row = document.createElement('div');
@@ -4710,7 +4859,7 @@ function renderLanPeers() {
     paired.appendChild(row);
   }
   if (!LAN_NEARBY.length) {
-    nearby.innerHTML = '<div class="field-hint">No nearby devices. Make sure the other device runs the LAN service.</div>';
+    nearby.innerHTML = `<div class="field-hint">${lanText('No nearby devices. Make sure the other device runs the LAN service.', '未发现附近设备，请确认对方的 LAN 服务已启动。')}</div>`;
   }
   for (const peer of LAN_NEARBY) {
     const row = document.createElement('div');
@@ -4719,9 +4868,11 @@ function renderLanPeers() {
     row.onclick = () => { LAN_SELECTED = peer.id; renderLanPeers(); };
     nearby.appendChild(row);
   }
-  document.getElementById('lanPairSummary').textContent = LAN_SELECTED
-    ? `Selected: ${LAN_SELECTED}`
-    : 'Select a paired or nearby device.';
+  const selectedPeer = LAN_PAIRED.find(p => p.id === LAN_SELECTED) || LAN_NEARBY.find(p => p.id === LAN_SELECTED);
+  document.getElementById('lanPairSummary').textContent = selectedPeer
+    ? lanText(`Selected: ${selectedPeer.name} (${LAN_PAIRED.includes(selectedPeer) ? 'paired' : 'nearby'})`, `已选择：${selectedPeer.name}（${LAN_PAIRED.includes(selectedPeer) ? '已配对' : '附近'}）`)
+    : lanText('Select a paired or nearby device.', '请选择已配对或附近设备。');
+  applyModalTranslations();
 }
 
 async function startLanPairing() {
@@ -4729,7 +4880,10 @@ async function startLanPairing() {
     const code = await apiFetch('/lan/pair/start', { method: 'POST', body: '{}' });
     document.getElementById('lanPairBox').style.display = 'block';
     document.getElementById('lanPairCode').textContent = code.code;
-    document.getElementById('lanStatus').textContent = `Pairing code shown for ${code.device_name}; expires in ${code.expires_in}s.`;
+    document.getElementById('lanStatus').textContent = lanText(
+      `Pairing code shown for ${code.device_name}; expires in ${code.expires_in}s.`,
+      `已为 ${code.device_name} 显示配对码；${code.expires_in} 秒后过期。`
+    );
     setTimeout(refreshLan, 2500);
     setTimeout(refreshLan, 6000);
   } catch (err) {
@@ -4780,18 +4934,19 @@ async function previewLanVault() {
       body: JSON.stringify({ peer_id: LAN_SELECTED })
     });
     if (!LAN_PREVIEW.exists) {
-      document.getElementById('lanPreviewSummary').textContent = 'No remote vault found.';
-      document.getElementById('lanPreview').textContent = 'The selected peer has no vault to merge.';
+      document.getElementById('lanPreviewSummary').textContent = lanText('No remote vault found.', '对端没有密钥库。');
+      document.getElementById('lanPreview').textContent = lanText('The selected peer has no vault to merge.', '所选对端没有可合并的密钥库。');
       return;
     }
     const diff = LAN_PREVIEW.diff || {};
     const count = status => (diff.secrets || []).filter(s => s.status === status).length + (diff.apps || []).filter(a => a.status === status).length;
-    document.getElementById('lanPreviewSummary').textContent =
-      `${LAN_PREVIEW.exists ? 'Vault found' : 'No remote vault'} · ` +
-      `${count('OnlyLocal')} local-only · ${count('OnlyRemote')} remote-only · ${count('Modified')} modified`;
+    document.getElementById('lanPreviewSummary').textContent = lanText(
+      `${LAN_PREVIEW.exists ? 'Vault found' : 'No remote vault'} · ${count('OnlyLocal')} local-only · ${count('OnlyRemote')} remote-only · ${count('Modified')} modified`,
+      `${LAN_PREVIEW.exists ? '找到密钥库' : '对端没有密钥库'} · 本地独有 ${count('OnlyLocal')} · 远端独有 ${count('OnlyRemote')} · 已修改 ${count('Modified')}`
+    );
     document.getElementById('lanPreview').textContent = diff.has_conflicts
-      ? 'Conflicts exist. Merge Remote keeps the peer values; Merge Local keeps this device.'
-      : 'No conflicting values. Merge will add missing remote entries.';
+      ? lanText('Conflicts exist. Merge Remote keeps the peer values; Merge Local keeps this device.', '存在冲突。“合并远端”保留对方值，“合并本地”保留本机值。')
+      : lanText('No conflicting values. Merge will add missing remote entries.', '没有冲突值。合并会补充缺失的远端条目。');
   } catch (err) {
     toast(err.message, 'error');
   }
@@ -4844,14 +4999,14 @@ async function applyLanVault(preferRemote) {
     await Promise.all([loadSecretsFromAPI(), loadAppsFromAPI()]);
     LAN_PREVIEW = null;
     document.getElementById('lanPreviewSummary').textContent = push
-      ? 'Vault merged locally and pushed to the peer. Preview again to confirm.'
-      : 'Vault merged locally. Tick "Push merged vault" to update the peer.';
+      ? lanText('Vault merged locally and pushed to the peer. Preview again to confirm.', '密钥库已在本地合并并推送到对端。可重新预览确认。')
+      : lanText('Vault merged locally. Tick "Push merged vault" to update the peer.', '密钥库已在本地合并。勾选“推送合并后的密钥库”可更新对端。');
     document.getElementById('lanPreview').textContent = '';
-    toast(push ? 'Vault merged and pushed.' : 'Vault merged locally.');
+    toast(push ? lanText('Vault merged and pushed.', '密钥库已合并并推送。') : lanText('Vault merged locally.', '密钥库已在本地合并。'));
     await refreshLan();
   } catch (err) {
     toast(err.message, 'error');
-    document.getElementById('lanPreviewSummary').textContent = 'Vault sync failed; local changes may remain. Preview again before retrying.';
+    document.getElementById('lanPreviewSummary').textContent = lanText('Vault sync failed; local changes may remain. Preview again before retrying.', '密钥库同步失败；本地可能已有变更，请重新预览后再试。');
   } finally {
     LAN_BUSY = false;
   }
@@ -4864,7 +5019,9 @@ async function previewLanConfig() {
   try {
     const data = await apiFetch('/lan/config/preview', { method: 'POST', body: JSON.stringify({ peer_id: LAN_SELECTED }) });
     const changes = data.changes || [];
-    document.getElementById('lanConfigSummary').textContent = changes.length ? `${changes.length} config change(s)` : 'Config already matches.';
+    document.getElementById('lanConfigSummary').textContent = changes.length
+      ? lanText(`${changes.length} config change(s)`, `${changes.length} 项配置变更`)
+      : lanText('Config already matches.', '配置已一致。');
     document.getElementById('lanConfigPreview').textContent = changes.join('\n');
   } catch (err) { toast(err.message, 'error'); }
 }
@@ -4881,7 +5038,7 @@ async function applyLanConfig(applyRemote, pushLocal = false) {
     await Promise.all([loadSecretsFromAPI(), loadAppsFromAPI()]);
     await refreshLan();
     document.getElementById('lanConfigSummary').textContent =
-      applyRemote ? 'Applied remote portable config.' : 'Pushed local portable config.';
+      applyRemote ? lanText('Applied remote portable config.', '已应用远端可移植配置。') : lanText('Pushed local portable config.', '已推送本地可移植配置。');
     await previewLanConfig();
   } catch (err) { toast(err.message, 'error'); }
 }
@@ -5009,6 +5166,7 @@ function doDeleteApp(name) {
 /* ─── Modal Helpers ───────────────────────────────────── */
 function openModal(id) {
   document.getElementById(id).classList.add('show');
+  applyModalTranslations();
 }
 
 function closeModal(id) {
@@ -5047,6 +5205,7 @@ function showConfirm(title, text, onConfirm) {
   document.getElementById('confirmText').textContent = text;
   confirmCallback = onConfirm;
   document.getElementById('confirmOverlay').classList.add('show');
+  applyModalTranslations();
 }
 
 function closeConfirm(confirmed) {
@@ -5059,7 +5218,7 @@ async function openSettingsModal() {
   const pt = defaultPortValue();
   document.getElementById('settingsPort').value = pt;
   document.getElementById('settingsPort').placeholder = defaultPortValue();
-  setUpdateStatus(`Current version: ${APP_VERSION}`);
+  setUpdateStatus(lanText(`Current version: ${APP_VERSION}`, `当前版本：${APP_VERSION}`));
   try {
     const settings = await apiFetch('/session/settings');
     if (!readVaultPathPrefs().raw && settings.vault_path) {
