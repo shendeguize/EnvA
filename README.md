@@ -117,6 +117,7 @@ enva serve --no-open         # do not open a browser
 The UI is embedded in the binary and binds to `127.0.0.1` by default. It includes:
 
 - secret CRUD, search, tag filters, reveal/copy, import/export
+- English / 中文 interface, including dialogs and sync status
 - checkbox selection with bulk export, assign, unassign, and delete
 - app management and ordered secret assignment
 - SSH host management and remote vault preview/merge
