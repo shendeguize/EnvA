@@ -1,10 +1,14 @@
 # Enva Documentation
 
-> Encrypted environment-variable manager with per-app injection.
-> 加密环境变量管理器，支持按应用粒度注入。
+**LOCAL-FIRST SECRET SYSTEM / 本地优先密钥系统**
+
+> Encrypted environment-variable manager with per-app injection. One vault,
+> one binary, narrow process boundaries.
+>
+> 加密环境变量管理器，支持按应用粒度注入；一个密钥库、一个二进制文件、更窄的进程边界。
 >
 > This index is the entry point for the current product contract: CLI, vault
-> format, web API, configuration, deployment, performance, and security.
+> format, Web UI, LAN sync, configuration, deployment, performance, and security.
 
 ---
 
