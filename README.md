@@ -1,112 +1,132 @@
-# Enva
+<div align="center">
+  <img src="site/assets/readme-banner.svg" alt="Enva — local-first secret system" width="100%">
+  <br><br>
+  <strong>ENVA / LOCAL-FIRST SECRET SYSTEM</strong><br>
+  <sub>Encrypted environment variables. App-scoped injection. No cloud required.</sub>
+  <br><br>
+  <code>LOCAL ONLY</code> · <code>AES-256-GCM</code> · <code>ARGON2ID</code> · <code>6 TARGETS</code> · <code>CLI + WEB + LAN + SSH</code>
+</div>
 
-**Local-first secrets for the apps that need them.** Enva keeps encrypted
-environment variables in one vault, gives each app only the values assigned to
-it, and injects them into the exact child process you launch.
+<br>
 
-[CI](https://github.com/shendeguize/EnvA/actions/workflows/ci.yml) ·
-[Latest release](https://github.com/shendeguize/EnvA/releases/latest) ·
-[Documentation](docs/README.md) · [Project site](https://shendeguize.github.io/EnvA/) ·
-[Interactive demo](https://shendeguize.github.io/EnvA/demo.html)
+> **OPERATOR NOTE**
+>
+> A secret should not outlive its context. Enva keeps one encrypted vault on
+> disk, gives an app only the variables assigned to it, and injects them into
+> the exact child process that needs them.
 
-```bash
-enva vault init
-enva vault set db-url -k DATABASE_URL -V "postgres://user:pass@host/db"
-enva vault assign db-url --app backend
-enva --cmd 'printenv DATABASE_URL' backend
-```
+<div align="center">
+  <a href="https://github.com/shendeguize/EnvA/releases/latest">RELEASES</a>
+  ·
+  <a href="docs/README.md">DOCUMENTATION</a>
+  ·
+  <a href="https://shendeguize.github.io/EnvA/">PROJECT SITE</a>
+  ·
+  <a href="https://shendeguize.github.io/EnvA/demo.html">INTERACTIVE DEMO</a>
+</div>
 
-No plaintext `.env` files, no shell-history leaks, no “all secrets to every
-process” shortcuts.
+---
 
-## Why Enva
+## 00 // WHY ENVA
 
-- **One encrypted vault** — AES-256-GCM per value with alias-bound AAD,
-  Argon2id key derivation, and a file-wide HMAC-SHA256 integrity check.
-- **Per-app isolation** — an app receives only its assigned secrets, in binding
-  order, with per-app variable-name overrides.
-- **Child-process injection** — values are injected into `enva --cmd … <APP>`
-  or an app launch, never into the parent shell.
-- **Local network sync** — discover paired devices over mDNS, preview and merge
-  vaults, and sync portable config without a cloud account.
-- **One self-contained binary** — CLI, embedded Web UI, SSH transfer, LAN sync,
-  and self-update in a single native executable.
+Most local secret setups collapse into one of two failure modes: plaintext
+`.env` files scattered across projects, or one broad environment exposed to
+every process. Enva takes a narrower path.
 
-## Install
+| Problem | Enva response |
+|---|---|
+| Secrets live in plaintext files | One AES-256-GCM vault, Argon2id-derived key |
+| Every app receives every variable | Per-app assignments and ordered injection |
+| Values leak into shell history | Child-process injection via `enva --cmd` |
+| Sync means a hosted service | LAN pairing with pinned Noise keys |
+| A binary needs a runtime | One native executable: CLI, Web UI, LAN, SSH |
 
-### Linux / macOS
+### Core properties
+
+- **Encrypted at rest** — each value is sealed with AES-256-GCM and bound to
+  its alias; the vault carries an HMAC-SHA256 integrity check.
+- **App-scoped** — an app receives only its bindings, in order, with optional
+  variable-name overrides.
+- **Process-scoped** — injection targets a child process, not the parent shell.
+- **Local-first** — the Web UI binds to `127.0.0.1`; no telemetry, no account,
+  no external runtime.
+- **Portable** — Linux, macOS, and Windows on x86_64 and arm64.
+
+---
+
+## 01 // BOOT SEQUENCE
+
+### Install
+
+**Linux / macOS**
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/shendeguize/EnvA/main/scripts/install.sh | bash
 ```
 
-Installs to `~/.local/bin/enva` (`INSTALL_DIR=/usr/local/bin` to override),
-verifies `SHA256SUMS`, and runs the vault self-test.
+Installs to `~/.local/bin/enva` by default. Set `INSTALL_DIR=/usr/local/bin`
+to override, or `ENVA_RELEASE_TAG=vX.Y.Z` to pin a release. The installer
+verifies `SHA256SUMS` before installing.
 
-### Windows
+**Windows**
 
 ```powershell
 irm https://raw.githubusercontent.com/shendeguize/EnvA/main/scripts/install.ps1 | iex
 ```
 
-Installs to `%LOCALAPPDATA%\Enva\bin\enva.exe` and verifies `SHA256SUMS`.
-
-### npm
+**npm**
 
 ```bash
 npm install -g @shendeguize/enva
 ```
 
-The launcher selects a native package for Linux, macOS, or Windows on x64/arm64.
-Running `enva update` on an npm-managed binary warns and points at npm.
+The launcher resolves the native package for the current platform.
 
-### From source
-
-Requires the Rust toolchain pinned in `rust-toolchain.toml`.
+**From source**
 
 ```bash
 git clone https://github.com/shendeguize/EnvA.git
 cd EnvA
 cargo build --release
 install -m 0755 target/release/enva ~/.local/bin/enva
-enva vault self-test
 ```
 
-## Quick start
+### First contact
 
 ```bash
-# Create an encrypted vault (password prompted twice)
+# create the vault
 enva vault init --vault ~/.enva/vault.json
 
-# Store a secret: alias is stable; --key is the injected variable name
+# store a secret: alias is stable, --key is the injected name
 enva vault set db-url -k DATABASE_URL -V "postgres://user:pass@host/db"
 
-# Assign it to one app
+# assign it to one app
 enva vault assign db-url --app backend
 
-# Dry run: show the redacted variables backend would receive
+# show the redacted variables backend would receive
 enva backend
 
-# Run a command in a child process with only backend's secrets
+# run a child process with only backend's secrets
 enva --cmd 'printenv DATABASE_URL' backend
 ```
 
-Use `--password-stdin` or `ENVA_PASSWORD` for scripts and CI:
+For scripts and CI, keep the password out of argv:
 
 ```bash
 printf '%s\n' "$VAULT_PW" | enva --password-stdin --cmd ./run-tests.sh backend
 ```
 
-### Injection rules
+**Injection rules**
 
-- Assignments are ordered; when two bindings resolve to the same variable name,
-  the later one wins.
-- `$NAME` / `${NAME}` references in values resolve from earlier injected values;
-  use `\$` for a literal dollar sign.
-- Existing parent-environment variables are preserved unless
+- Later assignments win when two bindings resolve to the same variable name.
+- `$NAME` / `${NAME}` references resolve from earlier injected values; `\$`
+  produces a literal dollar sign.
+- Parent-environment variables are preserved unless
   `apps.<name>.override_system: true`.
 
-## Web UI
+---
+
+## 02 // WEB TERMINAL
 
 ```bash
 enva                         # reuse last port or config default, open browser
@@ -114,22 +134,34 @@ enva serve --port 3000       # explicit port
 enva serve --no-open         # do not open a browser
 ```
 
-The UI is embedded in the binary and binds to `127.0.0.1` by default. It includes:
+The embedded UI is served from the binary and binds to `127.0.0.1` by default.
+Sign in with the vault password; the derived key stays in the server session
+for `web.session_timeout` (default 30 minutes).
 
-- secret CRUD, search, tag filters, reveal/copy, import/export
-- English / 中文 interface, including dialogs and sync status
-- checkbox selection with bulk export, assign, unassign, and delete
-- app management and ordered secret assignment
-- SSH host management and remote vault preview/merge
-- LAN devices, pairing, vault preview/merge/push, and portable config sync
-- self-update check/apply
+| Surface | Capability |
+|---|---|
+| Secrets | CRUD, reveal/copy, search, tags, import/export |
+| Batch | checkbox selection, export, assign, unassign, delete |
+| Apps | create/edit/delete, ordered bindings, variable overrides |
+| Remote | SSH host management, preview, deploy, pull, diff, merge |
+| LAN | device name, pairing, vault preview/merge/push, portable config |
+| System | theme, English/中文, self-update check/apply |
 
-Sign in with the vault password; the derived key is cached for
-`web.session_timeout` (default 30 minutes).
+The LAN panel is **LAN Devices & Sync**. A normal vault merge has an explicit
+**Push merged vault back to this peer** option; leaving it checked updates both
+devices. A device name defaults to the hostname and can be changed in the panel
+or with:
 
-## LAN sync
+```bash
+enva lan rename "studio-mac"
+```
 
-Enable the separate LAN listener:
+---
+
+## 03 // LOCAL NETWORK
+
+LAN sync is **off by default**. It uses a separate listener; the Web UI remains
+loopback-only.
 
 ```yaml
 # ~/.enva/config.yaml
@@ -142,25 +174,25 @@ lan:
 
 ```bash
 enva serve --port 9019
-# or for one run without editing config:
+# one run without editing config:
 enva serve --port 9019 --lan
 ```
 
-Pair once:
+### Pair once
 
 ```bash
-# Device A shows a one-time code
+# device A: show a one-time code
 enva lan pair
 
-# Device B accepts it
+# device B: accept it, by peer id or direct address
 enva lan accept <A-id-or-host:port> --code ABCD-EFGH
 ```
 
-Pairing codes are eight Crockford Base32 characters in a `XXXX-XXXX` layout,
-single-use, valid for two minutes, and rate-limited. Both devices pin each
-other's static keys after pairing; a changed key is rejected.
+Codes are eight Crockford Base32 characters in `XXXX-XXXX` form: single-use,
+two-minute, and rate-limited. After pairing, each side pins the other's static
+Noise key; a changed key is rejected.
 
-Vault and config sync:
+### Sync
 
 ```bash
 enva lan sync <peer> --scope vault
@@ -168,58 +200,42 @@ enva lan sync <peer> --scope vault --merge --prefer-remote --push
 enva lan sync <peer> --scope config --apply
 ```
 
-In the Web UI, open **LAN Devices & Sync**, select a paired device, preview the
-vault, then merge. **Push merged vault** is enabled by default so both devices
-are updated; uncheck it for a local-only merge. Both vaults must use the same
-vault password. Portable config excludes machine paths, the Web UI host/port,
-and LAN identity.
+Vault sync transfers the encrypted vault and uses the local password for
+diff/merge; **both devices must use the same vault password**. Config sync is
+portable and covers `logging.level`, `defaults.kdf`, and app path/metadata.
+Secret assignments travel with the vault, not the portable config. A pushed
+logging-level change takes effect after the remote service restarts.
 
-Change the advertised device name in the LAN panel or with:
+When mDNS is blocked, use **Add address** with a private `host:port`, or
+`enva lan accept <host:port> --code <code>`.
 
-```bash
-enva lan rename "studio-mac"
-```
+---
 
-If multicast is blocked, use **Add address** with a private `host:port`.
+## 04 // SECURITY MODEL
 
-See [docs/lan-sync.md](docs/lan-sync.md) for the threat model and workflow.
-
-## Security model
-
-| Layer | Choice |
-|-------|--------|
+| Layer | Primitive |
+|---|---|
 | Value encryption | AES-256-GCM, unique nonce, `secrets:<alias>` AAD |
-| Key derivation | Argon2id (configurable cost; secure defaults) |
+| Key derivation | Argon2id |
 | File integrity | HMAC-SHA256 over canonical vault bytes |
-| Vault persistence | atomic replace, `0600` on Unix / ACL on Windows |
+| Persistence | atomic replace; `0600` on Unix / ACL on Windows |
 | Web UI | loopback-only, Bearer JWT, login rate limiting |
-| LAN | private/link-local peers only, Noise handshake, pinned keys |
+| LAN | private/link-local only, Noise, pinned peer keys |
+| Pairing | 4-4 one-time code, TTL, source rate limit |
 
-Enva is a local tool, not a hosted service. Back up the vault and protect the
-vault password and `~/.enva` directory. See [docs/security.md](docs/security.md).
+Enva is a local tool, not a hosted service. Protect the vault password and the
+`~/.enva` directory, and keep backups of the vault. See
+[docs/security.md](docs/security.md) for the full threat model.
 
-## CLI at a glance
+---
 
-```bash
-enva vault init|set|get|list|edit|delete|assign|unassign|export|import
-enva <app> [args...]                 # launch an app with injected env
-enva --cmd "<command>" <app>         # inject into a child shell
-enva serve [--port N] [--lan]        # embedded Web UI
-enva lan status|discover|peers|pair|accept|unpair|rename|sync
-enva vault deploy|sync-from          # SSH transfer
-enva update [--version TAG]          # verified self-update
-```
+## 05 // PLATFORM MATRIX
 
-Full command reference: [docs/cli.md](docs/cli.md). Config keys:
-[docs/configuration.md](docs/configuration.md). HTTP API: [docs/api.md](docs/api.md).
-
-## Supported platforms
-
-Six native release assets, built on their target OS/architecture and shipped
+Six native release assets, built on their target OS/architecture and published
 with `SHA256SUMS`:
 
 | OS | Architecture | Asset |
-|----|--------------|-------|
+|---|---|---|
 | Linux | x86_64 | `enva-linux-x86_64` |
 | Linux | aarch64 | `enva-linux-aarch64` |
 | macOS | x86_64 | `enva-macos-x86_64` |
@@ -227,9 +243,49 @@ with `SHA256SUMS`:
 | Windows | x86_64 | `enva-windows-x86_64.exe` |
 | Windows | arm64 | `enva-windows-aarch64.exe` |
 
-See [docs/deployment.md](docs/deployment.md).
+`release-targets.json` is the single source of truth for asset names and
+runners. `enva update` verifies the matching asset and replaces the binary
+atomically.
 
-## Development
+---
+
+## 06 // COMMAND INDEX
+
+```text
+enva vault init|set|get|list|edit|delete|assign|unassign|export|import
+enva <app> [args...]                 launch an app with injected secrets
+enva --cmd "<command>" <app>         inject into a child shell
+enva serve [--port N] [--lan]        embedded Web UI
+enva lan status|discover|peers|pair|accept|unpair|rename|sync
+enva vault deploy|sync-from          SSH transfer
+enva update [--version TAG]          verified self-update
+```
+
+Full reference: [docs/cli.md](docs/cli.md). Configuration:
+[docs/configuration.md](docs/configuration.md). HTTP API:
+[docs/api.md](docs/api.md).
+
+---
+
+## 07 // DOCUMENTATION
+
+| Entry | Contents |
+|---|---|
+| [docs/README.md](docs/README.md) | Documentation index and core concepts |
+| [docs/architecture.md](docs/architecture.md) | Crates, data flows, session cache |
+| [docs/vault-format.md](docs/vault-format.md) | Vault 2.1, crypto, canonical HMAC |
+| [docs/cli.md](docs/cli.md) | Commands, flags, exit codes |
+| [docs/api.md](docs/api.md) | HTTP endpoints, auth, errors |
+| [docs/configuration.md](docs/configuration.md) | Config layers and keys |
+| [docs/lan-sync.md](docs/lan-sync.md) | Discovery, pairing, vault/config sync |
+| [docs/security.md](docs/security.md) | Crypto, permissions, threat model |
+| [docs/deployment.md](docs/deployment.md) | Assets, installers, self-update |
+| [docs/verification.md](docs/verification.md) | Required gates and results |
+| [docs/agent-index.md](docs/agent-index.md) | Machine-oriented orientation |
+
+---
+
+## 08 // DEVELOPMENT
 
 ```bash
 cargo fmt --all -- --check
@@ -241,25 +297,14 @@ cargo bench --workspace --no-run
 bash ./scripts/e2e.sh target/release/enva
 ```
 
-CI runs the lint/test matrix natively on Linux, macOS, and Windows. Start with
-[CONTRIBUTING.md](CONTRIBUTING.md); automated contributors must follow
+CI runs the lint/test matrix natively on Linux, macOS, and Windows. Read
+[CONTRIBUTING.md](CONTRIBUTING.md) before changing the vault format, crypto,
+release pipeline, or shared Web UI hooks. Automated contributors must follow
 [AGENTS.md](AGENTS.md).
 
-## Documentation
+---
 
-| Document | Contents |
-|----------|----------|
-| [docs/README.md](docs/README.md) | Documentation index and concepts |
-| [docs/architecture.md](docs/architecture.md) | Crate layout, data flows, session cache |
-| [docs/vault-format.md](docs/vault-format.md) | Vault 2.1 format, crypto, canonical HMAC |
-| [docs/cli.md](docs/cli.md) | Commands, flags, exit codes |
-| [docs/api.md](docs/api.md) | HTTP endpoints, auth, errors |
-| [docs/configuration.md](docs/configuration.md) | Config layers and keys |
-| [docs/lan-sync.md](docs/lan-sync.md) | Discovery, pairing, vault/config sync |
-| [docs/security.md](docs/security.md) | Crypto, permissions, threat model |
-| [docs/deployment.md](docs/deployment.md) | Assets, installers, self-update |
-| [docs/verification.md](docs/verification.md) | Required gates and recorded results |
-
-## License
-
-MIT
+<div align="center">
+  <sub>ENVA // LOCAL-FIRST // NO CLOUD // MIT</sub><br>
+  <sub>“A secret should not outlive its context.”</sub>
+</div>

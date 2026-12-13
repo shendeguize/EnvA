@@ -1327,3 +1327,138 @@ h1 {
     width: min(100%, 92vw);
   }
 }
+
+/* --- YoRHa terminal pass: landing page ------------------------------- */
+:root {
+  --bg-canvas: #090807;
+  --bg-panel: #12100c;
+  --bg-raised: #1a1711;
+  --bg-strip: #0d0b08;
+  --fg-primary: #ece5d5;
+  --fg-secondary: #b7ab95;
+  --fg-muted: #7e725e;
+  --line-strong: #c8a86a;
+  --line-soft: #443b2d;
+  --accent-signal: #c8a86a;
+  --accent-positive: #91ad87;
+  --accent-negative: #c47b69;
+  --accent-warning: #d0b77b;
+  --accent-info: #9ba89b;
+  --font-display: Georgia, "Times New Roman", serif;
+  --font-body: "Avenir Next", "Segoe UI", "Noto Sans SC", sans-serif;
+  --font-mono: "SFMono-Regular", "Share Tech Mono", "Consolas", monospace;
+}
+.page-landing {
+  background:
+    radial-gradient(900px 520px at 75% 0%, rgba(200,168,106,0.10), transparent 65%),
+    repeating-linear-gradient(90deg, rgba(200,168,106,0.035) 0 1px, transparent 1px 80px),
+    repeating-linear-gradient(0deg, rgba(200,168,106,0.025) 0 1px, transparent 1px 80px),
+    var(--bg-canvas);
+}
+.page-landing .scanline-overlay {
+  opacity: 0.55;
+  background-image: repeating-linear-gradient(
+    0deg,
+    rgba(236,229,213,0.025) 0px,
+    rgba(236,229,213,0.025) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+}
+.page-landing .masthead {
+  position: relative;
+  border-left: 2px solid var(--accent-signal);
+  background:
+    linear-gradient(120deg, rgba(200,168,106,0.08), transparent 55%),
+    linear-gradient(180deg, rgba(26,23,17,0.96), rgba(12,10,8,0.98));
+}
+.page-landing .masthead::before,
+.page-landing .masthead::after {
+  content: "";
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border-color: var(--accent-signal);
+  border-style: solid;
+  opacity: 0.75;
+}
+.page-landing .masthead::before { top: 10px; right: 10px; border-width: 1px 1px 0 0; }
+.page-landing .masthead::after { bottom: 10px; right: 10px; border-width: 0 1px 1px 0; }
+.page-landing h1 { font-size: clamp(38px, 6vw, 64px); letter-spacing: -0.025em; }
+.page-landing .eyebrow {
+  color: var(--accent-signal);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.22em;
+}
+.page-landing .lede { max-width: 720px; font-size: 16px; }
+.page-landing .topnav a,
+.page-landing .button-link,
+.page-landing .copy-inline {
+  border-radius: 0;
+  background: rgba(13,11,8,0.85);
+  border-color: var(--line-soft);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.page-landing .topnav a:hover,
+.page-landing .topnav a.active,
+.page-landing .button-link:hover,
+.page-landing .copy-inline:hover {
+  border-color: var(--accent-signal);
+  color: var(--accent-signal);
+  transform: none;
+}
+.page-landing .status-card,
+.page-landing .hero-card,
+.page-landing .panel,
+.page-landing .detail-card,
+.page-landing .command-card {
+  border-radius: 0;
+  border-color: var(--line-soft);
+}
+.page-landing .status-card {
+  position: relative;
+  background: linear-gradient(180deg, rgba(26,23,17,0.8), rgba(13,11,8,0.9));
+}
+.page-landing .status-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 34px;
+  height: 1px;
+  background: var(--accent-signal);
+}
+.page-landing .status-value,
+.page-landing .panel-title,
+.page-landing h2 { color: var(--fg-primary); }
+.page-landing .status-value { font-family: var(--font-mono); font-size: 13px; color: var(--accent-signal); }
+.page-landing .hero-card {
+  background:
+    linear-gradient(120deg, rgba(200,168,106,0.06), transparent 50%),
+    var(--bg-panel);
+}
+.page-landing .panel { background: var(--bg-panel); }
+.page-landing .panel-title {
+  font-family: var(--font-display);
+  font-size: clamp(24px, 3vw, 32px);
+  font-weight: 500;
+}
+.page-landing .detail-card code,
+.page-landing .command-card code {
+  border-radius: 0;
+  border-color: var(--line-soft);
+  color: #d9c9a5;
+  background: #090807;
+}
+.page-landing .footer {
+  border-top: 1px solid var(--line-soft);
+  padding-top: 18px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" role="img" aria-labelledby="title desc">
+  <title id="title">Enva — local-first secret system</title>
+  <desc id="desc">A black, ivory and gold terminal-style banner for Enva.</desc>
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#c8a86a" stroke-width="0.5" opacity="0.12"/>
+    </pattern>
+    <linearGradient id="fade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#0b0a08" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#0b0a08" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#0b0a08" stop-opacity="1"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="360" fill="#0b0a08"/>
+  <rect width="1200" height="360" fill="url(#grid)"/>
+  <g fill="none" stroke="#c8a86a">
+    <circle cx="1005" cy="180" r="128" opacity="0.55"/>
+    <circle cx="1005" cy="180" r="102" opacity="0.35"/>
+    <circle cx="1005" cy="180" r="54" opacity="0.8"/>
+    <path d="M1005 40v62M1005 258v62M865 180h62M1083 180h62" opacity="0.45"/>
+    <path d="M890 65l44 44M1076 251l44 44M1120 65l-44 44M934 251l-44 44" opacity="0.2"/>
+  </g>
+  <rect x="72" y="52" width="530" height="26" fill="#c8a86a" opacity="0.12"/>
+  <text x="80" y="71" fill="#c8a86a" font-family="monospace" font-size="13" letter-spacing="5">YORHA ARCHIVE // UNIT ENVA</text>
+  <text x="74" y="180" fill="#ece5d5" font-family="Georgia, 'Times New Roman', serif" font-size="112" letter-spacing="14">ENVA</text>
+  <text x="80" y="216" fill="#c8a86a" font-family="monospace" font-size="15" letter-spacing="4">LOCAL-FIRST SECRET SYSTEM</text>
+  <text x="80" y="252" fill="#8e826c" font-family="monospace" font-size="12" letter-spacing="2">AES-256-GCM / ARGON2ID / HMAC-SHA256 / NO CLOUD</text>
+  <text x="80" y="302" fill="#5e5545" font-family="monospace" font-size="11" letter-spacing="1">01000101 01001110 01010110 01000001  //  CLI · WEB · LAN · SSH</text>
+  <rect x="72" y="322" width="1056" height="1" fill="#c8a86a" opacity="0.45"/>
+  <text x="1128" y="71" text-anchor="end" fill="#8e826c" font-family="monospace" font-size="12">v2.4.0</text>
+</svg>

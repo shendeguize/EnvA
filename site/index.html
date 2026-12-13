@@ -3,80 +3,86 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Enva</title>
-<meta name="description" content="Encrypted environment-variable workflows with a local-first vault, app-aware injection, an embedded web UI, and native builds for Linux, macOS, and Windows.">
+<title>Enva — Local-first secret system</title>
+<meta name="description" content="Enva keeps encrypted environment variables in one local vault, injects only the values an app needs, and syncs paired devices over the LAN.">
 <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body class="page-landing">
+<div class="scanline-overlay" aria-hidden="true"></div>
 <div class="shell">
   <header class="masthead" id="overview">
-    <p class="eyebrow">01 / Enva</p>
-    <h1>Encrypted environment variable workflows without passing `.env` files around.</h1>
+    <p class="eyebrow">00 / SYSTEM ENTRY · ENVA</p>
+    <h1>Secrets stay local.<br>Context stays narrow.</h1>
     <p class="lede">
-      Enva keeps secrets in a local AES-256-GCM vault, injects only the values an app needs,
-      and exposes the same workflow through a CLI, an embedded web UI, and a static demo.
+      One encrypted vault, one native executable, one narrow injection boundary.
+      Enva gives each app only the variables assigned to it — then lets the
+      exact child process use them.
     </p>
     <div class="hero-actions">
       <a class="button-link" href="demo.html">Open Interactive Demo</a>
-      <a class="button-link" href="https://github.com/shendeguize/EnvA">View Source</a>
-      <a class="button-link" href="https://github.com/shendeguize/EnvA/releases">Browse Releases</a>
+      <a class="button-link" href="#quickstart">Boot Sequence</a>
+      <a class="button-link" href="https://github.com/shendeguize/EnvA">Source Archive</a>
     </div>
   </header>
 
   <nav class="topnav" aria-label="Enva site sections">
     <a class="active" href="#overview">Overview</a>
-    <a href="#features">Features</a>
+    <a href="#features">Doctrine</a>
     <a href="#install">Install</a>
+    <a href="#lan">LAN</a>
     <a href="#quickstart">Quick Start</a>
     <a href="demo.html">Demo</a>
     <a href="https://github.com/shendeguize/EnvA">GitHub</a>
   </nav>
 
   <main class="content">
-    <section class="status-strip" aria-label="Enva summary">
+    <section class="status-strip" aria-label="Enva status">
       <div class="status-card">
-        <span class="status-label">Version</span>
-        <span class="status-value">v2.3.7</span>
+        <span class="status-label">Unit</span>
+        <span class="status-value">ENVA / LOCAL-FIRST</span>
       </div>
       <div class="status-card">
-        <span class="status-label">Primary surface</span>
-        <span class="status-value">CLI + Embedded Web UI</span>
+        <span class="status-label">Version</span>
+        <span class="status-value">v2.4.0</span>
+      </div>
+      <div class="status-card">
+        <span class="status-label">Surfaces</span>
+        <span class="status-value">CLI · WEB · LAN · SSH</span>
       </div>
       <div class="status-card">
         <span class="status-label">Default bind</span>
-        <span class="status-value">127.0.0.1:8080 (auto-opens browser)</span>
+        <span class="status-value">127.0.0.1:8080</span>
       </div>
       <div class="status-card">
-        <span class="status-label">Release assets</span>
-        <span class="status-value">6 native targets: Linux, macOS, Windows</span>
-      </div>
-      <div class="status-card">
-        <span class="status-label">Verification</span>
-        <span class="status-value">SHA256SUMS on every release</span>
+        <span class="status-label">Integrity</span>
+        <span class="status-value">SHA256SUMS / 6 TARGETS</span>
       </div>
     </section>
 
     <section class="hero-card" id="features">
       <div>
-        <p class="eyebrow">What Enva closes</p>
-        <h2>One product flow across vault, app launch, web review, and release distribution.</h2>
+        <p class="eyebrow">01 / DOCTRINE</p>
+        <h2>Keep the vault encrypted. Keep the injection boundary small.</h2>
       </div>
       <p>
-        Enva is local-first: one encrypted vault file, one executable that serves both the CLI
-        and the web UI, and no telemetry or external services at runtime.
+        Enva is local-first by design: no account, no telemetry, no hosted
+        runtime. The same executable serves the CLI, the loopback Web UI, LAN
+        peer sync, and SSH transfer.
       </p>
       <ul class="hero-list">
-        <li>Local AES-256-GCM vault with Argon2id key derivation and HMAC-SHA256 integrity checks.</li>
-        <li>Per-app injection with dry-run, <code>--cmd</code>, and app-path launch flows.</li>
-        <li>Embedded web UI and static demo that share import/export and selection interaction hooks.</li>
-        <li>Native Linux, macOS, and Windows release assets verified with SHA-256 checksums.</li>
-        <li>SSH vault deploy/sync with diff preview and merge review.</li>
+        <li>AES-256-GCM values, Argon2id key derivation, HMAC-SHA256 vault integrity.</li>
+        <li>Per-app bindings, ordered injection, per-app variable-name overrides.</li>
+        <li>Child-process execution through <code>enva --cmd</code>; values never enter shell history.</li>
+        <li>LAN pairing with one-time 4-4 codes, Noise transport, and pinned device keys.</li>
+        <li>Vault preview/merge/push and portable config sync from one LAN panel.</li>
+        <li>Native Linux, macOS, and Windows assets verified with SHA-256 checksums.</li>
       </ul>
     </section>
 
     <section class="panel split-panel" id="install">
       <div class="panel-section">
+        <p class="eyebrow">02 / DEPLOY</p>
         <h2 class="panel-title">Install and verify</h2>
         <div class="command-list">
           <article class="command-card">
@@ -111,25 +117,71 @@ enva update --help">Copy command</button>
         </div>
       </div>
       <div class="panel-section">
-        <h2 class="panel-title">Release contract</h2>
+        <p class="eyebrow">03 / CONTRACT</p>
+        <h2 class="panel-title">Release discipline</h2>
         <ul class="summary-list">
-          <li><code>release-targets.json</code> is the single source of truth for the six assets: Linux x86_64/aarch64, macOS x86_64/aarch64, Windows x86_64/aarch64.</li>
-          <li><code>scripts/install.sh</code> and <code>scripts/install.ps1</code> verify the published <code>SHA256SUMS</code> before installing.</li>
-          <li><code>enva update</code> downloads the asset for the current OS/architecture, verifies it, and replaces the binary atomically.</li>
-          <li>The embedded web UI and the static demo keep shared import/export selection hooks.</li>
+          <li><code>release-targets.json</code> defines the six native assets: Linux, macOS, and Windows on x86_64/aarch64.</li>
+          <li>Installers verify the published <code>SHA256SUMS</code> before installing.</li>
+          <li><code>enva update</code> downloads, verifies, and atomically replaces the current binary.</li>
+          <li>Every release is rehearsed through CI on the native target matrix.</li>
+          <li>Vault format and crypto changes ship with KATs and migration tests.</li>
         </ul>
       </div>
     </section>
 
+    <section class="panel" id="lan">
+      <div>
+        <p class="eyebrow">04 / LOCAL NETWORK</p>
+        <h2 class="panel-title">Pair once. Sync on your terms.</h2>
+      </div>
+      <div class="detail-grid">
+        <article class="detail-card">
+          <p>Enable the LAN listener</p>
+          <code>lan:
+  enabled: true
+  port: 9018
+  discovery: true</code>
+        </article>
+        <article class="detail-card">
+          <p>Pair with a one-time code</p>
+          <code>enva lan pair
+enva lan accept &lt;peer&gt; --code ABCD-EFGH</code>
+        </article>
+        <article class="detail-card">
+          <p>Preview, merge, push</p>
+          <code>enva lan sync &lt;peer&gt; --scope vault
+enva lan sync &lt;peer&gt; --scope vault --merge --push</code>
+        </article>
+        <article class="detail-card">
+          <p>Portable config</p>
+          <code>enva lan sync &lt;peer&gt; --scope config --apply</code>
+        </article>
+        <article class="detail-card">
+          <p>Rename the device</p>
+          <code>enva lan rename "studio-mac"</code>
+        </article>
+        <article class="detail-card">
+          <p>When multicast is blocked</p>
+          <code>LAN panel → Add address → 192.168.1.23:9018</code>
+        </article>
+      </div>
+      <p class="footer-note">
+        Vault sync requires the same vault password on both devices. Portable
+        config covers logging, KDF defaults, and app path/metadata; secret
+        assignments travel with the vault. The LAN listener accepts only
+        private/link-local peers.
+      </p>
+    </section>
+
     <section class="panel" id="quickstart">
       <div>
-        <p class="eyebrow">Operational guide</p>
+        <p class="eyebrow">05 / OPERATOR SEQUENCE</p>
         <h2 class="panel-title">Quick start</h2>
       </div>
       <div class="detail-grid">
         <article class="detail-card">
           <p>Create a vault</p>
-          <code>enva vault init --vault ./my.vault.json</code>
+          <code>enva vault init --vault ~/.enva/vault.json</code>
         </article>
         <article class="detail-card">
           <p>Store a secret</p>
@@ -140,64 +192,66 @@ enva update --help">Copy command</button>
           <code>enva vault assign db-url --app backend</code>
         </article>
         <article class="detail-card">
-          <p>Run with injected env</p>
-          <code>enva --cmd "printenv DATABASE_URL" backend</code>
-        </article>
-        <article class="detail-card">
-          <p>Dry-run app secrets</p>
+          <p>Dry-run the app environment</p>
           <code>enva backend</code>
         </article>
         <article class="detail-card">
-          <p>Open the web UI</p>
-          <code>enva                        # auto-opens browser
-enva serve --port 3000      # custom port
-enva serve --no-open        # suppress browser</code>
+          <p>Inject into a child process</p>
+          <code>enva --cmd 'printenv DATABASE_URL' backend</code>
+        </article>
+        <article class="detail-card">
+          <p>Open the Web UI</p>
+          <code>enva                  # open browser
+enva serve --port 3000
+enva serve --no-open</code>
         </article>
       </div>
     </section>
 
     <section class="panel split-panel">
       <div class="panel-section">
-        <h2 class="panel-title">Surfaces</h2>
+        <p class="eyebrow">06 / SURFACES</p>
+        <h2 class="panel-title">One binary, four interfaces</h2>
         <div class="detail-grid">
           <article class="detail-card">
             <p>CLI</p>
-            <code>vault / serve / update / enva &lt;APP&gt; / --cmd</code>
+            <code>vault / serve / lan / update / &lt;APP&gt; / --cmd</code>
           </article>
           <article class="detail-card">
-            <p>Embedded web</p>
-            <code>/api routes + local review on 127.0.0.1</code>
+            <p>Embedded Web</p>
+            <code>127.0.0.1 + /api + LAN sync panel</code>
           </article>
           <article class="detail-card">
-            <p>Pages demo</p>
-            <code>site/demo.html with shared selection hooks</code>
+            <p>Pages Demo</p>
+            <code>site/demo.html with shared interaction hooks</code>
           </article>
           <article class="detail-card">
-            <p>Remote flows</p>
-            <code>deploy / sync-from / preview / review / merge</code>
+            <p>Remote</p>
+            <code>SSH deploy / pull / preview / diff / merge</code>
           </article>
         </div>
       </div>
       <div class="panel-section">
+        <p class="eyebrow">07 / ARCHIVE</p>
         <h2 class="panel-title">Documentation front door</h2>
         <ul class="summary-list">
           <li><a href="https://github.com/shendeguize/EnvA/blob/main/README.md">Repository README</a></li>
           <li><a href="https://github.com/shendeguize/EnvA/blob/main/docs/README.md">Docs index</a></li>
-          <li><a href="https://github.com/shendeguize/EnvA/blob/main/docs/architecture.md">Architecture</a></li>
-          <li><a href="https://github.com/shendeguize/EnvA/blob/main/docs/vault-format.md">Vault format</a></li>
-          <li><a href="https://github.com/shendeguize/EnvA/blob/main/docs/security.md">Security</a></li>
+          <li><a href="https://github.com/shendeguize/EnvA/blob/main/docs/lan-sync.md">LAN sync</a></li>
+          <li><a href="https://github.com/shendeguize/EnvA/blob/main/docs/security.md">Security model</a></li>
+          <li><a href="https://github.com/shendeguize/EnvA/blob/main/docs/verification.md">Verification</a></li>
           <li><a href="https://github.com/shendeguize/EnvA/blob/main/docs/agent-index.md">Agent index</a></li>
         </ul>
         <p class="footer-note">
-          Local-first by default: the web UI binds to 127.0.0.1 and the binary ships with no
-          external runtime or telemetry.
+          Local-first by default. Loopback Web UI. No account, no telemetry,
+          no external runtime.
         </p>
       </div>
     </section>
   </main>
 
   <footer class="footer">
-    <span>Enva is a local-first encrypted environment variable manager.</span>
+    <span>ENVA // LOCAL-FIRST SECRET SYSTEM // MIT</span>
     <ul class="footer-links">
       <li><a href="demo.html">Demo</a></li>
       <li><a href="https://github.com/shendeguize/EnvA/releases">Releases</a></li>

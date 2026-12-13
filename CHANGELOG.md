@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-13
+
+### Changed
+
+- **Unified YoRHa-terminal design language**: the README, project site, and
+  embedded Web UI share a black/ivory/gold visual system, serif display type,
+  monospace telemetry labels, square geometry, grid/scanline atmosphere, and
+  restrained gold accents.
+- **README and docs intro rewrite**: new boot-sequence structure, operator
+  framing, LAN/config scope, security matrix, platform matrix, and command
+  index. Added a repository banner asset.
+- **Project homepage**: new hero, status strip, doctrine, LAN workflow,
+  operator sequence, and archive links matching the product.
+
 ## [2.3.7] - 2026-12-13
 
 ### Fixed
@@ -520,7 +534,8 @@ First stable release of the Enva CLI and vault tooling.
 
 - Prebuilt binaries for this release: `enva-linux-x86_64`, `enva-linux-aarch64`, `enva-macos-aarch64`. Verify with `SHA256SUMS` attached to the GitHub release.
 
-[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.3.7...HEAD
+[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.4.0...HEAD
+[2.4.0]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.0
 [2.3.7]: https://github.com/shendeguize/EnvA/releases/tag/v2.3.7
 [2.3.6]: https://github.com/shendeguize/EnvA/releases/tag/v2.3.6
 [2.3.5]: https://github.com/shendeguize/EnvA/releases/tag/v2.3.5
