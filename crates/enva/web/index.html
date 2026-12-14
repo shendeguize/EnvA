@@ -1667,7 +1667,7 @@ body::after {
       </div>
       <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border);">
         <div style="font-size:13px;font-weight:600;color:var(--text-secondary);margin-bottom:8px;">Self Update</div>
-        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.4.16</div>
+        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.4.17</div>
         <button class="btn btn-outline btn-sm" onclick="checkForUpdates()">Check for Updates</button>
       </div>
     </div>
@@ -2104,7 +2104,7 @@ let selectedSecretAliases = new Set();
 const APPS = {};
 
 const SSH_HOSTS = {};
-let APP_VERSION = 'v2.4.16';
+let APP_VERSION = 'v2.4.17';
 
 let currentView = 'all';
 let revealedValues = new Set();
@@ -2689,12 +2689,17 @@ function doLogout() {
   document.getElementById('initVaultBtn').textContent = TRANSLATIONS[currentLang].initVault || 'Init Vault';
   document.getElementById('initVaultBtn').style.background = 'var(--success)';
   revealedValues.clear();
+  selectedSecretAliases.clear();
+  importData = [];
+  batchRows = [];
+  remotePreviewData = null;
+  remoteSelections = { secrets: new Set(), apps: new Set() };
   Object.keys(SECRETS).forEach(k => delete SECRETS[k]);
   Object.keys(APPS).forEach(k => delete APPS[k]);
-  const tableBody = document.getElementById('tableBody');
-  if (tableBody) tableBody.innerHTML = '';
-  const appList = document.getElementById('appList');
-  if (appList) appList.innerHTML = '';
+  for (const id of ['tableBody','appList','batchTableBody']) {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = '';
+  }
   syncVaultPathFields().catch(() => {});
 }
 
