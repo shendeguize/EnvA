@@ -1398,7 +1398,8 @@ fn update_downloads_requested_release_into_override_binary_path() {
         .env("ENVA_UPDATE_BIN_PATH", &binary_path)
         .assert()
         .success()
-        .stdout(predicate::str::contains("Updated enva to v9.9.9"));
+        .stdout(predicate::str::contains("Updated enva to v9.9.9"))
+        .stdout(predicate::str::contains("restart any running Enva server"));
 
     assert_eq!(fs::read(&binary_path).unwrap(), downloaded);
 }
