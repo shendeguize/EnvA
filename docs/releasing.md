@@ -166,5 +166,7 @@ Standalone helpers:
       `verify-download`, `verify-install` (3/3), `npm-publish` all green
 - [ ] `SHA256SUMS` verification works from a clean download directory
 - [ ] `enva update --version <tag>` works on at least one platform
+- [ ] npm platform and launcher tarballs are registry-available (the workflow
+      waits for them)
 - [ ] Release notes match the `[X.Y.Z]` section of `CHANGELOG.md` (the
       workflow extracts them automatically)
