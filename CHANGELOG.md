@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.4.23] - 2026-12-15
+
+### Security
+
+- Web responses now include a Content-Security-Policy restricting resources to
+  same-origin scripts/styles plus same-origin/data images, and forbidding
+  framing, objects, base-uri changes, and cross-origin form posts.
+
 ## [2.4.22] - 2026-12-15
 
 ### Security
@@ -740,7 +748,8 @@ First stable release of the Enva CLI and vault tooling.
 
 - Prebuilt binaries for this release: `enva-linux-x86_64`, `enva-linux-aarch64`, `enva-macos-aarch64`. Verify with `SHA256SUMS` attached to the GitHub release.
 
-[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.4.22...HEAD
+[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.4.23...HEAD
+[2.4.23]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.23
 [2.4.22]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.22
 [2.4.21]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.21
 [2.4.20]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.20
