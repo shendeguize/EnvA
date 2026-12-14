@@ -48,5 +48,8 @@ installers on three platforms.
   without crashes.
 - Release v2.4.2: six assets + `SHA256SUMS` published; npm packages
   `@shendeguize/enva*` published at 2.4.2; all publish/verify/install jobs pass.
+- macOS self-update: a copy of the 2.4.2 release binary was force-updated from
+  the published release, then `codesign --verify --strict` passed and the
+  installed mode remained `0755`.
 
 Performance methodology and current numbers live in [performance.md](performance.md).
