@@ -27,7 +27,7 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       # Package metadata comes from main (the release tag only provides the
       # binary assets), so renamed npm packages take effect when re-running an
@@ -152,14 +152,14 @@ jobs:
             echo "No npm packages were prepared." >&2
             exit 1
           fi
-          for attempt in $(seq 1 30); do
+          for attempt in $(seq 1 60); do
             missing=0
             for name in "${packages[@]}"; do
               encoded="${name/\//%2F}"
               tarball="${name#*/}-${version}.tgz"
               url="https://registry.npmjs.org/${encoded}/-/${tarball}"
               if ! curl -fsS -o /dev/null --retry 2 --retry-delay 1 "$url"; then
-                echo "waiting for ${name}@${version} tarball (${attempt}/30)"
+                echo "waiting for ${name}@${version} tarball (${attempt}/60)"
                 missing=1
               fi
             done
@@ -169,5 +169,5 @@ jobs:
             fi
             sleep 10
           done
-          echo "npm tarballs did not become available within 5 minutes." >&2
+          echo "npm tarballs did not become available within 10 minutes." >&2
           exit 1
