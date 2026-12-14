@@ -48,31 +48,8 @@ fn is_allowed_origin_str(origin: &str) -> bool {
     host == "localhost" || host == "127.0.0.1"
 }
 
-pub async fn serve(
-    vault_path: &str,
-    host: &str,
-    port: u16,
-    cfg: crate::config::Config,
-    config_path: std::path::PathBuf,
-    force_lan: bool,
-) -> Result<(), Box<dyn std::error::Error>> {
-    let state = state::AppState::new(vault_path.to_string(), cfg.web.session_timeout);
-    let lan = crate::lan::LanService::new(cfg, vault_path.to_string(), config_path)?;
-    if force_lan || lan.status().enabled {
-        if let Err(error) = lan.start(force_lan).await {
-            tracing::warn!("LAN listener unavailable: {error}");
-        }
-    }
-    state.set_lan(lan);
-
-    let cors = CorsLayer::new()
-        .allow_origin(AllowOrigin::predicate(|origin, _request_parts| {
-            is_allowed_origin(origin)
-        }))
-        .allow_methods(Any)
-        .allow_headers(Any);
-
-    let security_headers = [
+fn security_headers() -> Vec<(header::HeaderName, HeaderValue)> {
+    vec![
         (
             header::X_CONTENT_TYPE_OPTIONS,
             HeaderValue::from_static("nosniff"),
@@ -106,15 +83,47 @@ pub async fn serve(
                  base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
             ),
         ),
-    ];
+    ]
+}
 
-    let mut app = Router::new()
-        .nest("/api", routes::api_router(state))
-        .fallback(static_handler)
-        .layer(cors);
-    for (name, value) in security_headers {
-        app = app.layer(SetResponseHeaderLayer::overriding(name, value));
+fn with_security_headers(router: Router) -> Router {
+    let mut router = router;
+    for (name, value) in security_headers() {
+        router = router.layer(SetResponseHeaderLayer::overriding(name, value));
     }
+    router
+}
+
+pub async fn serve(
+    vault_path: &str,
+    host: &str,
+    port: u16,
+    cfg: crate::config::Config,
+    config_path: std::path::PathBuf,
+    force_lan: bool,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let state = state::AppState::new(vault_path.to_string(), cfg.web.session_timeout);
+    let lan = crate::lan::LanService::new(cfg, vault_path.to_string(), config_path)?;
+    if force_lan || lan.status().enabled {
+        if let Err(error) = lan.start(force_lan).await {
+            tracing::warn!("LAN listener unavailable: {error}");
+        }
+    }
+    state.set_lan(lan);
+
+    let cors = CorsLayer::new()
+        .allow_origin(AllowOrigin::predicate(|origin, _request_parts| {
+            is_allowed_origin(origin)
+        }))
+        .allow_methods(Any)
+        .allow_headers(Any);
+
+    let app = with_security_headers(
+        Router::new()
+            .nest("/api", routes::api_router(state))
+            .fallback(static_handler)
+            .layer(cors),
+    );
 
     let addr: SocketAddr = format!("{host}:{port}").parse()?;
     let listener = tokio::net::TcpListener::bind(addr).await?;
