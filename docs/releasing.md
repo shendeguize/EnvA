@@ -140,6 +140,19 @@ Standalone helpers:
 ./scripts/verify-release-assets.sh <release-dir> [--allow-missing]
 ```
 
+## Automated release gates
+
+The release workflow enforces these gates in addition to the build matrix:
+
+- Release notes are extracted from the `[X.Y.Z]` section of `CHANGELOG.md`; a
+  missing or empty section fails the publish job.
+- After npm publishing, the launcher and every platform tarball must be
+  downloadable from the registry. The gate waits up to 10 minutes for
+  propagation.
+- A failed npm-publish run is retried once before the release job fails.
+- Intermediate GitHub Actions artifacts are retained for 7 days; benchmark,
+  coverage, and fuzz evidence for 14 days.
+
 ## Failure recovery
 
 - Build failure: fix and re-run the failed matrix job; artifact upload is
@@ -149,7 +162,8 @@ Standalone helpers:
 - Install verification failure: the release is published but install is broken.
   Fix the installer, re-run `verify-install`, and publish a patch release if the
   assets themselves are wrong.
-- npm failure: fix the npm workflow and re-dispatch `npm-publish.yml`; the
+- npm failure: the release workflow retries the failed npm job once; if it
+  still fails, fix the npm workflow and re-dispatch `npm-publish.yml`; the
   publish script skips versions that already exist.
 - Tag not on `main`: validation fails before any build; merge/cherry-pick first
   or delete and recreate the tag.
