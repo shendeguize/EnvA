@@ -1667,7 +1667,7 @@ body::after {
       </div>
       <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border);">
         <div style="font-size:13px;font-weight:600;color:var(--text-secondary);margin-bottom:8px;">Self Update</div>
-        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.4.17</div>
+        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.4.18</div>
         <button class="btn btn-outline btn-sm" onclick="checkForUpdates()">Check for Updates</button>
       </div>
     </div>
@@ -2104,7 +2104,7 @@ let selectedSecretAliases = new Set();
 const APPS = {};
 
 const SSH_HOSTS = {};
-let APP_VERSION = 'v2.4.17';
+let APP_VERSION = 'v2.4.18';
 
 let currentView = 'all';
 let revealedValues = new Set();
@@ -2688,6 +2688,13 @@ function doLogout() {
   initMode = false;
   document.getElementById('initVaultBtn').textContent = TRANSLATIONS[currentLang].initVault || 'Init Vault';
   document.getElementById('initVaultBtn').style.background = 'var(--success)';
+  currentView = 'all';
+  const searchInput = document.getElementById('searchInput');
+  if (searchInput) searchInput.value = '';
+  const viewTitle = document.getElementById('viewTitle');
+  if (viewTitle) viewTitle.textContent = lanText('All Secrets', '全部密钥');
+  activeTagFilters.clear();
+  localStorage.removeItem('enva-tag-filters');
   revealedValues.clear();
   selectedSecretAliases.clear();
   importData = [];
@@ -3411,6 +3418,13 @@ function switchView(view) {
   document.getElementById('btnAssign').style.display = isApp ? 'flex' : 'none';
   document.getElementById('viewTitle').textContent = isApp ? `${view} — ${APPS[view]?.description || ''}` : lanText('All Secrets', '全部密钥');
   document.getElementById('searchInput').value = '';
+  currentView = 'all';
+  const searchInput = document.getElementById('searchInput');
+  if (searchInput) searchInput.value = '';
+  const viewTitle = document.getElementById('viewTitle');
+  if (viewTitle) viewTitle.textContent = lanText('All Secrets', '全部密钥');
+  activeTagFilters.clear();
+  localStorage.removeItem('enva-tag-filters');
   revealedValues.clear();
   selectedSecretAliases.clear();
   renderTable();
