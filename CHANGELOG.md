@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.4.11] - 2026-12-14
+
+### Fixed
+
+- Import validation and vault-path-required errors are localized in the Web UI.
+
 ## [2.4.10] - 2026-12-14
 
 ### Fixed
@@ -652,7 +658,8 @@ First stable release of the Enva CLI and vault tooling.
 
 - Prebuilt binaries for this release: `enva-linux-x86_64`, `enva-linux-aarch64`, `enva-macos-aarch64`. Verify with `SHA256SUMS` attached to the GitHub release.
 
-[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.4.10...HEAD
+[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.4.11...HEAD
+[2.4.11]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.11
 [2.4.10]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.10
 [2.4.9]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.9
 [2.4.8]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.8
