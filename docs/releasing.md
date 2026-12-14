@@ -191,4 +191,6 @@ The Pages deployment endpoint expects the default `github-pages` artifact name.
 If a Pages deployment fails, dispatch a fresh workflow run instead of
 re-running the completed run: reruns can leave two `github-pages` artifacts and
 make `actions/deploy-pages` fail with "Multiple artifacts named github-pages".
-A custom artifact name is not accepted by the Pages deployment endpoint.
+A custom artifact name is not accepted by the Pages deployment endpoint. The
+workflow waits briefly after upload so the artifact metadata is visible before
+deployment starts.
