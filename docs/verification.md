@@ -65,6 +65,8 @@ installers on three platforms.
 - Web hardening headers: responses include CSP, Permissions-Policy, COOP, CORP,
   nosniff, frame denial, no-referrer, and no-store; a unit test asserts every
   header and coverage stayed above the 80% floor.
+- CSP export: Headless Chrome downloaded an export blob with no CSP violation
+  or runtime error, confirming the policy does not block the download path.
 - Local storage cleanup: the maintenance script now removes `fuzz/target/`;
   the local checkout currently has no `target/`, `release/`, or `fuzz/target/`
   output.
