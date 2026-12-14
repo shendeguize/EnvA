@@ -18,7 +18,8 @@ case "${1:-}" in
     cat <<'USAGE'
 Usage: scripts/clean-local-builds.sh [--dry-run]
 
-Removes the repository-local `target/` and `release/` directories.
+Removes the repository-local `target/`, `release/`, and `fuzz/target/`
+directories.
 Release assets are built by GitHub Actions; local build output is disposable.
 Installed Enva binaries, ~/.enva data, and the shared Cargo registry are kept.
 USAGE
@@ -43,11 +44,11 @@ size_kb() {
   printf '%s' "$total"
 }
 
-before_kb=$(size_kb target release)
+before_kb=$(size_kb target release fuzz/target)
 echo "Enva checkout: $REPO_ROOT"
 echo "Local build output: $((before_kb / 1024)) MiB"
 
-for path in target release; do
+for path in target release fuzz/target; do
   if [[ -e "$path" ]]; then
     if [[ "$DRY_RUN" == true ]]; then
       echo "would remove: $path"
@@ -58,7 +59,7 @@ for path in target release; do
   fi
 done
 
-after_kb=$(size_kb target release)
+after_kb=$(size_kb target release fuzz/target)
 echo "Remaining local build output: $((after_kb / 1024)) MiB"
 if [[ "$DRY_RUN" == true ]]; then
   echo "Dry run only; no files were removed."

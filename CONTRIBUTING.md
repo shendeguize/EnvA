@@ -99,7 +99,7 @@ Notes:
 ### Local build storage
 
 GitHub Actions is the authoritative build and release environment. Local
-`cargo build` output is useful for development, but `target/` and `release/`
+`cargo build` output is useful for development, but `target/`, `release/`, and `fuzz/target/`
 are disposable; remove them before archiving the checkout or when disk pressure
 appears:
 
