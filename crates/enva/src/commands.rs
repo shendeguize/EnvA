@@ -350,7 +350,10 @@ fn run_update_command(
     match update::update_binary(version, force)? {
         update::UpdateOutcome::Updated(result) => {
             if !cli.quiet {
-                println!("Updated enva to {}", result.updated_version);
+                println!(
+                    "Updated enva to {}; restart any running Enva server to use the new binary.",
+                    result.updated_version
+                );
             }
         }
         update::UpdateOutcome::AlreadyUpToDate { current_version } => {

@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.4.3] - 2026-12-14
+
+### Changed
+
+- `enva update` now reminds the operator to restart a running Enva server after
+  a successful binary replacement. macOS replacements are re-signed before the
+  atomic swap.
+
 ## [2.4.2] - 2026-12-14
 
 ### Fixed
@@ -555,7 +563,8 @@ First stable release of the Enva CLI and vault tooling.
 
 - Prebuilt binaries for this release: `enva-linux-x86_64`, `enva-linux-aarch64`, `enva-macos-aarch64`. Verify with `SHA256SUMS` attached to the GitHub release.
 
-[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.4.2...HEAD
+[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.4.3...HEAD
+[2.4.3]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.3
 [2.4.2]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.2
 [2.4.1]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.1
 [2.4.0]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.0
