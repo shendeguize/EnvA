@@ -452,14 +452,33 @@ fn adhoc_sign(path: &Path) -> Result<(), UpdateError> {
             path: path.display().to_string(),
             details: source.to_string(),
         })?;
-    if output.status.success() {
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(UpdateError::Signing {
+            path: path.display().to_string(),
+            details: if stderr.trim().is_empty() {
+                format!("codesign exited with {}", output.status)
+            } else {
+                stderr.trim().to_string()
+            },
+        });
+    }
+    let verify = std::process::Command::new("/usr/bin/codesign")
+        .args(["--verify", "--strict"])
+        .arg(path)
+        .output()
+        .map_err(|source| UpdateError::Signing {
+            path: path.display().to_string(),
+            details: source.to_string(),
+        })?;
+    if verify.status.success() {
         return Ok(());
     }
-    let stderr = String::from_utf8_lossy(&output.stderr);
+    let stderr = String::from_utf8_lossy(&verify.stderr);
     Err(UpdateError::Signing {
         path: path.display().to_string(),
         details: if stderr.trim().is_empty() {
-            format!("codesign exited with {}", output.status)
+            format!("codesign --verify exited with {}", verify.status)
         } else {
             stderr.trim().to_string()
         },
