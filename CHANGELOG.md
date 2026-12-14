@@ -6,10 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.4.1] - 2026-12-14
+
 ### Changed
 
 - CI artifact upload/download actions refreshed to their current pinned
-  releases across benchmark, CI, fuzz, release, and Pages workflows.
+  releases across the benchmark, CI, fuzz, and release workflows.
+
+### Dependencies
+
+- Updated `dirs` from 6.0.0 to 7.0.0.
 
 ## [2.4.0] - 2026-12-13
 
@@ -539,7 +545,8 @@ First stable release of the Enva CLI and vault tooling.
 
 - Prebuilt binaries for this release: `enva-linux-x86_64`, `enva-linux-aarch64`, `enva-macos-aarch64`. Verify with `SHA256SUMS` attached to the GitHub release.
 
-[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.4.0...HEAD
+[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.4.1...HEAD
+[2.4.1]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.1
 [2.4.0]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.0
 [2.3.7]: https://github.com/shendeguize/EnvA/releases/tag/v2.3.7
 [2.3.6]: https://github.com/shendeguize/EnvA/releases/tag/v2.3.6
