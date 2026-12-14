@@ -83,6 +83,21 @@ jobs:
               raise SystemExit("release target triples and assets must be unique")
           print("release-targets.json valid: 6 unique targets")
           PY
+      - name: Validate release notes extraction
+        run: |
+          version="$(python3 - <<'PY'
+          import pathlib
+          import re
+
+          text = pathlib.Path("Cargo.toml").read_text()
+          match = re.search(r'(?m)^version = "([^"]+)"$', text)
+          if not match:
+              raise SystemExit("workspace version not found")
+          print(match.group(1))
+          PY
+          )"
+          notes="$(./scripts/release-notes.sh "v${version}")"
+          [[ "$notes" == "# Enva v"* ]]
 
   lint-test:
     name: lint-test (${{ matrix.os }})
