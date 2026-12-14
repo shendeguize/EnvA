@@ -48,6 +48,52 @@ fn is_allowed_origin_str(origin: &str) -> bool {
     host == "localhost" || host == "127.0.0.1"
 }
 
+fn security_headers() -> Vec<(header::HeaderName, HeaderValue)> {
+    vec![
+        (
+            header::X_CONTENT_TYPE_OPTIONS,
+            HeaderValue::from_static("nosniff"),
+        ),
+        (header::X_FRAME_OPTIONS, HeaderValue::from_static("DENY")),
+        (
+            header::REFERRER_POLICY,
+            HeaderValue::from_static("no-referrer"),
+        ),
+        (header::CACHE_CONTROL, HeaderValue::from_static("no-store")),
+        (
+            header::HeaderName::from_static("permissions-policy"),
+            HeaderValue::from_static(
+                "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+            ),
+        ),
+        (
+            header::HeaderName::from_static("cross-origin-opener-policy"),
+            HeaderValue::from_static("same-origin"),
+        ),
+        (
+            header::HeaderName::from_static("cross-origin-resource-policy"),
+            HeaderValue::from_static("same-origin"),
+        ),
+        (
+            header::CONTENT_SECURITY_POLICY,
+            HeaderValue::from_static(
+                "default-src 'self'; script-src 'self' 'unsafe-inline'; \
+                 style-src 'self' 'unsafe-inline'; img-src 'self' data:; \
+                 connect-src 'self'; font-src 'self' data:; object-src 'none'; \
+                 base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+            ),
+        ),
+    ]
+}
+
+fn with_security_headers(router: Router) -> Router {
+    let mut router = router;
+    for (name, value) in security_headers() {
+        router = router.layer(SetResponseHeaderLayer::overriding(name, value));
+    }
+    router
+}
+
 pub async fn serve(
     vault_path: &str,
     host: &str,
@@ -72,35 +118,12 @@ pub async fn serve(
         .allow_methods(Any)
         .allow_headers(Any);
 
-    let security_headers = [
-        (
-            header::X_CONTENT_TYPE_OPTIONS,
-            HeaderValue::from_static("nosniff"),
-        ),
-        (header::X_FRAME_OPTIONS, HeaderValue::from_static("DENY")),
-        (
-            header::REFERRER_POLICY,
-            HeaderValue::from_static("no-referrer"),
-        ),
-        (header::CACHE_CONTROL, HeaderValue::from_static("no-store")),
-        (
-            header::CONTENT_SECURITY_POLICY,
-            HeaderValue::from_static(
-                "default-src 'self'; script-src 'self' 'unsafe-inline'; \
-                 style-src 'self' 'unsafe-inline'; img-src 'self' data:; \
-                 connect-src 'self'; font-src 'self' data:; object-src 'none'; \
-                 base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
-            ),
-        ),
-    ];
-
-    let mut app = Router::new()
-        .nest("/api", routes::api_router(state))
-        .fallback(static_handler)
-        .layer(cors);
-    for (name, value) in security_headers {
-        app = app.layer(SetResponseHeaderLayer::overriding(name, value));
-    }
+    let app = with_security_headers(
+        Router::new()
+            .nest("/api", routes::api_router(state))
+            .fallback(static_handler)
+            .layer(cors),
+    );
 
     let addr: SocketAddr = format!("{host}:{port}").parse()?;
     let listener = tokio::net::TcpListener::bind(addr).await?;
