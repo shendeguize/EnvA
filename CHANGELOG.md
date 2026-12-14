@@ -11,6 +11,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - GitHub Release notes are now extracted from the matching `CHANGELOG.md`
   section by the release workflow instead of GitHub's generated notes.
 
+### Fixed
+
+- The LAN service test reserves two distinct ephemeral ports, removing a
+  same-port flake that could fail one platform in CI.
+
 ## [2.4.4] - 2026-12-14
 
 ### Fixed

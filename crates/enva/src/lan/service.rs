@@ -708,12 +708,15 @@ mod tests {
     use super::*;
     use crate::lan::config_sync::PortableKdf;
 
-    fn free_port() -> u16 {
-        std::net::TcpListener::bind("127.0.0.1:0")
-            .unwrap()
-            .local_addr()
-            .unwrap()
-            .port()
+    fn free_ports() -> (u16, u16) {
+        // Hold both listeners while reserving, so the two tests never pick the
+        // same ephemeral port.
+        let first = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let second = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        (
+            first.local_addr().unwrap().port(),
+            second.local_addr().unwrap().port(),
+        )
     }
 
     fn config(port: u16, name: &str, vault: &Path) -> Config {
@@ -737,8 +740,7 @@ mod tests {
         std::env::set_var("ENVA_LAN_IDENTITY_PATH", dir.path().join("identity.json"));
         std::env::set_var("ENVA_LAN_PEERS_PATH", dir.path().join("peers.json"));
 
-        let port_a = free_port();
-        let port_b = free_port();
+        let (port_a, port_b) = free_ports();
         let vault_a = dir.path().join("a-vault.json");
         let vault_b = dir.path().join("b-vault.json");
         let config_a = dir.path().join("config-a.yaml");
