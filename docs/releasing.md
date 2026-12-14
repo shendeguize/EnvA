@@ -184,3 +184,10 @@ The release workflow enforces these gates in addition to the build matrix:
       waits for them)
 - [ ] Release notes match the `[X.Y.Z]` section of `CHANGELOG.md` (the
       workflow extracts them automatically)
+
+## GitHub Pages retries
+
+The Pages workflow names its uploaded artifact with `github.run_attempt`. If a
+Pages deployment fails, re-run the workflow or dispatch it again; re-running a
+completed run used to leave two `github-pages` artifacts and made
+`actions/deploy-pages` fail with "Multiple artifacts named github-pages".
