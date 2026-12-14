@@ -1403,6 +1403,62 @@ fn update_downloads_requested_release_into_override_binary_path() {
     assert_eq!(fs::read(&binary_path).unwrap(), downloaded);
 }
 
+#[cfg(target_os = "macos")]
+#[test]
+fn update_re_signs_downloaded_macho_on_macos() {
+    let Some(asset_name) = current_platform_asset() else {
+        return;
+    };
+
+    let tmp = tempfile::tempdir().unwrap();
+    let binary_path = tmp.path().join("enva");
+    write_test_binary(&binary_path);
+    let downloaded = fs::read(env!("CARGO_BIN_EXE_enva")).unwrap();
+    let digest = sha256_hex(&downloaded);
+
+    let mut server = Server::new();
+    let asset_path = format!("/downloads/{asset_name}");
+    let release_body = serde_json::json!({
+        "tag_name": "v9.9.9",
+        "html_url": format!("{}/releases/v9.9.9", server.url()),
+        "assets": [{
+            "name": asset_name,
+            "browser_download_url": format!("{}{}", server.url(), asset_path),
+            "size": downloaded.len(),
+            "digest": format!("sha256:{digest}")
+        }]
+    });
+    let _release = server
+        .mock("GET", "/repos/shendeguize/EnvA/releases/tags/v9.9.9")
+        .with_status(200)
+        .with_header("content-type", "application/json")
+        .with_body(release_body.to_string())
+        .create();
+    let _asset = server
+        .mock("GET", asset_path.as_str())
+        .with_status(200)
+        .with_header("content-type", "application/octet-stream")
+        .with_body(downloaded)
+        .create();
+
+    enva_cmd()
+        .args(["update", "--version", "v9.9.9"])
+        .env("ENVA_UPDATE_API_BASE", server.url())
+        .env("ENVA_UPDATE_BIN_PATH", &binary_path)
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Updated enva to v9.9.9"));
+
+    let installed = fs::read(&binary_path).unwrap();
+    assert_eq!(&installed[..4], &[0xcf, 0xfa, 0xed, 0xfe]);
+    assert!(std::process::Command::new("/usr/bin/codesign")
+        .args(["--verify", "--strict"])
+        .arg(&binary_path)
+        .status()
+        .unwrap()
+        .success());
+}
+
 #[test]
 fn update_check_reports_release_without_replacing_binary() {
     let Some(asset_name) = current_platform_asset() else {
