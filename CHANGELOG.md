@@ -14,6 +14,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [2.4.5] - 2026-12-14
 
+### Fixed
+
+- Web UI self-update status, check/apply buttons, failure text, and restart
+  guidance now follow the selected language.
+
 ### Changed
 
 - GitHub Release notes are now extracted from the matching `CHANGELOG.md`
