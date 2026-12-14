@@ -187,7 +187,8 @@ The release workflow enforces these gates in addition to the build matrix:
 
 ## GitHub Pages retries
 
-The Pages workflow names its uploaded artifact with `github.run_attempt`. If a
-Pages deployment fails, re-run the workflow or dispatch it again; re-running a
-completed run used to leave two `github-pages` artifacts and made
-`actions/deploy-pages` fail with "Multiple artifacts named github-pages".
+The Pages deployment endpoint expects the default `github-pages` artifact name.
+If a Pages deployment fails, dispatch a fresh workflow run instead of
+re-running the completed run: reruns can leave two `github-pages` artifacts and
+make `actions/deploy-pages` fail with "Multiple artifacts named github-pages".
+A custom artifact name is not accepted by the Pages deployment endpoint.
