@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.4.2] - 2026-12-14
+
+### Fixed
+
+- macOS self-update now ad-hoc signs the downloaded Mach-O before atomically
+  replacing the running binary, preventing a launchd code-signing spawn failure
+  after the service restarts.
+- Self-update assigns `0755` when installing a replacement for an absent target
+  instead of inheriting a temporary file's restrictive mode.
+
 ## [2.4.1] - 2026-12-14
 
 ### Changed
@@ -545,7 +555,8 @@ First stable release of the Enva CLI and vault tooling.
 
 - Prebuilt binaries for this release: `enva-linux-x86_64`, `enva-linux-aarch64`, `enva-macos-aarch64`. Verify with `SHA256SUMS` attached to the GitHub release.
 
-[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.4.1...HEAD
+[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.4.2...HEAD
+[2.4.2]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.2
 [2.4.1]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.1
 [2.4.0]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.0
 [2.3.7]: https://github.com/shendeguize/EnvA/releases/tag/v2.3.7

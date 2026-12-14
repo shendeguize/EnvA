@@ -171,6 +171,8 @@ impl From<UpdateError> for ApiError {
             | UpdateError::PermissionDenied { .. }
             | UpdateError::Io { .. }
             | UpdateError::InvalidPayload { .. } => StatusCode::INTERNAL_SERVER_ERROR,
+            #[cfg(target_os = "macos")]
+            UpdateError::Signing { .. } => StatusCode::INTERNAL_SERVER_ERROR,
         };
         Self::new(status, error.to_string())
     }

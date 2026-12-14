@@ -151,9 +151,12 @@ Exit codes: `4` network/API failure, `5` release not found, `6` asset missing,
 `7` permission denied replacing the binary, `8` verification failure. Windows
 cannot overwrite a running executable, so there the updater renames the running
 image to `enva.exe.old-<pid>`, moves the verified binary into place, and removes
-the backup; the new version takes effect on the next start. In the web UI,
-"Check for updates" then "Apply update" performs the same download/verify
-sequence and reports that a server restart is required.
+the backup; the new version takes effect on the next start. On macOS, the
+updater ad-hoc signs the downloaded Mach-O before atomically replacing the
+binary; a fresh signature avoids a launchd code-signing failure when the
+service is respawned. In the web UI, "Check for updates" then "Apply update"
+performs the same download/verify sequence and reports that a server restart is
+required.
 
 ## CI and release automation
 
