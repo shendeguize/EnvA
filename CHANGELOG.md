@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.4.10] - 2026-12-14
+
+### Fixed
+
+- Mobile layouts now contain the secrets table in its own horizontal scroll
+  area, removing page-level horizontal overflow below 820px.
+
 ## [2.4.9] - 2026-12-14
 
 ### Fixed
@@ -645,7 +652,8 @@ First stable release of the Enva CLI and vault tooling.
 
 - Prebuilt binaries for this release: `enva-linux-x86_64`, `enva-linux-aarch64`, `enva-macos-aarch64`. Verify with `SHA256SUMS` attached to the GitHub release.
 
-[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.4.9...HEAD
+[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.4.10...HEAD
+[2.4.10]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.10
 [2.4.9]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.9
 [2.4.8]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.8
 [2.4.7]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.7
