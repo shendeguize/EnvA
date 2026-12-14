@@ -12,9 +12,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Logout clears any stale login error and focuses the password field; 401
   handling also focuses the field after showing its localized error.
-
-### Fixed
-
 - The local build cleanup script now removes `fuzz/target/` as well as the
   root `target/` and `release/` directories.
 
