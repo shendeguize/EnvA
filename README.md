@@ -297,10 +297,17 @@ cargo bench --workspace --no-run
 bash ./scripts/e2e.sh target/release/enva
 ```
 
-CI runs the lint/test matrix natively on Linux, macOS, and Windows. Read
-[CONTRIBUTING.md](CONTRIBUTING.md) before changing the vault format, crypto,
-release pipeline, or shared Web UI hooks. Automated contributors must follow
-[AGENTS.md](AGENTS.md).
+CI runs the lint/test matrix natively on Linux, macOS, and Windows. Release
+assets are built and published by GitHub Actions, not by a local packaging
+step. Local `target/` and `release/` output is disposable:
+
+```bash
+./scripts/clean-local-builds.sh
+```
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before changing the vault format,
+crypto, release pipeline, or shared Web UI hooks. Automated contributors must
+follow [AGENTS.md](AGENTS.md).
 
 ---
 
