@@ -155,6 +155,7 @@ jobs:
           name: release-asset-${{ matrix.asset }}
           path: release/${{ matrix.asset }}
           if-no-files-found: error
+          retention-days: 7
 
   checksums:
     name: checksums
@@ -181,6 +182,7 @@ jobs:
           name: release-assets
           path: release/
           if-no-files-found: error
+          retention-days: 7
 
   publish-release:
     name: publish GitHub release

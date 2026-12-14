@@ -147,6 +147,7 @@ jobs:
           name: coverage
           path: target/coverage/
           if-no-files-found: error
+          retention-days: 14
 
   e2e:
     name: e2e (${{ matrix.os }})
