@@ -17,6 +17,7 @@ use axum::response::{IntoResponse, Response};
 use axum::Router;
 use rust_embed::Embed;
 use tower_http::cors::{AllowOrigin, Any, CorsLayer};
+use tower_http::set_header::SetResponseHeaderLayer;
 
 #[derive(Embed)]
 #[folder = "web/"]
@@ -71,10 +72,26 @@ pub async fn serve(
         .allow_methods(Any)
         .allow_headers(Any);
 
-    let app = Router::new()
+    let security_headers = [
+        (
+            header::X_CONTENT_TYPE_OPTIONS,
+            HeaderValue::from_static("nosniff"),
+        ),
+        (header::X_FRAME_OPTIONS, HeaderValue::from_static("DENY")),
+        (
+            header::REFERRER_POLICY,
+            HeaderValue::from_static("no-referrer"),
+        ),
+        (header::CACHE_CONTROL, HeaderValue::from_static("no-store")),
+    ];
+
+    let mut app = Router::new()
         .nest("/api", routes::api_router(state))
         .fallback(static_handler)
         .layer(cors);
+    for (name, value) in security_headers {
+        app = app.layer(SetResponseHeaderLayer::overriding(name, value));
+    }
 
     let addr: SocketAddr = format!("{host}:{port}").parse()?;
     let listener = tokio::net::TcpListener::bind(addr).await?;
