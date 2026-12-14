@@ -1667,7 +1667,7 @@ body::after {
       </div>
       <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border);">
         <div style="font-size:13px;font-weight:600;color:var(--text-secondary);margin-bottom:8px;">Self Update</div>
-        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.4.15</div>
+        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.4.16</div>
         <button class="btn btn-outline btn-sm" onclick="checkForUpdates()">Check for Updates</button>
       </div>
     </div>
@@ -2104,7 +2104,7 @@ let selectedSecretAliases = new Set();
 const APPS = {};
 
 const SSH_HOSTS = {};
-let APP_VERSION = 'v2.4.15';
+let APP_VERSION = 'v2.4.16';
 
 let currentView = 'all';
 let revealedValues = new Set();
@@ -2671,11 +2671,20 @@ function doLogout() {
     apiFetch('/auth/logout', { method: 'POST' }).catch(() => {});
   }
   authToken = null;
+  document.querySelectorAll('.modal-overlay.show').forEach(m => m.classList.remove('show'));
   document.getElementById('mainApp').classList.remove('active');
   document.getElementById('loginOverlay').classList.remove('hidden');
   document.getElementById('loginPassword').value = '';
   document.getElementById('loginConfirmPassword').value = '';
   document.getElementById('confirmPasswordGroup').style.display = 'none';
+  for (const id of ['secretAlias','secretKey','secretValue','secretDesc','secretTags','quickPasteInput','batchPasteArea','remotePassword']) {
+    const field = document.getElementById(id);
+    if (field) field.value = '';
+  }
+  const fileInput = document.getElementById('fileInput');
+  if (fileInput) fileInput.value = '';
+  const importPreview = document.getElementById('importPreview');
+  if (importPreview) importPreview.innerHTML = '';
   initMode = false;
   document.getElementById('initVaultBtn').textContent = TRANSLATIONS[currentLang].initVault || 'Init Vault';
   document.getElementById('initVaultBtn').style.background = 'var(--success)';
