@@ -1055,6 +1055,57 @@ body::after {
 .confirm-box { border-radius:0; border:1px solid var(--border-focus); }
 @media (max-width: 1100px) { .app.active { grid-template-columns:232px 1fr; } }
 
+
+/* Mobile: keep navigation, app switching, settings, theme, and lock reachable. */
+@media (max-width: 820px) {
+  .app.active {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 100vh;
+    overflow: visible;
+  }
+  .sidebar {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    width: 100%;
+    height: auto;
+    padding: 6px 10px;
+    gap: 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .sidebar-header,
+  .sidebar-section { display: none; }
+  .sidebar > div[style*="padding"] { padding: 0; display: flex; gap: 6px; flex: 0 0 auto; }
+  .app-list {
+    display: flex;
+    flex-direction: row;
+    flex: 1;
+    padding: 0;
+    gap: 4px;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  .app-item { flex: 0 0 auto; margin: 0; padding: 7px 10px; }
+  .app-item .count { padding: 1px 6px; min-width: 22px; }
+  .app-item .app-actions { display: none !important; }
+  .sidebar-footer {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    flex: 0 0 auto;
+    gap: 4px;
+    padding: 0;
+    border-top: 0;
+  }
+  .sidebar-footer button { width: auto; padding: 6px 8px; font-size: 11px; }
+  .sidebar-footer > div { display: flex; gap: 4px; margin-top: 0 !important; }
+  .main { height: auto; overflow: visible; }
+}
 </style>
 </head>
 <body>
@@ -1609,7 +1660,7 @@ body::after {
       </div>
       <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border);">
         <div style="font-size:13px;font-weight:600;color:var(--text-secondary);margin-bottom:8px;">Self Update</div>
-        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.4.8</div>
+        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.4.9</div>
         <button class="btn btn-outline btn-sm" onclick="checkForUpdates()">Check for Updates</button>
       </div>
     </div>
@@ -2046,7 +2097,7 @@ let selectedSecretAliases = new Set();
 const APPS = {};
 
 const SSH_HOSTS = {};
-let APP_VERSION = 'v2.4.8';
+let APP_VERSION = 'v2.4.9';
 
 let currentView = 'all';
 let revealedValues = new Set();
