@@ -1667,7 +1667,7 @@ body::after {
       </div>
       <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border);">
         <div style="font-size:13px;font-weight:600;color:var(--text-secondary);margin-bottom:8px;">Self Update</div>
-        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.4.11</div>
+        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.4.12</div>
         <button class="btn btn-outline btn-sm" onclick="checkForUpdates()">Check for Updates</button>
       </div>
     </div>
@@ -2104,7 +2104,7 @@ let selectedSecretAliases = new Set();
 const APPS = {};
 
 const SSH_HOSTS = {};
-let APP_VERSION = 'v2.4.11';
+let APP_VERSION = 'v2.4.12';
 
 let currentView = 'all';
 let revealedValues = new Set();
@@ -2412,6 +2412,10 @@ const ERROR_ZH = {
   'App name is required.':'请输入应用名称。',
   'App name already exists.':'应用名称已存在。',
   'Missing or invalid Authorization header':'登录状态已失效，请重新登录。',
+  'Malformed token':'登录令牌无效，请重新登录。',
+  'Malformed token header':'登录令牌无效，请重新登录。',
+  'Malformed token signature':'登录令牌无效，请重新登录。',
+  'Malformed token payload':'登录令牌无效，请重新登录。',
   'remote has no vault to sync':'对端没有可同步的密钥库。',
   'LAN sync is not available in this build/session':'当前构建或会话不支持局域网同步。'
 };

@@ -1,6 +1,6 @@
 {
   "name": "@shendeguize/enva-linux-arm64",
-  "version": "2.4.11",
+  "version": "2.4.12",
   "description": "Enva native binary for Linux aarch64",
   "license": "MIT",
   "repository": {
