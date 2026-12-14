@@ -41,8 +41,8 @@ installers on three platforms.
 
 ## Last recorded results
 
-- Tests: 360 passed, 0 failed (host macOS arm64).
-- Coverage: 80.21% global, 95.42% `enva-core`.
+- Tests: 361 passed, 0 failed (host macOS arm64).
+- Coverage: 80.20% global, 95.42% `enva-core`.
 - E2E: 50/50 on macOS arm64, Linux arm64, and Linux x86_64 containers.
 - Fuzzing: `vault_format_parse` and `import_parse` completed short sessions
   without crashes.
