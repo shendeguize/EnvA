@@ -11,7 +11,6 @@ fi
 awk '
   /^## / {
     section = $0
-    delete seen_version
     delete heading
     next
   }
