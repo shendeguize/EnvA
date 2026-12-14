@@ -41,12 +41,12 @@ installers on three platforms.
 
 ## Last recorded results
 
-- Tests: 357 passed, 0 failed (host macOS arm64).
+- Tests: 359 passed, 0 failed (host macOS arm64).
 - Coverage: 80.21% global, 95.42% `enva-core`.
 - E2E: 50/50 on macOS arm64, Linux arm64, and Linux x86_64 containers.
 - Fuzzing: `vault_format_parse` and `import_parse` completed short sessions
   without crashes.
-- Release v2.1.0: six assets + `SHA256SUMS` published; npm packages
-  `@shendeguize/enva*` published at 2.1.0; all publish/verify/install jobs pass.
+- Release v2.4.2: six assets + `SHA256SUMS` published; npm packages
+  `@shendeguize/enva*` published at 2.4.2; all publish/verify/install jobs pass.
 
 Performance methodology and current numbers live in [performance.md](performance.md).
