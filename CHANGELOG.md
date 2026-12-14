@@ -6,12 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.4.20] - 2026-12-15
+
+### Fixed
+
+- Logout now actually focuses the password field, matching the documented
+  behavior; 401 handling focuses it after displaying the localized error.
+
 ## [2.4.19] - 2026-12-15
 
 ### Fixed
 
-- Logout clears any stale login error and focuses the password field; 401
-  handling also focuses the field after showing its localized error.
+- Logout clears any stale login error; 401 handling shows its localized error
+  on the login overlay.
 - The local build cleanup script now removes `fuzz/target/` as well as the
   root `target/` and `release/` directories.
 
@@ -718,7 +725,8 @@ First stable release of the Enva CLI and vault tooling.
 
 - Prebuilt binaries for this release: `enva-linux-x86_64`, `enva-linux-aarch64`, `enva-macos-aarch64`. Verify with `SHA256SUMS` attached to the GitHub release.
 
-[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.4.19...HEAD
+[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.4.20...HEAD
+[2.4.20]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.20
 [2.4.19]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.19
 [2.4.18]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.18
 [2.4.17]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.17
