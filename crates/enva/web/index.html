@@ -1667,7 +1667,7 @@ body::after {
       </div>
       <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border);">
         <div style="font-size:13px;font-weight:600;color:var(--text-secondary);margin-bottom:8px;">Self Update</div>
-        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.4.18</div>
+        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.4.19</div>
         <button class="btn btn-outline btn-sm" onclick="checkForUpdates()">Check for Updates</button>
       </div>
     </div>
@@ -2104,7 +2104,7 @@ let selectedSecretAliases = new Set();
 const APPS = {};
 
 const SSH_HOSTS = {};
-let APP_VERSION = 'v2.4.18';
+let APP_VERSION = 'v2.4.19';
 
 let currentView = 'all';
 let revealedValues = new Set();
@@ -2174,6 +2174,8 @@ function handleUnauthorized(message = 'Session expired. Please sign in again.') 
   if (errEl && errText) {
     errText.textContent = localizeError(message);
     errEl.classList.add('show');
+    const password = document.getElementById('loginPassword');
+    if (password) password.focus();
   }
 }
 
@@ -2675,6 +2677,7 @@ function doLogout() {
   document.getElementById('mainApp').classList.remove('active');
   document.getElementById('loginOverlay').classList.remove('hidden');
   document.getElementById('loginPassword').value = '';
+  document.getElementById('loginError').classList.remove('show');
   document.getElementById('loginConfirmPassword').value = '';
   document.getElementById('confirmPasswordGroup').style.display = 'none';
   for (const id of ['secretAlias','secretKey','secretValue','secretDesc','secretTags','quickPasteInput','batchPasteArea','remotePassword']) {
