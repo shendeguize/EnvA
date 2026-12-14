@@ -96,6 +96,21 @@ Notes:
   keep `scripts/install.sh`, `scripts/install.ps1`, npm packages, and the
   release workflow consistent. See [docs/deployment.md](docs/deployment.md).
 
+### Local build storage
+
+GitHub Actions is the authoritative build and release environment. Local
+`cargo build` output is useful for development, but `target/` and `release/`
+are disposable; remove them before archiving the checkout or when disk pressure
+appears:
+
+```bash
+./scripts/clean-local-builds.sh          # remove target/ and release/
+./scripts/clean-local-builds.sh --dry-run
+```
+
+The script refuses to run outside an Enva checkout and never touches installed
+binaries, `~/.enva` data, or the shared Cargo registry.
+
 ### Multi-OS CI
 
 CI runs the lint/test matrix natively on Linux, macOS, and Windows
