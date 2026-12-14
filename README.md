@@ -279,6 +279,7 @@ Full reference: [docs/cli.md](docs/cli.md). Configuration:
 | [docs/configuration.md](docs/configuration.md) | Config layers and keys |
 | [docs/lan-sync.md](docs/lan-sync.md) | Discovery, pairing, vault/config sync |
 | [docs/security.md](docs/security.md) | Crypto, permissions, threat model |
+| [SECURITY.md](SECURITY.md) | How to report a vulnerability |
 | [docs/deployment.md](docs/deployment.md) | Assets, installers, self-update |
 | [docs/verification.md](docs/verification.md) | Required gates and results |
 | [docs/agent-index.md](docs/agent-index.md) | Machine-oriented orientation |
