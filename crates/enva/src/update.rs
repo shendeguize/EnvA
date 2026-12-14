@@ -72,6 +72,9 @@ pub enum UpdateError {
     },
     #[error("invalid release payload: {details}")]
     InvalidPayload { details: String },
+    #[cfg(target_os = "macos")]
+    #[error("failed to ad-hoc sign updated binary '{path}': {details}")]
+    Signing { path: String, details: String },
 }
 
 impl UpdateError {
@@ -86,6 +89,8 @@ impl UpdateError {
             | Self::DowngradeRequiresForce { .. }
             | Self::InvalidPayload { .. }
             | Self::Io { .. } => 1,
+            #[cfg(target_os = "macos")]
+            Self::Signing { .. } => 1,
         }
     }
 }
@@ -394,12 +399,18 @@ fn atomically_replace_binary(target_path: &Path, bytes: &[u8]) -> Result<(), Upd
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        if target_path.exists() {
-            let mode = fs::metadata(target_path)
+        let mode = if target_path.exists() {
+            fs::metadata(target_path)
                 .map(|metadata| metadata.permissions().mode())
-                .unwrap_or(0o755);
-            fs::set_permissions(temp_file.path(), fs::Permissions::from_mode(mode))
-                .map_err(|source| map_io_error(target_display.clone(), source))?;
+                .unwrap_or(0o755)
+        } else {
+            0o755
+        };
+        fs::set_permissions(temp_file.path(), fs::Permissions::from_mode(mode))
+            .map_err(|source| map_io_error(target_display.clone(), source))?;
+        #[cfg(target_os = "macos")]
+        if macho_magic(bytes) {
+            adhoc_sign(temp_file.path())?;
         }
         temp_file
             .persist(target_path)
@@ -413,6 +424,46 @@ fn atomically_replace_binary(target_path: &Path, bytes: &[u8]) -> Result<(), Upd
     }
 
     Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn macho_magic(bytes: &[u8]) -> bool {
+    matches!(
+        bytes.get(..4),
+        Some([0xcf, 0xfa, 0xed, 0xfe])
+            | Some([0xce, 0xfa, 0xed, 0xfe])
+            | Some([0xfe, 0xed, 0xfa, 0xcf])
+            | Some([0xfe, 0xed, 0xfa, 0xce])
+            | Some([0xca, 0xfe, 0xba, 0xbe])
+            | Some([0xbe, 0xba, 0xfe, 0xca])
+    )
+}
+
+/// Ad-hoc sign the replacement before it is persisted. A downloaded Mach-O
+/// without a fresh signature can fail to respawn under launchd with a code
+/// signing error even though the bytes are intact.
+#[cfg(target_os = "macos")]
+fn adhoc_sign(path: &Path) -> Result<(), UpdateError> {
+    let output = std::process::Command::new("/usr/bin/codesign")
+        .args(["--force", "--sign", "-"])
+        .arg(path)
+        .output()
+        .map_err(|source| UpdateError::Signing {
+            path: path.display().to_string(),
+            details: source.to_string(),
+        })?;
+    if output.status.success() {
+        return Ok(());
+    }
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    Err(UpdateError::Signing {
+        path: path.display().to_string(),
+        details: if stderr.trim().is_empty() {
+            format!("codesign exited with {}", output.status)
+        } else {
+            stderr.trim().to_string()
+        },
+    })
 }
 
 /// Removes backups left behind by a previous Windows self-update.
@@ -639,6 +690,35 @@ mod tests {
         std::fs::write(&target, b"old").unwrap();
         atomically_replace_binary(&target, b"new-binary").unwrap();
         assert_eq!(std::fs::read(&target).unwrap(), b"new-binary");
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn macho_magic_accepts_thin_and_universal_headers() {
+        assert!(macho_magic(&[0xcf, 0xfa, 0xed, 0xfe, 0, 0, 0, 0]));
+        assert!(macho_magic(&[0xca, 0xfe, 0xba, 0xbe, 0, 0, 0, 0]));
+        assert!(!macho_magic(b"#!/bin/sh"));
+        assert!(!macho_magic(b"new-binary"));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn atomically_replace_binary_re_signs_macho_macos() {
+        let source = std::env::current_exe().unwrap();
+        let bytes = std::fs::read(source).unwrap();
+        assert!(macho_magic(&bytes));
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join("enva-test-bin");
+        std::fs::write(&target, b"old").unwrap();
+        atomically_replace_binary(&target, &bytes).unwrap();
+        let installed = std::fs::read(&target).unwrap();
+        assert_eq!(&installed[..4], &bytes[..4]);
+        let verify = std::process::Command::new("/usr/bin/codesign")
+            .args(["--verify", "--strict"])
+            .arg(&target)
+            .status()
+            .unwrap();
+        assert!(verify.success());
     }
 
     #[test]
