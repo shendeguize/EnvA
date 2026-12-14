@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- CI artifact upload/download actions refreshed to their current pinned
+  releases across benchmark, CI, fuzz, release, and Pages workflows.
+
 ## [2.4.0] - 2026-12-13
 
 ### Changed
