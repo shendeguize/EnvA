@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- The local build cleanup script now removes `fuzz/target/` as well as the
+  root `target/` and `release/` directories.
+
 ## [2.4.18] - 2026-12-15
 
 ### Fixed
