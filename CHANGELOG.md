@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- npm publish verification now allows up to 10 minutes for registry
+  propagation; the previous 5-minute window was too short for a real release
+  and could mark the release workflow failed after all tarballs were valid.
+
 ## [2.4.5] - 2026-12-14
 
 ### Changed
