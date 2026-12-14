@@ -1,0 +1,5 @@
+Contact: https://github.com/shendeguize/EnvA/security/advisories/new
+Expires: 2027-12-31T00:00:00.000Z
+Preferred-Languages: en, zh
+Canonical: https://shendeguize.github.io/EnvA/.well-known/security.txt
+Policy: https://github.com/shendeguize/EnvA/blob/main/SECURITY.md
