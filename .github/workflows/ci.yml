@@ -98,6 +98,12 @@ jobs:
           )"
           notes="$(./scripts/release-notes.sh "v${version}")"
           [[ "$notes" == "# Enva v"* ]]
+          if ./scripts/release-notes.sh v0.0.0 >/dev/null 2>&1; then
+            echo "release-notes.sh accepted an unknown version" >&2
+            exit 1
+          fi
+      - name: Lint shell scripts
+        run: shellcheck scripts/*.sh
 
   lint-test:
     name: lint-test (${{ matrix.os }})
