@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - GitHub Release notes are now extracted from the matching `CHANGELOG.md`
   section by the release workflow instead of GitHub's generated notes.
+- The npm publish workflow waits for every platform and launcher tarball to be
+  registry-available before reporting success.
+- CI validates that the current workspace version has extractable release
+  notes.
 
 ### Fixed
 
