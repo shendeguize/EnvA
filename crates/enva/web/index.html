@@ -1221,7 +1221,7 @@ body::after {
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/><circle cx="12" cy="16" r="1"/></svg>
       <h3 id="emptyTitle">No secrets yet</h3>
       <p id="emptyText">Add your first secret to get started.</p>
-      <button class="btn btn-primary" onclick="openSecretModal()">Add Secret</button>
+      <button class="btn btn-primary" onclick="openSecretModal()" data-i18n="addSecret">Add Secret</button>
     </div>
   </div>
 </div>
@@ -1609,7 +1609,7 @@ body::after {
       </div>
       <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border);">
         <div style="font-size:13px;font-weight:600;color:var(--text-secondary);margin-bottom:8px;">Self Update</div>
-        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.4.7</div>
+        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.4.8</div>
         <button class="btn btn-outline btn-sm" onclick="checkForUpdates()">Check for Updates</button>
       </div>
     </div>
@@ -1844,7 +1844,7 @@ const MODAL_ZH = {
   'Alias':'别名','Key (env var name)':'变量名（环境变量）','Value':'密钥值',
   'Description':'描述','Tags':'标签','Assign to Apps':'分配到应用',
   'Quick Paste':'快速粘贴','Parse':'解析','Add a secret':'添加密钥',
-  'Batch Add Secrets':'批量添加密钥','Batch Add':'批量添加','0 rows':'0 行','Error':'错误','— None —':'— 无 —',
+  'Batch Add Secrets':'批量添加密钥','Batch Add':'批量添加','0 rows':'0 行','0 selected':'已选择 0 个','Error':'错误','— None —':'— 无 —',
   'Paste multiple lines':'粘贴多行','Add Row':'添加行',
   'Assign all to app (optional)':'分配到应用（可选）','Add All':'全部添加',
   'Assign Secrets':'分配密钥','Assign Selected':'分配所选',
@@ -1899,6 +1899,9 @@ const MODAL_ZH = {
   'Select a paired or nearby device.':'选择已配对或附近设备。',
   'Portable config only; machine paths and LAN identity stay local.':'仅同步可移植配置；机器路径和局域网身份保留在本机。',
   'No paired devices.':'暂无已配对设备。','Checking LAN status...':'正在检查局域网状态...',
+  'All secrets are already assigned to this app.':'所有密钥都已分配到此应用。',
+  'App name already exists.':'应用名称已存在。',
+  'Alias already exists or is invalid.':'别名已存在或无效。',
   'No nearby devices. Make sure the other device runs the LAN service.':'未发现附近设备，请确认对方的 LAN 服务已启动。',
   'This name is shown to nearby Enva devices.':'此名称会显示在附近 Enva 设备上。',
   'Shown to nearby Enva devices. The hostname is used until you save a custom name.':'显示在附近 Enva 设备上；未保存自定义名称时使用主机名。',
@@ -1998,6 +2001,10 @@ function setLanguage(lang) {
   });
   const langBtn = document.getElementById('langToggle');
   if (langBtn) langBtn.textContent = lang === 'en' ? 'EN | 中' : '中 | EN';
+  const themeBtn = document.getElementById('themeToggle');
+  if (themeBtn) {
+    themeBtn.textContent = currentTheme === 'dark' ? lanText('🌙 Dark', '🌙 深色') : lanText('☀️ Light', '☀️ 浅色');
+  }
   document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
     const key = el.getAttribute('data-i18n-placeholder');
     if (TRANSLATIONS[lang][key]) el.placeholder = TRANSLATIONS[lang][key];
@@ -2026,7 +2033,7 @@ function setTheme(theme) {
   document.documentElement.dataset.theme = theme;
   localStorage.setItem('enva-theme', theme);
   const btn = document.getElementById('themeToggle');
-  if (btn) btn.textContent = theme === 'dark' ? '🌙 Dark' : '☀️ Light';
+  if (btn) btn.textContent = theme === 'dark' ? lanText('🌙 Dark', '🌙 深色') : lanText('☀️ Light', '☀️ 浅色');
 }
 
 function toggleTheme() {
@@ -2039,7 +2046,7 @@ let selectedSecretAliases = new Set();
 const APPS = {};
 
 const SSH_HOSTS = {};
-let APP_VERSION = 'v2.4.7';
+let APP_VERSION = 'v2.4.8';
 
 let currentView = 'all';
 let revealedValues = new Set();
@@ -3697,7 +3704,7 @@ function renderBulkBar() {
   if (!bar) return;
   const count = selectedSecretAliases.size;
   bar.style.display = count > 0 ? 'flex' : 'none';
-  document.getElementById('bulkCount').textContent = `${count} selected`;
+  document.getElementById('bulkCount').textContent = lanText(`${count} selected`, `已选择 ${count} 个`);
   const isApp = currentView !== 'all';
   document.getElementById('bulkAssignBtn').style.display = isApp ? 'none' : '';
   document.getElementById('bulkAppSelect').style.display = isApp ? 'none' : '';
@@ -3875,13 +3882,13 @@ function parseQuickPaste() {
 function openSecretModal() {
   editingAlias = null;
   editingOriginal = null;
-  document.getElementById('secretModalTitle').textContent = 'Add Secret';
-  document.getElementById('secretModalSave').textContent = 'Add Secret';
+  document.getElementById('secretModalTitle').textContent = lanText('Add Secret', '添加密钥');
+  document.getElementById('secretModalSave').textContent = lanText('Add Secret', '添加密钥');
   document.getElementById('secretAlias').value = '';
   document.getElementById('secretAlias').disabled = false;
   document.getElementById('secretKey').value = '';
   document.getElementById('secretValue').value = '';
-  document.getElementById('secretValue').placeholder = 'Secret value...';
+  document.getElementById('secretValue').placeholder = lanText('Secret value...', '密钥值...');
   document.getElementById('secretDesc').value = '';
   document.getElementById('secretTags').value = '';
   document.getElementById('quickPasteInput').value = '';
@@ -3896,8 +3903,8 @@ function openEditSecret(alias) {
   editingAlias = alias;
   const s = SECRETS[alias];
   editingOriginal = { alias, key: s.key, value: '', description: s.description, tags: s.tags.join(', ') };
-  document.getElementById('secretModalTitle').textContent = 'Edit Secret';
-  document.getElementById('secretModalSave').textContent = 'Save Changes';
+  document.getElementById('secretModalTitle').textContent = lanText('Edit Secret', '编辑密钥');
+  document.getElementById('secretModalSave').textContent = lanText('Save Changes', '保存更改');
   document.getElementById('quickPasteGroup').style.display = 'none';
   document.getElementById('secretAlias').value = alias;
   document.getElementById('secretAlias').disabled = false;
