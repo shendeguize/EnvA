@@ -32,3 +32,4 @@ jobs:
             target/criterion/
             target/benchmark-evidence/
           if-no-files-found: error
+          retention-days: 14

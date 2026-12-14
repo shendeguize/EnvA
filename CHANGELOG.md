@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- CI uploads now declare explicit artifact retention: benchmark, coverage, and
+  fuzz evidence for 14 days; intermediate release artifacts for 7 days.
+
 ## [2.4.3] - 2026-12-14
 
 ### Changed
