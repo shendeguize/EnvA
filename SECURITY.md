@@ -12,7 +12,7 @@ Advisories:
 <https://github.com/shendeguize/EnvA/security/advisories/new>
 
 A machine-readable contact is published at
-<https://shendeguize.github.io/EnvA/.well-known/security.txt>.
+<https://shendeguize.github.io/EnvA/security.txt>.
 
 Do not open a public issue, pull request, or discussion for a vulnerability.
 Include the affected version, a minimal reproduction, and the impact you
