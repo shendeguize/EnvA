@@ -80,7 +80,7 @@ pairing workflow.
 ```bash
 enva lan status [--json]
 enva lan discover [--timeout 5] [--json]
-enva lan peers [--json]
+enva lan peers [--json]   # refreshes paired names from mDNS for ~1s
 enva lan pair [--timeout 120]
 enva lan rename <name>
 enva lan accept <peer-id|host:port> --code <CODE>
