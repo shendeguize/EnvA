@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.4.15] - 2026-12-15
+
+### Fixed
+
+- Session expiry now uses the normal logout path, clearing in-memory secrets,
+  app metadata, and rendered table/app-list DOM before returning to login.
+
 ## [2.4.14] - 2026-12-14
 
 ### Fixed
@@ -680,7 +687,8 @@ First stable release of the Enva CLI and vault tooling.
 
 - Prebuilt binaries for this release: `enva-linux-x86_64`, `enva-linux-aarch64`, `enva-macos-aarch64`. Verify with `SHA256SUMS` attached to the GitHub release.
 
-[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.4.14...HEAD
+[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.4.15...HEAD
+[2.4.15]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.15
 [2.4.14]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.14
 [2.4.13]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.13
 [2.4.12]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.12

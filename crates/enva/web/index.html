@@ -1667,7 +1667,7 @@ body::after {
       </div>
       <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border);">
         <div style="font-size:13px;font-weight:600;color:var(--text-secondary);margin-bottom:8px;">Self Update</div>
-        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.4.14</div>
+        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.4.15</div>
         <button class="btn btn-outline btn-sm" onclick="checkForUpdates()">Check for Updates</button>
       </div>
     </div>
@@ -2104,7 +2104,7 @@ let selectedSecretAliases = new Set();
 const APPS = {};
 
 const SSH_HOSTS = {};
-let APP_VERSION = 'v2.4.14';
+let APP_VERSION = 'v2.4.15';
 
 let currentView = 'all';
 let revealedValues = new Set();
@@ -2168,9 +2168,7 @@ function apiBase() {
 
 function handleUnauthorized(message = 'Session expired. Please sign in again.') {
   authToken = null;
-  document.getElementById('mainApp').classList.remove('active');
-  document.getElementById('loginOverlay').classList.remove('hidden');
-  document.getElementById('loginPassword').value = '';
+  doLogout();
   const errEl = document.getElementById('loginError');
   const errText = document.getElementById('loginErrorText');
   if (errEl && errText) {
@@ -2684,6 +2682,10 @@ function doLogout() {
   revealedValues.clear();
   Object.keys(SECRETS).forEach(k => delete SECRETS[k]);
   Object.keys(APPS).forEach(k => delete APPS[k]);
+  const tableBody = document.getElementById('tableBody');
+  if (tableBody) tableBody.innerHTML = '';
+  const appList = document.getElementById('appList');
+  if (appList) appList.innerHTML = '';
   syncVaultPathFields().catch(() => {});
 }
 
