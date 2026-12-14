@@ -191,6 +191,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: release-assets
@@ -198,6 +201,10 @@ jobs:
       - name: Verify downloads match SHA256SUMS
         working-directory: release
         run: sha256sum -c SHA256SUMS
+      - name: Generate release notes from CHANGELOG
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: ./scripts/release-notes.sh "$RELEASE_TAG" > release-notes.md
       - name: Create or update GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -206,11 +213,15 @@ jobs:
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$RELEASE_TAG" release/* \
               --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$RELEASE_TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "Enva $RELEASE_TAG" \
+              --notes-file release-notes.md
           else
             gh release create "$RELEASE_TAG" release/* \
               --repo "$GITHUB_REPOSITORY" \
               --title "Enva $RELEASE_TAG" \
-              --generate-notes
+              --notes-file release-notes.md
           fi
 
   verify-download:
