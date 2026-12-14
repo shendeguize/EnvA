@@ -193,4 +193,5 @@ re-running the completed run: reruns can leave two `github-pages` artifacts and
 make `actions/deploy-pages` fail with "Multiple artifacts named github-pages".
 A custom artifact name is not accepted by the Pages deployment endpoint. The
 workflow waits briefly after upload so the artifact metadata is visible before
-deployment starts.
+deployment starts. After deployment, the workflow fetches the published
+`security.txt` and fails if the site is not serving it.
