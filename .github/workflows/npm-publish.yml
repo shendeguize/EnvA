@@ -27,6 +27,7 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       # Package metadata comes from main (the release tag only provides the
       # binary assets), so renamed npm packages take effect when re-running an
@@ -136,3 +137,37 @@ jobs:
           else
             npm publish ./enva --access public "${provenance[@]}"
           fi
+      - name: Verify npm tarballs are available
+        working-directory: ${{ runner.temp }}/npm
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          version="${RELEASE_TAG#v}"
+          packages=()
+          for directory in enva enva-*/; do
+            [[ -f "$directory/package.json" ]] || continue
+            packages+=("$(node -p "require('./$directory/package.json').name")")
+          done
+          if [[ "${#packages[@]}" -eq 0 ]]; then
+            echo "No npm packages were prepared." >&2
+            exit 1
+          fi
+          for attempt in $(seq 1 30); do
+            missing=0
+            for name in "${packages[@]}"; do
+              encoded="${name/\//%2F}"
+              tarball="${name#*/}-${version}.tgz"
+              url="https://registry.npmjs.org/${encoded}/-/${tarball}"
+              if ! curl -fsS -o /dev/null --retry 2 --retry-delay 1 "$url"; then
+                echo "waiting for ${name}@${version} tarball (${attempt}/30)"
+                missing=1
+              fi
+            done
+            if [[ "$missing" -eq 0 ]]; then
+              echo "All npm tarballs are available."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "npm tarballs did not become available within 5 minutes." >&2
+          exit 1
