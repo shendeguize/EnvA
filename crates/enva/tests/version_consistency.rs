@@ -40,6 +40,7 @@ fn release_surfaces_use_workspace_version() {
     for relative in [
         "site/index.html",
         "site/demo.html",
+        "site/assets/readme-banner.svg",
         "crates/enva/web/index.html",
     ] {
         let content =

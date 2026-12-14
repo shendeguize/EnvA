@@ -42,6 +42,12 @@ replace(
     f'enva-core = {{ path = "../enva-core", version = "{version}" }}',
 )
 replace(root / "site/index.html", r'v[0-9]+\.[0-9]+\.[0-9]+(?:[-.][0-9A-Za-z.-]+)?', tag, 1)
+replace(
+    root / "site/assets/readme-banner.svg",
+    r'v[0-9]+\.[0-9]+\.[0-9]+(?:[-.][0-9A-Za-z.-]+)?',
+    tag,
+    1,
+)
 replace(root / "site/demo.html", r'enva [0-9]+\.[0-9]+\.[0-9]+(?:[-.][0-9A-Za-z.-]+)?', f'enva {version}', 1)
 replace(root / "crates/enva/web/index.html", r'v[0-9]+\.[0-9]+\.[0-9]+(?:[-.][0-9A-Za-z.-]+)?', tag)
 

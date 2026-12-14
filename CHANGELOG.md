@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- Version bumps now update the README banner and version-consistency tests
+  cover it alongside the site and embedded UI.
+
 ### Fixed
 
 - npm publish verification now allows up to 10 minutes for registry
