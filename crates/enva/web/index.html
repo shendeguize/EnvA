@@ -1667,7 +1667,7 @@ body::after {
       </div>
       <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border);">
         <div style="font-size:13px;font-weight:600;color:var(--text-secondary);margin-bottom:8px;">Self Update</div>
-        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.4.13</div>
+        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.4.14</div>
         <button class="btn btn-outline btn-sm" onclick="checkForUpdates()">Check for Updates</button>
       </div>
     </div>
@@ -2104,7 +2104,7 @@ let selectedSecretAliases = new Set();
 const APPS = {};
 
 const SSH_HOSTS = {};
-let APP_VERSION = 'v2.4.13';
+let APP_VERSION = 'v2.4.14';
 
 let currentView = 'all';
 let revealedValues = new Set();
@@ -2435,6 +2435,10 @@ const ERROR_ZH = {
   'Malformed token header':'登录令牌无效，请重新登录。',
   'Malformed token signature':'登录令牌无效，请重新登录。',
   'Malformed token payload':'登录令牌无效，请重新登录。',
+  'Session expired. Please sign in again.':'登录状态已失效，请重新登录。',
+  'Failed to fetch':'无法连接 Enva 服务，请确认服务正在运行。',
+  'Load failed':'无法连接 Enva 服务，请确认服务正在运行。',
+  'NetworkError when attempting to fetch resource.':'无法连接 Enva 服务，请确认服务正在运行。',
   'remote has no vault to sync':'对端没有可同步的密钥库。',
   'LAN sync is not available in this build/session':'当前构建或会话不支持局域网同步。'
 };
