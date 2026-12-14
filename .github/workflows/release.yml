@@ -329,4 +329,8 @@ jobs:
           fi
 
           echo "Watching https://github.com/$GITHUB_REPOSITORY/actions/runs/$run_id"
-          gh run watch "$run_id" --repo "$GITHUB_REPOSITORY" --exit-status
+          if ! gh run watch "$run_id" --repo "$GITHUB_REPOSITORY" --exit-status; then
+            echo "npm publish run failed; retrying its failed jobs once." >&2
+            gh run rerun "$run_id" --repo "$GITHUB_REPOSITORY" --failed
+            gh run watch "$run_id" --repo "$GITHUB_REPOSITORY" --exit-status
+          fi

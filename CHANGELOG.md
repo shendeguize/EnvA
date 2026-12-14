@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- The release workflow retries failed npm-publish jobs once before failing the
+  release; registry propagation or transient npm failures no longer require a
+  manual rerun.
+
 ## [2.4.6] - 2026-12-14
 
 ### Fixed
