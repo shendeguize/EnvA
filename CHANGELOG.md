@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.4.18] - 2026-12-15
+
+### Fixed
+
+- Logout/session expiry resets the active view to All Secrets and clears the
+  search field and in-memory tag filters.
+
 ## [2.4.17] - 2026-12-15
 
 ### Fixed
@@ -702,7 +709,8 @@ First stable release of the Enva CLI and vault tooling.
 
 - Prebuilt binaries for this release: `enva-linux-x86_64`, `enva-linux-aarch64`, `enva-macos-aarch64`. Verify with `SHA256SUMS` attached to the GitHub release.
 
-[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.4.17...HEAD
+[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.4.18...HEAD
+[2.4.18]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.18
 [2.4.17]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.17
 [2.4.16]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.16
 [2.4.15]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.15
