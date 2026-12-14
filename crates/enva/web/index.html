@@ -1609,7 +1609,7 @@ body::after {
       </div>
       <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border);">
         <div style="font-size:13px;font-weight:600;color:var(--text-secondary);margin-bottom:8px;">Self Update</div>
-        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.4.6</div>
+        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.4.7</div>
         <button class="btn btn-outline btn-sm" onclick="checkForUpdates()">Check for Updates</button>
       </div>
     </div>
@@ -1844,11 +1844,15 @@ const MODAL_ZH = {
   'Alias':'别名','Key (env var name)':'变量名（环境变量）','Value':'密钥值',
   'Description':'描述','Tags':'标签','Assign to Apps':'分配到应用',
   'Quick Paste':'快速粘贴','Parse':'解析','Add a secret':'添加密钥',
-  'Batch Add Secrets':'批量添加密钥','Batch Add':'批量添加',
+  'Batch Add Secrets':'批量添加密钥','Batch Add':'批量添加','0 rows':'0 行','Error':'错误','— None —':'— 无 —',
   'Paste multiple lines':'粘贴多行','Add Row':'添加行',
   'Assign all to app (optional)':'分配到应用（可选）','Add All':'全部添加',
   'Assign Secrets':'分配密钥','Assign Selected':'分配所选',
   'Import Secrets':'导入密钥','Import format':'导入格式',
+  'Drop a secrets file here or click to browse':'将密钥文件拖到这里，或点击选择文件',
+  'Supports .env, flat JSON, Enva JSON bundles, and YAML bundles':'支持 .env、扁平 JSON、Enva JSON 包和 YAML 包',
+  'Auto-detect':'自动识别','Flat JSON':'扁平 JSON','Enva JSON Bundle':'Enva JSON 包',
+  'YAML Bundle':'YAML 包','— No app (pool only) —':'— 不分配应用（仅密钥池） —',
   'Assign flat imports to app (optional)':'将平铺导入分配到应用（可选）',
   'Select All':'全选','Clear All':'清空',
   'Export Secrets':'导出密钥','Export scope':'导出范围','Format':'格式',
@@ -1875,6 +1879,8 @@ const MODAL_ZH = {
   'Settings':'设置','Self Update':'自更新','Vault Path':'密钥库路径','Port':'端口',
   'Check for Updates':'检查更新','Current version':'当前版本',
   'Remote Vault Actions':'远程密钥库操作','Remote Hosts':'远程主机',
+  'SSH Hosts':'SSH 主机','Manage SSH Hosts':'管理 SSH 主机',
+  'No SSH hosts are available from the current SSH config.':'当前 SSH 配置中没有可用主机。',
   'New Host':'新建主机','Alias':'别名','Hostname':'主机名','User':'用户',
   'Identity File (optional)':'身份文件（可选）',
   'Remote vault path':'远程密钥库路径','Remote password':'远程密码',
@@ -1892,7 +1898,7 @@ const MODAL_ZH = {
   'ABCD-EFGH':'ABCD-EFGH',
   'Select a paired or nearby device.':'选择已配对或附近设备。',
   'Portable config only; machine paths and LAN identity stay local.':'仅同步可移植配置；机器路径和局域网身份保留在本机。',
-  'No paired devices.':'暂无已配对设备。',
+  'No paired devices.':'暂无已配对设备。','Checking LAN status...':'正在检查局域网状态...',
   'No nearby devices. Make sure the other device runs the LAN service.':'未发现附近设备，请确认对方的 LAN 服务已启动。',
   'This name is shown to nearby Enva devices.':'此名称会显示在附近 Enva 设备上。',
   'Shown to nearby Enva devices. The hostname is used until you save a custom name.':'显示在附近 Enva 设备上；未保存自定义名称时使用主机名。',
@@ -2033,7 +2039,7 @@ let selectedSecretAliases = new Set();
 const APPS = {};
 
 const SSH_HOSTS = {};
-let APP_VERSION = 'v2.4.6';
+let APP_VERSION = 'v2.4.7';
 
 let currentView = 'all';
 let revealedValues = new Set();
@@ -4197,7 +4203,10 @@ function renderBatchTable() {
 
 function updateBatchCount() {
   const valid = batchRows.filter(r => r.alias && r.key && r.value).length;
-  document.getElementById('batchCount').textContent = `${valid} / ${batchRows.length} rows`;
+  document.getElementById('batchCount').textContent = lanText(
+    `${valid} / ${batchRows.length} rows`,
+    `${valid} / ${batchRows.length} 行`
+  );
   document.getElementById('batchSubmitBtn').disabled = valid === 0;
 }
 
