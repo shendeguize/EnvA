@@ -33,6 +33,9 @@ jobs:
       # tree. --locked is the only thing that actually refuses.
       - name: Check Cargo.lock is up to date
         run: cargo metadata --locked --format-version 1 > /dev/null
+      - name: Check CHANGELOG headings are unique
+        run: ./scripts/check-changelog.sh
+
       - name: Validate release targets manifest
         run: |
           python3 - <<'PY'

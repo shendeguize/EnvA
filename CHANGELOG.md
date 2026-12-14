@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- CI rejects duplicate change-type headings inside a single `CHANGELOG.md`
+  version section, and the historical duplicates were merged.
+
 ## [2.4.24] - 2026-12-15
 
 ### Security
@@ -152,14 +157,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - macOS self-update now verifies the ad-hoc signature with
   `codesign --verify --strict` before persisting the replacement; an invalid
   signature aborts the update and leaves the existing binary intact.
-
-### Changed
-
-- Version bumps now update the README banner and version-consistency tests
-  cover it alongside the site and embedded UI.
-
-### Fixed
-
 - npm publish verification now allows up to 10 minutes for registry
   propagation; the previous 5-minute window was too short for a real release
   and could mark the release workflow failed after all tarballs were valid.
@@ -170,6 +167,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Web UI self-update status, check/apply buttons, failure text, and restart
   guidance now follow the selected language.
+- The LAN service test reserves two distinct ephemeral ports, removing a
+  same-port flake that could fail one platform in CI.
 
 ### Changed
 
@@ -179,11 +178,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   registry-available before reporting success.
 - CI validates that the current workspace version has extractable release
   notes and lints every shell script with `shellcheck`.
-
-### Fixed
-
-- The LAN service test reserves two distinct ephemeral ports, removing a
-  same-port flake that could fail one platform in CI.
 
 ## [2.4.4] - 2026-12-14
 
