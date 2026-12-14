@@ -46,11 +46,11 @@ installers on three platforms.
 - E2E: 50/50 on macOS arm64, Linux arm64, and Linux x86_64 containers.
 - Fuzzing: `vault_format_parse` and `import_parse` completed short sessions
   without crashes.
-- Release v2.4.10: six assets + `SHA256SUMS` published; npm packages
-  `@shendeguize/enva*` published at 2.4.10; all publish/verify/install jobs pass.
-- npm availability gate: v2.4.10 passed with the ten-minute window; all platform
-  and launcher tarballs were downloadable.
-- macOS self-update: a copy of the 2.4.10 release binary was force-updated from
+- Release v2.4.11: six assets + `SHA256SUMS` published; npm packages
+  `@shendeguize/enva*` published at 2.4.11; all publish/verify/install jobs pass.
+- npm availability gate: a manual `npm-publish.yml` run for v2.4.11 confirmed
+  the launcher and all six platform tarballs were registry-available.
+- macOS self-update: a copy of the 2.4.11 release binary was force-updated from
   the published release, then `codesign --verify --strict` passed and the
   installed mode remained `0755`.
 
