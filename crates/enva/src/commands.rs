@@ -431,6 +431,11 @@ fn run_lan_command(cli: &Cli, cmd: &LanCommands) -> Result<(), Box<dyn std::erro
         }
         LanCommands::Peers { json } => {
             let (service, _, _) = lan_runtime(cli, false)?;
+            // The service is short-lived in this command; give mDNS a bounded
+            // moment to refresh paired names before reading the store.
+            if service.status().discovery {
+                std::thread::sleep(std::time::Duration::from_millis(1200));
+            }
             let peers = service.peers();
             if *json {
                 println!("{}", serde_json::to_string_pretty(&peers)?);
