@@ -39,6 +39,30 @@ jobs:
       - name: Validate cleanup script combined flags
         run: ./scripts/clean-local-builds.sh --dry-run --include-tmp --include-cargo-src --include-npm-cache
 
+      - name: Validate npm package assembly
+        run: |
+          tmp="$(mktemp -d)"
+          mkdir -p "$tmp/assets"
+          python3 - "$tmp/assets" <<'PY'
+          import json
+          import pathlib
+          import sys
+
+          assets = pathlib.Path(sys.argv[1])
+          targets = json.loads(pathlib.Path("release-targets.json").read_text())["targets"]
+          for target in targets:
+              (assets / target["asset"]).write_bytes(b"")
+          PY
+          version="$(node -p "require('./npm/enva/package.json').version")"
+          ./scripts/prepare-npm-packages.sh "$version" "$tmp/assets" "$tmp/out"
+          for package in "$tmp/out"/*; do
+            test -f "$package/package.json"
+            test -f "$package/README.md"
+            test -f "$package/LICENSE"
+          done
+          rm -rf "$tmp"
+          echo "npm package contents validated"
+
       - name: Validate release targets manifest
         run: |
           python3 - <<'PY'
