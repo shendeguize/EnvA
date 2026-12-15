@@ -160,6 +160,18 @@ fn doctor_reports_vault_and_web_settings() {
 }
 
 #[test]
+fn doctor_strict_fails_when_vault_is_missing() {
+    let tmp = tempfile::tempdir().unwrap();
+    let missing = tmp.path().join("missing.json");
+    enva_cmd()
+        .args(["doctor", "--strict", "--vault"])
+        .arg(&missing)
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("vault file not found"));
+}
+
+#[test]
 fn vault_list_json_emits_metadata_without_values() {
     let tmp = tempfile::tempdir().unwrap();
     let vp = create_test_vault(tmp.path(), "testpass");
