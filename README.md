@@ -259,6 +259,7 @@ enva --cmd "<command>" <app>         inject into a child shell
 enva serve [--port N] [--lan]        embedded Web UI
 enva lan status|discover|peers|pair|accept|unpair|rename|sync
 enva vault deploy|sync-from          SSH transfer
+enva doctor [--json] [--strict]       vault/config/web diagnostics
 enva completions bash|zsh|fish|powershell|elvish
 enva update [--version TAG]          verified self-update
 ```
