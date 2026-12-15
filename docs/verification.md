@@ -63,6 +63,9 @@ installers on three platforms.
   active element with the login overlay visible and no stale error.
 - npm metadata: the launcher package ships `README.md`, `homepage`, and `bugs`
   fields; `npm view` confirmed the published values.
+- npm clean install: `npm install --prefix <tmp> @shendeguize/enva@2.4.32`
+  installed the launcher and platform package; `enva --version` and
+  `enva completions bash` worked from the temporary prefix.
 - Generic HTTP errors: status-only failures such as `HTTP 500` are rendered as
   a localized request-failed message.
 - Web hardening headers: responses include CSP, Permissions-Policy, COOP, CORP,
