@@ -1667,7 +1667,7 @@ body::after {
       </div>
       <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border);">
         <div style="font-size:13px;font-weight:600;color:var(--text-secondary);margin-bottom:8px;">Self Update</div>
-        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.4.28</div>
+        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.4.29</div>
         <button class="btn btn-outline btn-sm" onclick="checkForUpdates()">Check for Updates</button>
       </div>
     </div>
@@ -2104,7 +2104,7 @@ let selectedSecretAliases = new Set();
 const APPS = {};
 
 const SSH_HOSTS = {};
-let APP_VERSION = 'v2.4.28';
+let APP_VERSION = 'v2.4.29';
 
 let currentView = 'all';
 let sessionEpoch = 0;
@@ -3965,6 +3965,7 @@ function esc(s) {
 }
 
 function toggleReveal(alias) {
+  const epoch = sessionEpoch;
   if (revealedValues.has(alias)) {
     revealedValues.delete(alias);
     renderTable();
@@ -3972,16 +3973,20 @@ function toggleReveal(alias) {
   }
   apiFetch(`/secrets/${encodeURIComponent(alias)}?reveal=true`)
     .then(data => {
+      if (epoch !== sessionEpoch || !SECRETS[alias]) return;
       if (data.value !== undefined) {
         SECRETS[alias]._revealedValue = data.value;
       }
       revealedValues.add(alias);
       renderTable();
     })
-    .catch(err => toast(err.message, 'error'));
+    .catch(err => {
+      if (epoch === sessionEpoch) toast(err.message, 'error');
+    });
 }
 
 function copySecretValue(alias) {
+  const epoch = sessionEpoch;
   function doCopy(text) {
     navigator.clipboard.writeText(text).then(() => toast('Value copied to clipboard.')).catch(() => {
       const ta = document.createElement('textarea');
@@ -4001,11 +4006,14 @@ function copySecretValue(alias) {
   }
   apiFetch(`/secrets/${encodeURIComponent(alias)}?reveal=true`)
     .then(data => {
+      if (epoch !== sessionEpoch) return;
       if (data.value !== undefined) {
         doCopy(data.value);
       }
     })
-    .catch(err => toast(err.message, 'error'));
+    .catch(err => {
+      if (epoch === sessionEpoch) toast(err.message, 'error');
+    });
 }
 
 /* ─── Quick Paste Parser ─────────────────────────────── */
@@ -4062,6 +4070,7 @@ function openSecretModal() {
 }
 
 function openEditSecret(alias) {
+  const epoch = sessionEpoch;
   editingAlias = alias;
   const s = SECRETS[alias];
   editingOriginal = { alias, key: s.key, value: '', description: s.description, tags: s.tags.join(', ') };
@@ -4081,12 +4090,15 @@ function openEditSecret(alias) {
   openModal('secretModal');
   apiFetch(`/secrets/${encodeURIComponent(alias)}?reveal=true`)
     .then(data => {
+      if (epoch !== sessionEpoch) return;
       if (data.value !== undefined) {
         document.getElementById('secretValue').value = data.value;
         editingOriginal.value = data.value;
       }
     })
-    .catch(err => toast(err.message, 'error'));
+    .catch(err => {
+      if (epoch === sessionEpoch) toast(err.message, 'error');
+    });
   document.getElementById('secretKey').focus();
 }
 
