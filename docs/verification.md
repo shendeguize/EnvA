@@ -44,8 +44,9 @@ installers on three platforms.
 - Tests: 366 passed, 0 failed (host macOS arm64).
 - Coverage: 80.20% global, 95.42% `enva-core`.
 - E2E: 50/50 on macOS arm64, Linux arm64, and Linux x86_64 containers.
-- Fuzzing: `vault_format_parse` and `import_parse` completed short sessions
-  without crashes.
+- Fuzzing: a manually dispatched `Fuzzing` workflow on v2.4.31 ran
+  `vault_format_parse` and `import_parse` for 600 seconds each with no crash
+  artifacts.
 - Release v2.4.29: six assets + `SHA256SUMS` published; npm packages
   `@shendeguize/enva*` published at 2.4.29; all publish/verify/install jobs pass.
 - npm availability gate: a manual `npm-publish.yml` run for v2.4.11 confirmed
