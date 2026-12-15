@@ -253,6 +253,7 @@ atomically.
 
 ```text
 enva vault init|set|get|list|edit|delete|assign|unassign|export|import
+enva vault list --json             secret metadata without values
 enva <app> [args...]                 launch an app with injected secrets
 enva --cmd "<command>" <app>         inject into a child shell
 enva serve [--port N] [--lan]        embedded Web UI
