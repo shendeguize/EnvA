@@ -16,10 +16,12 @@ Short machine-readable orientation. The linked documents are authoritative.
 enva [APP] [ARGS...]                 launch an app with injected env
 enva --cmd "<command>" APP           inject env and run a shell command
 enva serve [--host H] [-p N] [--lan] start the web UI (optional LAN listener)
-enva vault init|set|edit|get|list|delete
+enva vault init|set|edit|get|list [--json]|delete
 enva vault assign|unassign|export|import   (export -o FILE writes plaintext)
 enva vault deploy|sync-from|self-test
 enva update [--version TAG] [--force] [--check]
+enva doctor [--json] [--strict]      vault/config/web diagnostics
+enva completions <shell>             bash/zsh/fish/powershell/elvish
 enva lan status|discover|peers|pair|accept|unpair|sync
 ```
 
@@ -37,5 +39,5 @@ endpoints. Endpoint list and payloads: [api.md](api.md).
 - Install/update/assets: [deployment.md](deployment.md)
 - Release process: [releasing.md](releasing.md)
 - LAN discovery/pairing/sync: [lan-sync.md](lan-sync.md)
-- Security model: [security.md](security.md)
+- Security model: [security.md](security.md); reporting: [SECURITY.md](../SECURITY.md)
 - Gates and CI: [verification.md](verification.md)
