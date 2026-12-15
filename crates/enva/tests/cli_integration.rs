@@ -1711,6 +1711,15 @@ fn update_check_reports_release_without_replacing_binary() {
 }
 
 #[test]
+fn update_json_requires_check() {
+    enva_cmd()
+        .args(["update", "--json"])
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("--json requires --check"));
+}
+
+#[test]
 fn update_check_json_reports_release_metadata() {
     let Some(asset_name) = current_platform_asset() else {
         return;
