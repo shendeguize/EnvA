@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.4.40] - 2026-12-15
+
 ### Fixed
 
 - `enva doctor --strict --json` now exits non-zero for a missing vault instead
@@ -884,7 +886,8 @@ First stable release of the Enva CLI and vault tooling.
 
 - Prebuilt binaries for this release: `enva-linux-x86_64`, `enva-linux-aarch64`, `enva-macos-aarch64`. Verify with `SHA256SUMS` attached to the GitHub release.
 
-[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.4.39...HEAD
+[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.4.40...HEAD
+[2.4.40]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.40
 [2.4.39]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.39
 [2.4.38]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.38
 [2.4.37]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.37
