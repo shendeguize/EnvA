@@ -169,6 +169,49 @@ fn vault_list_json_emits_metadata_without_values() {
 }
 
 #[test]
+fn vault_list_json_empty_vault_is_an_empty_array() {
+    let tmp = tempfile::tempdir().unwrap();
+    let vp = create_test_vault(tmp.path(), "testpass");
+    let vps = vp.to_str().unwrap();
+
+    let output = enva_cmd()
+        .args(["vault", "list", "--json"])
+        .args(["--vault", vps, "--password-stdin"])
+        .write_stdin("testpass\n")
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let parsed: serde_json::Value = serde_json::from_slice(&output).unwrap();
+    assert_eq!(parsed, serde_json::json!([]));
+}
+
+#[test]
+fn vault_list_json_filters_by_app() {
+    let tmp = tempfile::tempdir().unwrap();
+    let vp = create_test_vault(tmp.path(), "testpass");
+    let vps = vp.to_str().unwrap();
+    vault_set(vps, "testpass", "assigned", "ASSIGNED", "one");
+    vault_set(vps, "testpass", "unassigned", "UNASSIGNED", "two");
+    vault_assign(vps, "testpass", "assigned", "app-one");
+
+    let output = enva_cmd()
+        .args(["vault", "list", "--json", "--app", "app-one"])
+        .args(["--vault", vps, "--password-stdin"])
+        .write_stdin("testpass\n")
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let parsed: serde_json::Value = serde_json::from_slice(&output).unwrap();
+    let entries = parsed.as_array().unwrap();
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0]["alias"], "assigned");
+}
+
+#[test]
 fn app_injection_dry_run() {
     let tmp = tempfile::tempdir().unwrap();
     let vp = create_test_vault(tmp.path(), "testpass");
