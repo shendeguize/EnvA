@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Security
+
+- The Web UI/API now sends `Origin-Agent-Cluster: ?1` and
+  `X-Permitted-Cross-Domain-Policies: none`.
+
 ## [2.4.38] - 2026-12-15
 
 ### Changed

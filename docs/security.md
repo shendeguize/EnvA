@@ -66,7 +66,7 @@ producing unreadable vaults.
 | Client session cleanup | Logout/401 closes overlays, clears secrets, app metadata, export/LAN previews, batch/import state and rendered DOM; in-flight responses are discarded by a session epoch guard |
 | Error responses | Uniform `{"error":"…"}`; no stack traces or secret values |
 | Static UI | Served from the embedded asset bundle; no external CDN or frontend build server |
-| Response headers | `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store`, a same-origin Content-Security-Policy, a Permissions-Policy disabling camera/microphone/geolocation/payment/USB, plus same-origin COOP/CORP |
+| Response headers | `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store`, a same-origin Content-Security-Policy, a Permissions-Policy disabling camera/microphone/geolocation/payment/USB, same-origin COOP/CORP, `Origin-Agent-Cluster: ?1`, and `X-Permitted-Cross-Domain-Policies: none` |
 
 Remote SSH operations (`vault deploy`, `vault sync-from`, web SSH panel) use the
 pure-Rust `russh` client with a private key, the SSH agent, or a password
