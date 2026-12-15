@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- The Cargo source cleanup guard matches actual `cargo`/`rustc` processes
+  instead of any command line containing the Cargo path, avoiding false skips.
+
 ## [2.4.32] - 2026-12-15
 
 ### Changed

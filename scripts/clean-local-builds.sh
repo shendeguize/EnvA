@@ -74,8 +74,10 @@ if [[ "$CLEAN_CARGO_SRC" == true ]]; then
   cargo_src="${CARGO_HOME:-$HOME/.cargo}/registry/src"
   if [[ -d "$cargo_src" ]]; then
     cargo_active=false
-    if command -v pgrep >/dev/null 2>&1 && pgrep -f '[c]argo|[r]ustc' >/dev/null; then
-      cargo_active=true
+    if command -v pgrep >/dev/null 2>&1; then
+      if pgrep -x cargo >/dev/null 2>&1 || pgrep -x rustc >/dev/null 2>&1; then
+        cargo_active=true
+      fi
     fi
     if [[ "$cargo_active" == true ]]; then
       echo "skip: Cargo/Rust build is running; not removing $cargo_src" >&2
