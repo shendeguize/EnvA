@@ -140,6 +140,15 @@ try {
     if ($response.Headers["X-Permitted-Cross-Domain-Policies"] -ne "none") {
         throw "error: X-Permitted-Cross-Domain-Policies header missing"
     }
+    $doctorConfig = Join-Path $tempDir "doctor.yaml"
+    Set-Content -LiteralPath $doctorConfig -Value @("web:", "  host: \"127.0.0.1\"", "  port: $port")
+    $doctorLive = (& $binary "doctor" "--json" "--vault" $vaultPath "--config" $doctorConfig | Out-String)
+    if ($LASTEXITCODE -ne 0) {
+        throw "error: enva doctor --json exited with code $LASTEXITCODE"
+    }
+    if ($doctorLive -notmatch '"reachable": true') {
+        throw "error: doctor did not report the running server as reachable"
+    }
     Write-Host "web UI responded HTTP 200 with security headers"
 
     Write-Host "Enva smoke test passed"
