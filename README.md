@@ -261,7 +261,7 @@ enva lan status|discover|peers|pair|accept|unpair|rename|sync
 enva vault deploy|sync-from          SSH transfer
 enva doctor [--json] [--strict]       vault/config/web diagnostics
 enva completions bash|zsh|fish|powershell|elvish
-enva update [--version TAG]          verified self-update
+enva update [--version TAG] [--force] [--check] [--json]  verified self-update
 ```
 
 Full reference: [docs/cli.md](docs/cli.md). Configuration:
