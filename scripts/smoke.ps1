@@ -128,7 +128,13 @@ try {
         }
         throw "error: web UI did not answer HTTP 200 on port $port"
     }
-    Write-Host "web UI responded HTTP 200"
+    if ($response.Headers["Origin-Agent-Cluster"] -ne "?1") {
+        throw "error: Origin-Agent-Cluster header missing"
+    }
+    if ($response.Headers["X-Permitted-Cross-Domain-Policies"] -ne "none") {
+        throw "error: X-Permitted-Cross-Domain-Policies header missing"
+    }
+    Write-Host "web UI responded HTTP 200 with security headers"
 
     Write-Host "Enva smoke test passed"
 }

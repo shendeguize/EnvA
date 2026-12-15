@@ -132,10 +132,26 @@ if command -v curl >/dev/null 2>&1; then
     exit 1
   fi
 
+  headers="$(curl -fsSI "http://127.0.0.1:$port/")"
+  case "$headers" in
+    *[Oo]rigin-[Aa]gent-[Cc]luster:*'?1'*) ;;
+    *)
+      echo "error: Origin-Agent-Cluster header missing" >&2
+      exit 1
+      ;;
+  esac
+  case "$headers" in
+    *[Xx]-[Pp]ermitted-[Cc]ross-[Dd]omain-[Pp]olicies:*none*) ;;
+    *)
+      echo "error: X-Permitted-Cross-Domain-Policies header missing" >&2
+      exit 1
+      ;;
+  esac
+
   kill "$server_pid" 2>/dev/null || true
   wait "$server_pid" 2>/dev/null || true
   server_pid=""
-  echo "web UI responded HTTP 200"
+  echo "web UI responded HTTP 200 with security headers"
 else
   echo "curl not found; skipping web serve check"
 fi
