@@ -16,6 +16,7 @@ use clap_complete::Shell;
                    enva --cmd \"<command>\" <APP> Inject env vars and exec a shell command\n  \
                    enva vault <subcommand>       Manage vault contents\n  \
                    enva serve [--no-open]        Start web UI (--no-open skips browser)\n  \
+                   enva completions <shell>      Generate shell completion scripts\n  \
                    enva update                   Self-update from GitHub Releases\n  \
                    enva --env staging vault list Load .enva.staging.yaml overlay"
 )]
