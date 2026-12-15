@@ -43,6 +43,15 @@ try {
     Write-Host "==> enva --version"
     Invoke-Enva @("--version")
 
+    Write-Host "==> enva completions powershell"
+    $completions = (& $binary "completions" "powershell" | Out-String)
+    if ($LASTEXITCODE -ne 0) {
+        throw "error: enva completions powershell exited with code $LASTEXITCODE"
+    }
+    if ($completions -notmatch "enva") {
+        throw "error: PowerShell completions did not mention enva"
+    }
+
     Write-Host "==> enva vault self-test"
     Invoke-Enva @("vault", "self-test")
 

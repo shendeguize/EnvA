@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- Release smoke tests exercise `enva completions` on Linux/macOS and Windows.
+
 ### Fixed
 
 - Temporary Chrome-profile cleanup is skipped while Chrome references the
