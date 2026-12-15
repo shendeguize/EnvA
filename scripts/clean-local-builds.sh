@@ -14,6 +14,7 @@ fi
 DRY_RUN=false
 CLEAN_TMP=false
 CLEAN_CARGO_SRC=false
+CLEAN_CARGO_CACHE=false
 CLEAN_NPM_CACHE=false
 FORCE=false
 for arg in "$@"; do
@@ -22,10 +23,11 @@ for arg in "$@"; do
     --force) FORCE=true ;;
     --include-tmp) CLEAN_TMP=true ;;
     --include-cargo-src) CLEAN_CARGO_SRC=true ;;
+    --include-cargo-cache) CLEAN_CARGO_CACHE=true ;;
     --include-npm-cache) CLEAN_NPM_CACHE=true ;;
     -h|--help)
       cat <<'USAGE'
-Usage: scripts/clean-local-builds.sh [--dry-run] [--force] [--include-tmp] [--include-cargo-src] [--include-npm-cache]
+Usage: scripts/clean-local-builds.sh [--dry-run] [--force] [--include-tmp] [--include-cargo-src] [--include-cargo-cache] [--include-npm-cache]
 
 Removes the repository-local `target/`, `release/`, and `fuzz/target/`
 directories. With --include-tmp, also removes this repo's Headless Chrome and
@@ -93,6 +95,26 @@ if [[ "$CLEAN_CARGO_SRC" == true ]]; then
     fi
   fi
 fi
+if [[ "$CLEAN_CARGO_CACHE" == true ]]; then
+  cargo_cache="${CARGO_HOME:-$HOME/.cargo}/registry/cache"
+  if [[ -d "$cargo_cache" ]]; then
+    cargo_active=false
+    if [[ "$FORCE" != true ]] && command -v pgrep >/dev/null 2>&1; then
+      if pgrep -x cargo >/dev/null 2>&1 || pgrep -x rustc >/dev/null 2>&1; then
+        cargo_active=true
+      fi
+    fi
+    if [[ "$cargo_active" == true ]]; then
+      echo "skip: Cargo/Rust build is running; not removing $cargo_cache" >&2
+    elif [[ "$DRY_RUN" == true ]]; then
+      echo "would remove: $cargo_cache"
+    else
+      rm -rf -- "$cargo_cache"
+      echo "removed: $cargo_cache"
+    fi
+  fi
+fi
+
 if [[ "$CLEAN_NPM_CACHE" == true ]]; then
   npm_cache="${NPM_CONFIG_CACHE:-$HOME/.npm}/_cacache"
   if [[ -d "$npm_cache" ]]; then
