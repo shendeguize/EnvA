@@ -12,14 +12,17 @@ if [[ ! -f Cargo.toml || ! -d .git ]]; then
 fi
 
 DRY_RUN=false
+CLEAN_TMP=false
 case "${1:-}" in
   --dry-run) DRY_RUN=true ;;
+  --include-tmp) CLEAN_TMP=true ;;
   -h|--help)
     cat <<'USAGE'
-Usage: scripts/clean-local-builds.sh [--dry-run]
+Usage: scripts/clean-local-builds.sh [--dry-run] [--include-tmp]
 
 Removes the repository-local `target/`, `release/`, and `fuzz/target/`
-directories.
+directories. With --include-tmp, also removes this repo's Headless Chrome and
+temporary test artifacts under /tmp.
 Release assets are built by GitHub Actions; local build output is disposable.
 Installed Enva binaries, ~/.enva data, and the shared Cargo registry are kept.
 USAGE
@@ -61,6 +64,19 @@ done
 
 after_kb=$(size_kb target release fuzz/target)
 echo "Remaining local build output: $((after_kb / 1024)) MiB"
+if [[ "$CLEAN_TMP" == true ]]; then
+  shopt -s nullglob
+  for path in /tmp/enva-round* /tmp/enva-chrome-profile* /tmp/enva-chrome*.log \
+    /tmp/enva-chrome*.pid /tmp/enva-tests-*.log; do
+    [[ -e "$path" ]] || continue
+    if [[ "$DRY_RUN" == true ]]; then
+      echo "would remove: $path"
+    else
+      rm -rf -- "$path"
+      echo "removed: $path"
+    fi
+  done
+fi
 if [[ "$DRY_RUN" == true ]]; then
   echo "Dry run only; no files were removed."
 fi
