@@ -330,6 +330,12 @@ impl Config {
 pub struct ConfigLoader;
 
 impl ConfigLoader {
+    pub fn validate_config_file(path: &str) -> bool {
+        std::fs::read_to_string(path)
+            .ok()
+            .is_some_and(|content| serde_norway::from_str::<ConfigLayer>(&content).is_ok())
+    }
+
     pub fn load(config_path: Option<&str>, env_name: Option<&str>) -> Config {
         let mut config = Config::default();
 

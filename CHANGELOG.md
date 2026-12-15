@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- `enva doctor` validates the explicit config against the config layer schema,
+  not only generic YAML syntax.
 - CLI tests cover JSON stdout remaining clean while an invalid config warning is
   emitted on stderr.
 
