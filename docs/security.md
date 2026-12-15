@@ -60,6 +60,7 @@ producing unreadable vaults.
 | Authentication | HS256 JWT signed with a random 32-byte secret generated at process start; tokens die on restart and are bound to the vault path; expiry equals `web.session_timeout` (default 30 minutes) |
 | Login rate limit | 5 failed attempts per client address per 300 seconds, then `403`; keyed on the TCP peer address (forwarding headers are not trusted) |
 | Session storage | The password and decrypted store live in memory for the session only; logout or a vault-path change clears them |
+| Client session cleanup | Logout/401 closes overlays, clears secrets, app metadata, export/LAN previews, batch/import state and rendered DOM; in-flight responses are discarded by a session epoch guard |
 | Error responses | Uniform `{"error":"…"}`; no stack traces or secret values |
 | Static UI | Served from the embedded asset bundle; no external CDN or frontend build server |
 | Response headers | `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store`, a same-origin Content-Security-Policy, a Permissions-Policy disabling camera/microphone/geolocation/payment/USB, plus same-origin COOP/CORP |
