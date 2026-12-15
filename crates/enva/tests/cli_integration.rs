@@ -1115,6 +1115,17 @@ fn version_flag_shows_version() {
 }
 
 #[test]
+fn completions_command_outputs_script_for_all_shells() {
+    for shell in ["bash", "zsh", "fish", "powershell", "elvish"] {
+        enva_cmd()
+            .args(["completions", shell])
+            .assert()
+            .success()
+            .stdout(predicate::str::contains("enva"));
+    }
+}
+
+#[test]
 fn vault_help_shows_subcommands() {
     enva_cmd()
         .args(["vault", "--help"])
