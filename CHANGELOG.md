@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Static-page tests guard the session cleanup and `sessionEpoch` hooks in the
+  embedded UI.
 - An end-to-end CLI test covers `enva completions` for all five shells.
 - Static-page tests assert the site CSP/referrer policies and the published
   `security.txt` contact.

@@ -101,3 +101,20 @@ fn site_publishes_security_txt_contact() {
     assert!(txt.contains("Canonical: https://shendeguize.github.io/EnvA/security.txt"));
     assert!(txt.contains("Expires:"));
 }
+
+#[test]
+fn embedded_ui_contains_logout_cleanup_and_session_epoch_guards() {
+    let html = fs::read_to_string(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("web")
+            .join("index.html"),
+    )
+    .unwrap();
+
+    assert!(html.contains("let sessionEpoch = 0;"));
+    assert!(html.contains("sessionEpoch += 1;"));
+    assert!(html.contains("exportPreviewState = { text: '', scope: 'all', format: 'env' };"));
+    assert!(html.contains("LAN_PREVIEW = null;"));
+    assert!(html.contains("remotePreviewData = null;"));
+    assert!(html.contains("if (epoch !== sessionEpoch) return;"));
+}
