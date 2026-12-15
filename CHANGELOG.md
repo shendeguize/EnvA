@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.4.29] - 2026-12-15
+
+### Fixed
+
+- Late reveal/copy responses are ignored after logout, preventing plaintext
+  values from being written into the cleared table or edit form.
+
 ## [2.4.28] - 2026-12-15
 
 ### Fixed
@@ -774,7 +781,8 @@ First stable release of the Enva CLI and vault tooling.
 
 - Prebuilt binaries for this release: `enva-linux-x86_64`, `enva-linux-aarch64`, `enva-macos-aarch64`. Verify with `SHA256SUMS` attached to the GitHub release.
 
-[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.4.28...HEAD
+[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.4.29...HEAD
+[2.4.29]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.29
 [2.4.28]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.28
 [2.4.27]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.27
 [2.4.26]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.26
