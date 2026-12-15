@@ -78,3 +78,26 @@ fn demo_page_contains_matching_selection_controls() {
     assert!(html.contains("Replace existing"));
     assert!(html.contains("copySecretValue("));
 }
+
+#[test]
+fn static_site_pages_include_csp_and_referrer_policy() {
+    for page in ["index.html", "demo.html"] {
+        let html = fs::read_to_string(repo_root().join("site").join(page)).unwrap();
+        assert!(
+            html.contains("http-equiv=\"Content-Security-Policy\""),
+            "{page} is missing a Content-Security-Policy meta tag"
+        );
+        assert!(
+            html.contains("<meta name=\"referrer\" content=\"no-referrer\">"),
+            "{page} is missing the no-referrer meta policy"
+        );
+    }
+}
+
+#[test]
+fn site_publishes_security_txt_contact() {
+    let txt = fs::read_to_string(repo_root().join("site").join("security.txt")).unwrap();
+    assert!(txt.contains("Contact: https://github.com/shendeguize/EnvA/security/advisories/new"));
+    assert!(txt.contains("Canonical: https://shendeguize.github.io/EnvA/security.txt"));
+    assert!(txt.contains("Expires:"));
+}

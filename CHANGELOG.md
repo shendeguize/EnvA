@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- Static-page tests assert the site CSP/referrer policies and the published
+  `security.txt` contact.
+
 ## [2.4.31] - 2026-12-15
 
 ### Changed
