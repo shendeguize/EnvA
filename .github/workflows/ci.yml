@@ -36,6 +36,9 @@ jobs:
       - name: Check CHANGELOG headings are unique
         run: ./scripts/check-changelog.sh
 
+      - name: Check local documentation links
+        run: python3 scripts/check-doc-links.py
+
       - name: Validate cleanup script combined flags
         run: ./scripts/clean-local-builds.sh --dry-run --include-tmp --include-cargo-src --include-npm-cache
 
