@@ -154,6 +154,17 @@ if command -v curl >/dev/null 2>&1; then
       ;;
   esac
 
+  doctor_config="$tmp/doctor.yaml"
+  printf 'web:\n  host: "127.0.0.1"\n  port: %s\n' "$port" > "$doctor_config"
+  doctor_live="$("$binary" doctor --json --vault "$vault" --config "$doctor_config")"
+  case "$doctor_live" in
+    *'"reachable": true'*) ;;
+    *)
+      echo "error: doctor did not report the running server as reachable" >&2
+      exit 1
+      ;;
+  esac
+
   kill "$server_pid" 2>/dev/null || true
   wait "$server_pid" 2>/dev/null || true
   server_pid=""
