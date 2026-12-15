@@ -55,6 +55,21 @@ Start the embedded web server. Aliased by running `enva` with no subcommand
 | `--host <HOST>` | `127.0.0.1` | Listen address; do not expose without a deliberate decision |
 | `--no-open` | false | Do not launch a browser |
 
+### `enva completions <shell>`
+
+Prints a completion script for Bash, Zsh, Fish, PowerShell, or Elvish:
+
+```bash
+# Bash
+enva completions bash > ~/.local/share/bash-completion/completions/enva
+# Zsh (after fpath setup)
+enva completions zsh > "${fpath[1]}/_enva"
+# Fish
+enva completions fish > ~/.config/fish/completions/enva.fish
+```
+
+The command writes to stdout and does not touch the vault or config.
+
 ### `enva update`
 
 Download the matching release asset from GitHub Releases, verify its size and

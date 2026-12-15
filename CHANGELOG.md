@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `enva completions <shell>` generates Bash, Zsh, Fish, PowerShell, or Elvish
+  completion scripts.
+
 ## [2.4.29] - 2026-12-15
 
 ### Fixed

@@ -11,6 +11,7 @@ use crate::config::{Config, ConfigLoader};
 use crate::lan::{LanService, SyncCommand, SyncResponse};
 use crate::vault::{ConflictResolution, DiffStatus, MergeTarget, VaultDiff, VaultStore};
 use crate::{config, inject, paths, sync, transfer, update, vault, web};
+use clap_complete::Shell;
 
 pub(crate) type InjectedEnv = BTreeMap<String, String>;
 pub(crate) type AppEnvAndPath = (InjectedEnv, Option<String>);
@@ -842,6 +843,14 @@ fn save_last_port(port: u16) {
     }
 }
 
+fn completion_script(shell: Shell) -> Vec<u8> {
+    use clap::CommandFactory;
+    let mut command = Cli::command();
+    let mut output = Vec::new();
+    clap_complete::generate(shell, &mut command, "enva", &mut output);
+    output
+}
+
 pub fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
     tracing::debug!(command = ?cli.command, shell_command = ?cli.cmd, "dispatching command");
     if cli.cmd.is_some() && !matches!(cli.command, Some(Commands::External(_))) {
@@ -853,6 +862,10 @@ pub fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             let port = read_last_port().unwrap_or(cfg.web.port);
             let host = cfg.web.host.clone();
             run_serve(&cli, cfg, &host, port, true, false)
+        }
+        Some(Commands::Completions { shell }) => {
+            std::io::stdout().write_all(&completion_script(*shell))?;
+            Ok(())
         }
         Some(Commands::Update {
             version,
@@ -1372,6 +1385,14 @@ mod tests {
         let original = std::env::current_dir().unwrap();
         std::env::set_current_dir(path).unwrap();
         CurrentDirGuard { original }
+    }
+
+    #[test]
+    fn completion_scripts_are_generated() {
+        let bash = completion_script(Shell::Bash);
+        assert!(String::from_utf8_lossy(&bash).contains("enva"));
+        let zsh = completion_script(Shell::Zsh);
+        assert!(String::from_utf8_lossy(&zsh).contains("enva"));
     }
 
     #[test]
