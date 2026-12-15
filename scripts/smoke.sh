@@ -42,6 +42,9 @@ vault="$tmp/smoke.vault.json"
 echo "==> enva --version"
 "$binary" --version
 
+echo "==> enva completions bash"
+"$binary" completions bash > /dev/null
+
 echo "==> enva vault self-test"
 "$binary" vault self-test
 
