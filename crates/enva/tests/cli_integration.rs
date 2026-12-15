@@ -220,6 +220,34 @@ fn doctor_reports_unreachable_web_port() {
 }
 
 #[test]
+fn doctor_reports_reachable_web_port() {
+    let tmp = tempfile::tempdir().unwrap();
+    let vp = create_test_vault(tmp.path(), "testpass");
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let config = tmp.path().join("enva.yaml");
+    fs::write(
+        &config,
+        format!("web:\n  host: \"127.0.0.1\"\n  port: {port}\n"),
+    )
+    .unwrap();
+
+    let output = enva_cmd()
+        .args(["doctor", "--json", "--vault"])
+        .arg(&vp)
+        .args(["--config"])
+        .arg(&config)
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let parsed: serde_json::Value = serde_json::from_slice(&output).unwrap();
+    assert_eq!(parsed["web"]["port"], port);
+    assert_eq!(parsed["web"]["reachable"], true);
+}
+
+#[test]
 fn doctor_strict_fails_when_vault_is_missing() {
     let tmp = tempfile::tempdir().unwrap();
     let missing = tmp.path().join("missing.json");
