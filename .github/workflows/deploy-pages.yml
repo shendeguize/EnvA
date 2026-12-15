@@ -92,7 +92,7 @@ jobs:
           PAGE_URL: ${{ steps.deployment.outputs.page_url }}
         run: |
           for attempt in $(seq 1 10); do
-            if curl -fsS "${PAGE_URL%/}/security.txt" | grep -q '^Contact:'; then
+            if curl -fsS "${PAGE_URL%/}/security.txt" | grep '^Contact:' >/dev/null; then
               echo "Published security.txt is reachable (attempt $attempt)"
               exit 0
             fi
