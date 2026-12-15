@@ -36,6 +36,9 @@ jobs:
       - name: Check CHANGELOG headings are unique
         run: ./scripts/check-changelog.sh
 
+      - name: Validate cleanup script combined flags
+        run: ./scripts/clean-local-builds.sh --dry-run --include-tmp --include-cargo-src --include-npm-cache
+
       - name: Validate release targets manifest
         run: |
           python3 - <<'PY'
