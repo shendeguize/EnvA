@@ -10,14 +10,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- `enva doctor` handles IPv6 Web hosts and wildcard `::` reachability checks.
 - The Windows release smoke script uses PowerShell-safe quoting for the
   temporary doctor config.
-
-## [2.4.42] - 2026-12-16
-
-### Fixed
-
-- `enva doctor` handles IPv6 Web hosts and wildcard `::` reachability checks.
 
 ### Changed
 
@@ -914,7 +909,6 @@ First stable release of the Enva CLI and vault tooling.
 
 [Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.4.43...HEAD
 [2.4.43]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.43
-[2.4.42]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.42
 [2.4.41]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.41
 [2.4.40]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.40
 [2.4.39]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.39
