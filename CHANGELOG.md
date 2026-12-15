@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- CI checks local Markdown links for broken targets.
+
 ## [2.4.39] - 2026-12-15
 
 ### Security
