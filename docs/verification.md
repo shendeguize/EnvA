@@ -47,20 +47,22 @@ installers on three platforms.
 - Fuzzing: a manually dispatched `Fuzzing` workflow on v2.4.31 ran
   `vault_format_parse` and `import_parse` for 600 seconds each with no crash
   artifacts.
-- Release v2.4.29: six assets + `SHA256SUMS` published; npm packages
-  `@shendeguize/enva*` published at 2.4.29; all publish/verify/install jobs pass.
+- Release v2.4.32: six assets + `SHA256SUMS` published; npm packages
+  `@shendeguize/enva*` published at 2.4.32; all publish/verify/install jobs pass.
 - npm availability gate: a manual `npm-publish.yml` run for v2.4.11 confirmed
   the launcher and all six platform tarballs were registry-available.
 - Mobile layout: at a 500px viewport, the sidebar controls and topbar buttons
   remain reachable, the table scrolls inside the main area, and the document
   has no horizontal overflow.
-- macOS self-update: a copy of the 2.4.29 release binary was force-updated from
+- macOS self-update: a copy of the 2.4.32 release binary was force-updated from
   the published release, then `codesign --verify --strict` passed and the
   installed mode remained `0755`.
 - Session cleanup: a Headless Chrome test cleared batch rows, batch DOM, import
   data, remote selections/preview, secret fields, and open modals after a 401.
 - Logout focus: after logout, Headless Chrome reported `loginPassword` as the
   active element with the login overlay visible and no stale error.
+- npm metadata: the launcher package ships `README.md`, `homepage`, and `bugs`
+  fields; `npm view` confirmed the published values.
 - Generic HTTP errors: status-only failures such as `HTTP 500` are rendered as
   a localized request-failed message.
 - Web hardening headers: responses include CSP, Permissions-Policy, COOP, CORP,
