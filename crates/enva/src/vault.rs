@@ -37,6 +37,7 @@ pub enum VaultError {
     Json(#[from] serde_json::Error),
 }
 
+#[derive(Serialize)]
 pub struct SecretInfo {
     pub id: String,
     pub alias: String,

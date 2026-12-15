@@ -240,6 +240,9 @@ pub enum VaultCommands {
         /// Filter by app
         #[arg(short, long)]
         app: Option<String>,
+        /// Emit metadata as JSON
+        #[arg(long)]
+        json: bool,
     },
     /// Delete a secret from the vault
     Delete {
