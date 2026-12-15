@@ -15,32 +15,34 @@ DRY_RUN=false
 CLEAN_TMP=false
 CLEAN_CARGO_SRC=false
 CLEAN_NPM_CACHE=false
-case "${1:-}" in
-  --dry-run) DRY_RUN=true ;;
-  --include-tmp) CLEAN_TMP=true ;;
-  --include-cargo-src) CLEAN_CARGO_SRC=true ;;
-  --include-npm-cache) CLEAN_NPM_CACHE=true ;;
-  -h|--help)
-    cat <<'USAGE'
-Usage: scripts/clean-local-builds.sh [--dry-run] [--include-tmp] [--include-cargo-src] [--include-npm-cache]
+FORCE=false
+for arg in "$@"; do
+  case "$arg" in
+    --dry-run) DRY_RUN=true ;;
+    --force) FORCE=true ;;
+    --include-tmp) CLEAN_TMP=true ;;
+    --include-cargo-src) CLEAN_CARGO_SRC=true ;;
+    --include-npm-cache) CLEAN_NPM_CACHE=true ;;
+    -h|--help)
+      cat <<'USAGE'
+Usage: scripts/clean-local-builds.sh [--dry-run] [--force] [--include-tmp] [--include-cargo-src] [--include-npm-cache]
 
 Removes the repository-local `target/`, `release/`, and `fuzz/target/`
 directories. With --include-tmp, also removes this repo's Headless Chrome and
 temporary test artifacts under /tmp. With --include-cargo-src, removes Cargo's
 extracted registry sources (`~/.cargo/registry/src`); the crate cache and index
-are kept and sources are re-extracted on demand.
-Release assets are built by GitHub Actions; local build output is disposable.
-Installed Enva binaries, ~/.enva data, and the shared Cargo registry are kept.
+are kept and sources are re-extracted on demand. With --include-npm-cache,
+removes npm's content-addressable cache. --force bypasses the active
+Cargo/Rust build check for --include-cargo-src.
 USAGE
-    exit 0
-    ;;
-  "")
-    ;;
-  *)
-    echo "error: unknown option: $1 (try --help)" >&2
-    exit 2
-    ;;
-esac
+      exit 0
+      ;;
+    *)
+      echo "error: unknown option: $arg (try --help)" >&2
+      exit 2
+      ;;
+  esac
+done
 
 size_kb() {
   local total=0 path size
@@ -74,7 +76,9 @@ if [[ "$CLEAN_CARGO_SRC" == true ]]; then
   cargo_src="${CARGO_HOME:-$HOME/.cargo}/registry/src"
   if [[ -d "$cargo_src" ]]; then
     cargo_active=false
-    if command -v pgrep >/dev/null 2>&1; then
+    if [[ "$FORCE" == true ]]; then
+      cargo_active=false
+    elif command -v pgrep >/dev/null 2>&1; then
       if pgrep -x cargo >/dev/null 2>&1 || pgrep -x rustc >/dev/null 2>&1; then
         cargo_active=true
       fi

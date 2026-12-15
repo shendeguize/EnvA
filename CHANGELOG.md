@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The cleanup script parses all flags (previously only the first argument was
+  honored) and accepts `--force` to override the active Cargo build guard.
 - The Cargo source cleanup guard matches actual `cargo`/`rustc` processes
   instead of any command line containing the Cargo path, avoiding false skips.
 
