@@ -13,16 +13,20 @@ fi
 
 DRY_RUN=false
 CLEAN_TMP=false
+CLEAN_CARGO_SRC=false
 case "${1:-}" in
   --dry-run) DRY_RUN=true ;;
   --include-tmp) CLEAN_TMP=true ;;
+  --include-cargo-src) CLEAN_CARGO_SRC=true ;;
   -h|--help)
     cat <<'USAGE'
-Usage: scripts/clean-local-builds.sh [--dry-run] [--include-tmp]
+Usage: scripts/clean-local-builds.sh [--dry-run] [--include-tmp] [--include-cargo-src]
 
 Removes the repository-local `target/`, `release/`, and `fuzz/target/`
 directories. With --include-tmp, also removes this repo's Headless Chrome and
-temporary test artifacts under /tmp.
+temporary test artifacts under /tmp. With --include-cargo-src, removes Cargo's
+extracted registry sources (`~/.cargo/registry/src`); the crate cache and index
+are kept and sources are re-extracted on demand.
 Release assets are built by GitHub Actions; local build output is disposable.
 Installed Enva binaries, ~/.enva data, and the shared Cargo registry are kept.
 USAGE
@@ -64,6 +68,17 @@ done
 
 after_kb=$(size_kb target release fuzz/target)
 echo "Remaining local build output: $((after_kb / 1024)) MiB"
+if [[ "$CLEAN_CARGO_SRC" == true ]]; then
+  cargo_src="${CARGO_HOME:-$HOME/.cargo}/registry/src"
+  if [[ -d "$cargo_src" ]]; then
+    if [[ "$DRY_RUN" == true ]]; then
+      echo "would remove: $cargo_src"
+    else
+      rm -rf -- "$cargo_src"
+      echo "removed: $cargo_src"
+    fi
+  fi
+fi
 if [[ "$CLEAN_TMP" == true ]]; then
   shopt -s nullglob
   for path in /tmp/enva-round* /tmp/enva-chrome-profile* /tmp/enva-chrome*.log \

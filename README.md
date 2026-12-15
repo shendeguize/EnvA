@@ -301,7 +301,9 @@ bash ./scripts/e2e.sh target/release/enva
 CI runs the lint/test matrix natively on Linux, macOS, and Windows. Release
 assets are built and published by GitHub Actions, not by a local packaging
 step. Local `target/`, `release/`, and `fuzz/target/` output is disposable; add
-`--include-tmp` to also remove the repo's temporary Chrome/test artifacts:
+`--include-tmp` to also remove the repo's temporary Chrome/test artifacts, or
+`--include-cargo-src` to drop extracted Cargo registry sources while keeping the
+crate cache:
 
 ```bash
 ./scripts/clean-local-builds.sh
