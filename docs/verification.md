@@ -47,25 +47,25 @@ installers on three platforms.
 - Fuzzing: a manually dispatched `Fuzzing` workflow on v2.4.31 ran
   `vault_format_parse` and `import_parse` for 600 seconds each with no crash
   artifacts.
-- Release v2.4.44: six assets + `SHA256SUMS` published; npm packages
-  `@shendeguize/enva*` published at 2.4.44; all publish/verify/install jobs pass.
+- Release v2.4.45: six assets + `SHA256SUMS` published; npm packages
+  `@shendeguize/enva*` published at 2.4.45; all publish/verify/install jobs pass.
 - npm availability gate: a manual `npm-publish.yml` run for v2.4.11 confirmed
   the launcher and all six platform tarballs were registry-available.
 - Mobile layout: at a 500px viewport, the sidebar controls and topbar buttons
   remain reachable, the table scrolls inside the main area, and the document
   has no horizontal overflow.
-- macOS self-update: a copy of the 2.4.44 release binary was force-updated from
+- macOS self-update: a copy of the 2.4.45 release binary was force-updated from
   the published release, then `codesign --verify --strict` passed and the
   installed mode remained `0755`; `enva update --check` reported current and
-  latest as v2.4.44.
+  latest as v2.4.45.
 - Update check JSON: `enva update --check --json` returned current/latest,
   `needs_update`, asset name, and release URL.
 - CLI JSON: `enva vault list --json` on a throwaway vault returned metadata
   entries with alias/key/tags/apps and no secret value field.
 - Doctor: `enva doctor --json` reports version, resolved vault path, existence,
   mode, config source and existence, and web host/port with a TCP reachability
-  flag (IPv4, IPv6, and wildcard hosts); `--strict` and `--strict --json` exit
-  1 for a missing vault.
+  flag (IPv4, IPv6, wildcard hosts, and multi-address fallback); `--strict` and
+  `--strict --json` exit 1 for a missing vault.
 - Security headers: live responses include `Origin-Agent-Cluster: ?1` and
   `X-Permitted-Cross-Domain-Policies: none`.
 - Session cleanup: a Headless Chrome test cleared batch rows, batch DOM, import
