@@ -56,7 +56,8 @@ installers on three platforms.
   has no horizontal overflow.
 - macOS self-update: a copy of the 2.4.32 release binary was force-updated from
   the published release, then `codesign --verify --strict` passed and the
-  installed mode remained `0755`.
+  installed mode remained `0755`; `enva update --check` reported current and
+  latest as v2.4.32.
 - Session cleanup: a Headless Chrome test cleared batch rows, batch DOM, import
   data, remote selections/preview, secret fields, and open modals after a 401.
 - Logout focus: after logout, Headless Chrome reported `loginPassword` as the
