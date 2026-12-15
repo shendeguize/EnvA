@@ -109,6 +109,12 @@ if [[ "$CLEAN_TMP" == true ]]; then
   for path in /tmp/enva-round* /tmp/enva-chrome-profile* /tmp/enva-chrome*.log \
     /tmp/enva-chrome*.pid /tmp/enva-tests-*.log; do
     [[ -e "$path" ]] || continue
+    if [[ "$FORCE" != true && "$path" == /tmp/enva-chrome-profile* ]] && \
+      command -v pgrep >/dev/null 2>&1 && \
+      pgrep -f "user-data-dir=$path" >/dev/null 2>&1; then
+      echo "skip: Chrome is using $path" >&2
+      continue
+    fi
     if [[ "$DRY_RUN" == true ]]; then
       echo "would remove: $path"
     else
