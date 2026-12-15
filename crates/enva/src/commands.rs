@@ -906,8 +906,7 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
         if !Path::new(path).is_file() {
             return None;
         }
-        let content = std::fs::read_to_string(path).ok()?;
-        Some(serde_norway::from_str::<serde_json::Value>(&content).is_ok())
+        Some(ConfigLoader::validate_config_file(path))
     });
     let web_reachable = web_reachable(&cfg.web.host, cfg.web.port);
 
