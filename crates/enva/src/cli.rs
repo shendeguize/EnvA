@@ -139,6 +139,12 @@ pub enum Commands {
         #[command(subcommand)]
         cmd: VaultCommands,
     },
+    /// Print local configuration and vault diagnostics
+    Doctor {
+        /// Emit diagnostics as JSON
+        #[arg(long)]
+        json: bool,
+    },
     /// Generate shell completion scripts
     Completions {
         /// Shell to generate completions for
