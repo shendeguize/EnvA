@@ -36,6 +36,14 @@ jobs:
       - name: Check CHANGELOG headings are unique
         run: ./scripts/check-changelog.sh
 
+      - name: Lint GitHub Actions workflows
+        run: |
+          tmp="$(mktemp -d)"
+          curl -fsSL "https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz" -o "$tmp/actionlint.tar.gz"
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $tmp/actionlint.tar.gz" | sha256sum -c -
+          tar -xzf "$tmp/actionlint.tar.gz" -C "$tmp" actionlint
+          "$tmp/actionlint"
+
       - name: Check local documentation and site links
         run: python3 scripts/check-doc-links.py
 

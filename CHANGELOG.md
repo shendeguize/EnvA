@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The Pages smoke step avoids the `grep -q` pipefail race reported by
   actionlint.
 - CLI tests cover the `update --json` requires-`--check` error.
+- CI runs actionlint on the workflow files with a checksum-verified binary.
 
 ## [2.4.44] - 2026-12-16
 
