@@ -872,13 +872,15 @@ fn web_reachable(host: &str, port: u16) -> bool {
     } else {
         format!("{host}:{port}")
     };
-    let Ok(mut addrs) = target.to_socket_addrs() else {
+    let Ok(addrs) = target.to_socket_addrs() else {
         return false;
     };
-    let Some(addr) = addrs.next() else {
-        return false;
-    };
-    TcpStream::connect_timeout(&addr, Duration::from_millis(200)).is_ok()
+    for addr in addrs {
+        if TcpStream::connect_timeout(&addr, Duration::from_millis(200)).is_ok() {
+            return true;
+        }
+    }
+    false
 }
 
 fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::error::Error>> {
@@ -1620,6 +1622,15 @@ mod tests {
             .ok()
             .and_then(|s| s.trim().parse().ok());
         assert!(parsed.is_none());
+    }
+
+    #[test]
+    fn web_reachable_tries_all_resolved_addresses() {
+        let Ok(listener) = std::net::TcpListener::bind("127.0.0.1:0") else {
+            return;
+        };
+        let port = listener.local_addr().unwrap().port();
+        assert!(web_reachable("localhost", port));
     }
 
     #[test]

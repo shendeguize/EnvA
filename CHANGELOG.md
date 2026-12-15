@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- `enva doctor` tries every resolved Web host address before reporting the port
+  unreachable.
+
 ### Changed
 
 - The Pages smoke step avoids the `grep -q` pipefail race reported by
