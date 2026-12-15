@@ -75,6 +75,14 @@ fn security_headers() -> Vec<(header::HeaderName, HeaderValue)> {
             HeaderValue::from_static("same-origin"),
         ),
         (
+            header::HeaderName::from_static("origin-agent-cluster"),
+            HeaderValue::from_static("?1"),
+        ),
+        (
+            header::HeaderName::from_static("x-permitted-cross-domain-policies"),
+            HeaderValue::from_static("none"),
+        ),
+        (
             header::CONTENT_SECURITY_POLICY,
             HeaderValue::from_static(
                 "default-src 'self'; script-src 'self' 'unsafe-inline'; \

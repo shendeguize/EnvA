@@ -39,6 +39,11 @@ async fn security_headers_are_applied_to_responses() {
         headers.get("cross-origin-resource-policy").unwrap(),
         "same-origin"
     );
+    assert_eq!(headers.get("origin-agent-cluster").unwrap(), "?1");
+    assert_eq!(
+        headers.get("x-permitted-cross-domain-policies").unwrap(),
+        "none"
+    );
     assert!(headers
         .get(header::CONTENT_SECURITY_POLICY)
         .unwrap()
