@@ -160,6 +160,22 @@ fn doctor_reports_vault_and_web_settings() {
 }
 
 #[test]
+fn doctor_human_output_includes_paths_and_web_settings() {
+    let tmp = tempfile::tempdir().unwrap();
+    let vp = create_test_vault(tmp.path(), "testpass");
+    let vps = vp.to_str().unwrap();
+
+    enva_cmd()
+        .args(["doctor", "--vault", vps])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Enva doctor"))
+        .stdout(predicate::str::contains(vps))
+        .stdout(predicate::str::contains("web:"))
+        .stdout(predicate::str::contains("exists:  true"));
+}
+
+#[test]
 fn doctor_strict_fails_when_vault_is_missing() {
     let tmp = tempfile::tempdir().unwrap();
     let missing = tmp.path().join("missing.json");
