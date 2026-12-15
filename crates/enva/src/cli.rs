@@ -1,6 +1,7 @@
 //! Command-line interface definitions.
 
 use clap::{Parser, Subcommand};
+use clap_complete::Shell;
 
 #[derive(Parser)]
 #[command(
@@ -136,6 +137,12 @@ pub enum Commands {
     Vault {
         #[command(subcommand)]
         cmd: VaultCommands,
+    },
+    /// Generate shell completion scripts
+    Completions {
+        /// Shell to generate completions for
+        #[arg(value_enum)]
+        shell: Shell,
     },
     /// Update the installed enva binary from GitHub Releases
     Update {
