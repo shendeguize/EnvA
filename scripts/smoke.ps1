@@ -141,7 +141,7 @@ try {
         throw "error: X-Permitted-Cross-Domain-Policies header missing"
     }
     $doctorConfig = Join-Path $tempDir "doctor.yaml"
-    Set-Content -LiteralPath $doctorConfig -Value @("web:", "  host: \"127.0.0.1\"", "  port: $port")
+    Set-Content -LiteralPath $doctorConfig -Value @('web:', '  host: "127.0.0.1"', "  port: $port")
     $doctorLive = (& $binary "doctor" "--json" "--vault" $vaultPath "--config" $doctorConfig | Out-String)
     if ($LASTEXITCODE -ne 0) {
         throw "error: enva doctor --json exited with code $LASTEXITCODE"

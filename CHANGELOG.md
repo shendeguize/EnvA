@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- The Windows release smoke script uses PowerShell-safe quoting for the
+  temporary doctor config.
+
 ## [2.4.42] - 2026-12-16
 
 ### Fixed
