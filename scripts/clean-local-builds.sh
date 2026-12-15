@@ -14,13 +14,15 @@ fi
 DRY_RUN=false
 CLEAN_TMP=false
 CLEAN_CARGO_SRC=false
+CLEAN_NPM_CACHE=false
 case "${1:-}" in
   --dry-run) DRY_RUN=true ;;
   --include-tmp) CLEAN_TMP=true ;;
   --include-cargo-src) CLEAN_CARGO_SRC=true ;;
+  --include-npm-cache) CLEAN_NPM_CACHE=true ;;
   -h|--help)
     cat <<'USAGE'
-Usage: scripts/clean-local-builds.sh [--dry-run] [--include-tmp] [--include-cargo-src]
+Usage: scripts/clean-local-builds.sh [--dry-run] [--include-tmp] [--include-cargo-src] [--include-npm-cache]
 
 Removes the repository-local `target/`, `release/`, and `fuzz/target/`
 directories. With --include-tmp, also removes this repo's Headless Chrome and
@@ -76,6 +78,17 @@ if [[ "$CLEAN_CARGO_SRC" == true ]]; then
     else
       rm -rf -- "$cargo_src"
       echo "removed: $cargo_src"
+    fi
+  fi
+fi
+if [[ "$CLEAN_NPM_CACHE" == true ]]; then
+  npm_cache="${NPM_CONFIG_CACHE:-$HOME/.npm}/_cacache"
+  if [[ -d "$npm_cache" ]]; then
+    if [[ "$DRY_RUN" == true ]]; then
+      echo "would remove: $npm_cache"
+    else
+      rm -rf -- "$npm_cache"
+      echo "removed: $npm_cache"
     fi
   fi
 fi

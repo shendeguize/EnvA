@@ -304,7 +304,7 @@ assets are built and published by GitHub Actions, not by a local packaging
 step. Local `target/`, `release/`, and `fuzz/target/` output is disposable; add
 `--include-tmp` to also remove the repo's temporary Chrome/test artifacts, or
 `--include-cargo-src` to drop extracted Cargo registry sources while keeping the
-crate cache:
+crate cache, or `--include-npm-cache` to drop npm's content-addressable cache:
 
 ```bash
 ./scripts/clean-local-builds.sh
