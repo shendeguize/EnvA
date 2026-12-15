@@ -1667,7 +1667,7 @@ body::after {
       </div>
       <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border);">
         <div style="font-size:13px;font-weight:600;color:var(--text-secondary);margin-bottom:8px;">Self Update</div>
-        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.4.27</div>
+        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.4.28</div>
         <button class="btn btn-outline btn-sm" onclick="checkForUpdates()">Check for Updates</button>
       </div>
     </div>
@@ -2104,7 +2104,7 @@ let selectedSecretAliases = new Set();
 const APPS = {};
 
 const SSH_HOSTS = {};
-let APP_VERSION = 'v2.4.27';
+let APP_VERSION = 'v2.4.28';
 
 let currentView = 'all';
 let sessionEpoch = 0;
@@ -3135,6 +3135,7 @@ async function refreshRemoteHosts() {
 }
 
 async function previewRemoteVault() {
+  const epoch = sessionEpoch;
   setRemoteActionError('');
   if (!selectedRemoteHost || !SSH_HOSTS[selectedRemoteHost]) {
     setRemoteActionError('Select an SSH host first.');
@@ -3161,6 +3162,7 @@ async function previewRemoteVault() {
         reveal: false
       })
     });
+    if (epoch !== sessionEpoch) return;
     remotePreviewData = data;
     remoteSelections = {
       secrets: new Set((data.secrets || []).map(secret => secret.alias)),
@@ -3169,7 +3171,7 @@ async function previewRemoteVault() {
     renderRemotePreview();
     toast(`Loaded remote preview from ${selectedRemoteHost}.`);
   } catch (err) {
-    setRemoteActionError(err.message);
+    if (epoch === sessionEpoch) setRemoteActionError(err.message);
   }
 }
 
@@ -5420,6 +5422,7 @@ function selectedLanPairedPeer() {
 }
 
 async function previewLanVault() {
+  const epoch = sessionEpoch;
   if (!LAN_SELECTED) {
     toast('Select a paired device first.', 'error');
     return;
@@ -5433,6 +5436,7 @@ async function previewLanVault() {
       method: 'POST',
       body: JSON.stringify({ peer_id: LAN_SELECTED })
     });
+    if (epoch !== sessionEpoch) return;
     if (!LAN_PREVIEW.exists) {
       document.getElementById('lanPreviewSummary').textContent = lanText('No remote vault found.', '对端没有密钥库。');
       document.getElementById('lanPreview').textContent = lanText('The selected peer has no vault to merge.', '所选对端没有可合并的密钥库。');
