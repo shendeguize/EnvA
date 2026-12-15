@@ -106,10 +106,14 @@ appears:
 ```bash
 ./scripts/clean-local-builds.sh          # remove target/ and release/
 ./scripts/clean-local-builds.sh --dry-run
+./scripts/clean-local-builds.sh --include-tmp --include-cargo-src --include-npm-cache
 ```
 
-The script refuses to run outside an Enva checkout and never touches installed
-binaries, `~/.enva` data, or the shared Cargo registry.
+`--include-tmp` removes this repo's temporary Chrome/test artifacts,
+`--include-cargo-src` removes extracted Cargo registry sources (skipped while
+`cargo`/`rustc` is running; `--force` overrides), and `--include-npm-cache`
+removes npm's content-addressable cache. The script refuses to run outside an
+Enva checkout and never touches installed binaries or `~/.enva` data.
 
 ### Multi-OS CI
 
