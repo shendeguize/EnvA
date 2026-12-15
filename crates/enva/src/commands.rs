@@ -1389,10 +1389,23 @@ mod tests {
 
     #[test]
     fn completion_scripts_are_generated() {
-        let bash = completion_script(Shell::Bash);
-        assert!(String::from_utf8_lossy(&bash).contains("enva"));
-        let zsh = completion_script(Shell::Zsh);
-        assert!(String::from_utf8_lossy(&zsh).contains("enva"));
+        for shell in [
+            Shell::Bash,
+            Shell::Elvish,
+            Shell::Fish,
+            Shell::PowerShell,
+            Shell::Zsh,
+        ] {
+            let script = completion_script(shell);
+            assert!(
+                !script.is_empty(),
+                "completion script for {shell:?} is empty"
+            );
+            assert!(
+                String::from_utf8_lossy(&script).contains("enva"),
+                "completion script for {shell:?} does not mention enva"
+            );
+        }
     }
 
     #[test]

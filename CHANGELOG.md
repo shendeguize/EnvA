@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.4.31] - 2026-12-15
+
+### Changed
+
+- `--help` lists `enva completions <shell>` and the completion test covers all
+  five supported shells.
+
 ## [2.4.30] - 2026-12-15
 
 ### Added
@@ -788,7 +795,8 @@ First stable release of the Enva CLI and vault tooling.
 
 - Prebuilt binaries for this release: `enva-linux-x86_64`, `enva-linux-aarch64`, `enva-macos-aarch64`. Verify with `SHA256SUMS` attached to the GitHub release.
 
-[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.4.30...HEAD
+[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.4.31...HEAD
+[2.4.31]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.31
 [2.4.30]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.30
 [2.4.29]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.29
 [2.4.28]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.28
