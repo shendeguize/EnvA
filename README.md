@@ -307,7 +307,8 @@ step. Local `target/`, `release/`, and `fuzz/target/` output is disposable; add
 `--include-tmp` to also remove the repo's temporary Chrome/test artifacts
 (skipped if Chrome is using a profile; `--force` overrides), or
 `--include-cargo-src` to drop extracted Cargo registry sources while keeping the
-crate cache (skipped while a Cargo/Rust build is running; `--force` overrides), or `--include-npm-cache` to drop npm's content-addressable cache:
+crate cache (skipped while a Cargo/Rust build is running; `--force` overrides),
+`--include-cargo-cache` to also drop downloaded crate archives, or `--include-npm-cache` to drop npm's content-addressable cache:
 
 ```bash
 ./scripts/clean-local-builds.sh
