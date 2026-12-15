@@ -310,6 +310,29 @@ fn doctor_strict_fails_when_vault_is_missing() {
 }
 
 #[test]
+fn vault_list_json_stdout_survives_invalid_config() {
+    let tmp = tempfile::tempdir().unwrap();
+    let vp = create_test_vault(tmp.path(), "testpass");
+    let config = tmp.path().join("bad.yaml");
+    fs::write(&config, "web: [").unwrap();
+
+    let output = enva_cmd()
+        .args(["vault", "list", "--json"])
+        .arg("--vault")
+        .arg(&vp)
+        .arg("--config")
+        .arg(&config)
+        .args(["--password-stdin"])
+        .write_stdin("testpass\n")
+        .assert()
+        .success()
+        .get_output()
+        .clone();
+    let parsed: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(parsed, serde_json::json!([]));
+}
+
+#[test]
 fn vault_list_json_emits_metadata_without_values() {
     let tmp = tempfile::tempdir().unwrap();
     let vp = create_test_vault(tmp.path(), "testpass");
