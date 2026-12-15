@@ -248,6 +248,28 @@ fn doctor_reports_reachable_web_port() {
 }
 
 #[test]
+fn doctor_treats_a_directory_as_missing_vault() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let output = enva_cmd()
+        .args(["doctor", "--json", "--vault"])
+        .arg(dir)
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let parsed: serde_json::Value = serde_json::from_slice(&output).unwrap();
+    assert_eq!(parsed["vault_exists"], false);
+
+    enva_cmd()
+        .args(["doctor", "--strict", "--vault"])
+        .arg(dir)
+        .assert()
+        .failure();
+}
+
+#[test]
 fn doctor_strict_fails_when_vault_is_missing() {
     let tmp = tempfile::tempdir().unwrap();
     let missing = tmp.path().join("missing.json");

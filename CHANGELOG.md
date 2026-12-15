@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- `enva doctor` treats a vault path that is a directory as a missing vault.
+
 ## [2.4.45] - 2026-12-16
 
 ### Fixed

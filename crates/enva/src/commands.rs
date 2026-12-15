@@ -888,7 +888,7 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
     let vault_path = resolve_vault_path(cli)?;
     let path = Path::new(&vault_path);
     let metadata = std::fs::metadata(path).ok();
-    let exists = metadata.is_some();
+    let exists = metadata.as_ref().is_some_and(|m| m.is_file());
     #[cfg(unix)]
     let mode = metadata.as_ref().map(|m| {
         use std::os::unix::fs::PermissionsExt;
