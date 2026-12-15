@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `enva doctor` reports the resolved vault path, file mode, config source, and
+  Web UI host/port, with a `--json` mode for automation.
+
 ### Changed
 
 - CLI tests cover empty and app-filtered `vault list --json` output.

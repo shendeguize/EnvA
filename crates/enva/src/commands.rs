@@ -843,6 +843,49 @@ fn save_last_port(port: u16) {
     }
 }
 
+fn run_doctor(cli: &Cli, json: bool) -> Result<(), Box<dyn std::error::Error>> {
+    let cfg = ConfigLoader::load(cli.config.as_deref(), cli.env.as_deref());
+    let vault_path = resolve_vault_path(cli)?;
+    let path = Path::new(&vault_path);
+    let metadata = std::fs::metadata(path).ok();
+    let exists = metadata.is_some();
+    #[cfg(unix)]
+    let mode = metadata.as_ref().map(|m| {
+        use std::os::unix::fs::PermissionsExt;
+        format!("{:04o}", m.permissions().mode() & 0o777)
+    });
+    #[cfg(not(unix))]
+    let mode: Option<String> = None;
+    let version = env!("CARGO_PKG_VERSION");
+
+    if json {
+        let payload = serde_json::json!({
+            "version": version,
+            "vault_path": vault_path,
+            "vault_exists": exists,
+            "vault_mode": mode,
+            "config": cli.config,
+            "web": { "host": cfg.web.host, "port": cfg.web.port },
+        });
+        println!("{}", serde_json::to_string_pretty(&payload)?);
+        return Ok(());
+    }
+
+    println!("Enva doctor");
+    println!("  version: {version}");
+    println!("  vault:   {vault_path}");
+    match mode.as_deref() {
+        Some(mode) => println!("  exists:  {exists} (mode {mode})"),
+        None => println!("  exists:  {exists}"),
+    }
+    println!(
+        "  config:  {}",
+        cli.config.as_deref().unwrap_or("<defaults>")
+    );
+    println!("  web:     {}:{}", cfg.web.host, cfg.web.port);
+    Ok(())
+}
+
 fn completion_script(shell: Shell) -> Vec<u8> {
     use clap::CommandFactory;
     let mut command = Cli::command();
@@ -863,6 +906,7 @@ pub fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             let host = cfg.web.host.clone();
             run_serve(&cli, cfg, &host, port, true, false)
         }
+        Some(Commands::Doctor { json }) => run_doctor(&cli, *json),
         Some(Commands::Completions { shell }) => {
             std::io::stdout().write_all(&completion_script(*shell))?;
             Ok(())

@@ -140,6 +140,26 @@ fn vault_list_shows_secrets() {
 }
 
 #[test]
+fn doctor_reports_vault_and_web_settings() {
+    let tmp = tempfile::tempdir().unwrap();
+    let vp = create_test_vault(tmp.path(), "testpass");
+    let vps = vp.to_str().unwrap();
+
+    let output = enva_cmd()
+        .args(["doctor", "--vault", vps, "--json"])
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let parsed: serde_json::Value = serde_json::from_slice(&output).unwrap();
+    assert_eq!(parsed["vault_path"], vps);
+    assert_eq!(parsed["vault_exists"], true);
+    assert!(parsed["version"].as_str().unwrap().starts_with("2."));
+    assert!(parsed["web"]["port"].as_u64().unwrap() > 0);
+}
+
+#[test]
 fn vault_list_json_emits_metadata_without_values() {
     let tmp = tempfile::tempdir().unwrap();
     let vp = create_test_vault(tmp.path(), "testpass");

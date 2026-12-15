@@ -55,6 +55,18 @@ Start the embedded web server. Aliased by running `enva` with no subcommand
 | `--host <HOST>` | `127.0.0.1` | Listen address; do not expose without a deliberate decision |
 | `--no-open` | false | Do not launch a browser |
 
+### `enva doctor`
+
+Prints local diagnostics without reading secret values:
+
+```bash
+enva doctor
+enva doctor --json
+```
+
+Reports the resolved vault path, whether it exists, its Unix mode, the config
+source, and the Web UI host/port. `--json` emits the same data for automation.
+
 ### `enva completions <shell>`
 
 Prints a completion script for Bash, Zsh, Fish, PowerShell, or Elvish:
