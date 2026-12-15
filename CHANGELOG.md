@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `enva doctor` reports whether the configured Web UI host/port is reachable.
+
 ## [2.4.40] - 2026-12-15
 
 ### Fixed

@@ -843,6 +843,21 @@ fn save_last_port(port: u16) {
     }
 }
 
+fn web_reachable(host: &str, port: u16) -> bool {
+    use std::net::{TcpStream, ToSocketAddrs};
+    use std::time::Duration;
+
+    let host = if host == "0.0.0.0" { "127.0.0.1" } else { host };
+    let target = format!("{host}:{port}");
+    let Ok(mut addrs) = target.to_socket_addrs() else {
+        return false;
+    };
+    let Some(addr) = addrs.next() else {
+        return false;
+    };
+    TcpStream::connect_timeout(&addr, Duration::from_millis(200)).is_ok()
+}
+
 fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::error::Error>> {
     let cfg = ConfigLoader::load(cli.config.as_deref(), cli.env.as_deref());
     let vault_path = resolve_vault_path(cli)?;
@@ -859,6 +874,7 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
     let version = env!("CARGO_PKG_VERSION");
     let config_path = cli.config.clone();
     let config_exists = config_path.as_deref().map(|path| Path::new(path).is_file());
+    let web_reachable = web_reachable(&cfg.web.host, cfg.web.port);
 
     if json {
         let payload = serde_json::json!({
@@ -868,7 +884,7 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
             "vault_mode": mode,
             "config": config_path,
             "config_exists": config_exists,
-            "web": { "host": cfg.web.host, "port": cfg.web.port },
+            "web": { "host": cfg.web.host, "port": cfg.web.port, "reachable": web_reachable },
         });
         println!("{}", serde_json::to_string_pretty(&payload)?);
         if strict && !exists {
@@ -891,7 +907,16 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
         ),
         None => println!("  config:  <defaults>"),
     }
-    println!("  web:     {}:{}", cfg.web.host, cfg.web.port);
+    println!(
+        "  web:     {}:{} ({})",
+        cfg.web.host,
+        cfg.web.port,
+        if web_reachable {
+            "reachable"
+        } else {
+            "not reachable"
+        }
+    );
     if strict && !exists {
         return Err(format!("vault file not found: {vault_path}").into());
     }
