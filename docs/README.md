@@ -91,6 +91,7 @@ See [lan-sync.md](lan-sync.md) for pairing, password, and recovery details.
 | Performance | Benchmark methodology and baseline/final tables | [performance.md](performance.md) |
 | Verification | Required gates, CI matrix, and last recorded results | [verification.md](verification.md) |
 | Security | Crypto choices, file permissions, web hardening, limitations | [security.md](security.md) |
+| Vulnerability reporting | Private advisories, supported versions, disclosure | [SECURITY.md](../SECURITY.md) |
 | Agent index | Short machine-readable orientation and links | [agent-index.md](agent-index.md) |
 
 Project-level documents:

@@ -5,6 +5,9 @@ loopback, and there is no telemetry or background network traffic. The threat
 model is an attacker with the vault file, a local attacker with access to the
 user's session, or a remote attacker if the web UI is deliberately exposed.
 
+For vulnerability reporting and supported-version policy, see
+[SECURITY.md](../SECURITY.md).
+
 ## Cryptography
 
 | Layer | Algorithm | Details |
