@@ -86,3 +86,17 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346
+
+      - name: Smoke test published site
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          for attempt in $(seq 1 10); do
+            if curl -fsS "${PAGE_URL%/}/security.txt" | grep -q '^Contact:'; then
+              echo "Published security.txt is reachable (attempt $attempt)"
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "Published security.txt is not reachable" >&2
+          exit 1
