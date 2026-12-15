@@ -19,7 +19,7 @@ enva serve [--host H] [-p N] [--lan] start the web UI (optional LAN listener)
 enva vault init|set|edit|get|list [--json]|delete
 enva vault assign|unassign|export|import   (export -o FILE writes plaintext)
 enva vault deploy|sync-from|self-test
-enva update [--version TAG] [--force] [--check]
+enva update [--version TAG] [--force] [--check] [--json]
 enva doctor [--json] [--strict]      vault/config/web diagnostics
 enva completions <shell>             bash/zsh/fish/powershell/elvish
 enva lan status|discover|peers|pair|accept|unpair|sync
