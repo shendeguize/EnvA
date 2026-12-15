@@ -152,11 +152,12 @@ command substitution.
 #### `list`
 
 ```bash
-enva vault list [--app <NAME>]
+enva vault list [--app <NAME>] [--json]
 ```
 
 Prints a table of alias, key, apps, and updated time. `--app` filters to one
-app's assignments.
+app's assignments. `--json` emits the same metadata as a JSON array; secret
+values are never included.
 
 #### `delete`
 

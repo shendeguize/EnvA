@@ -1097,11 +1097,15 @@ fn run_vault_command(cli: &Cli, cmd: &VaultCommands) -> Result<(), Box<dyn std::
             let value = store.get(alias)?;
             println!("{value}");
         }
-        VaultCommands::List { app } => {
+        VaultCommands::List { app, json } => {
             let vp = resolve_vault_path(cli)?;
             let pw = get_password(cli)?;
             let store = vault::VaultStore::load(&vp, &pw)?;
             let secrets = store.list(app.as_deref())?;
+            if *json {
+                println!("{}", serde_json::to_string_pretty(&secrets)?);
+                return Ok(());
+            }
             if secrets.is_empty() {
                 println!("No secrets found.");
                 return Ok(());

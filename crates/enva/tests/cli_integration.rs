@@ -140,6 +140,35 @@ fn vault_list_shows_secrets() {
 }
 
 #[test]
+fn vault_list_json_emits_metadata_without_values() {
+    let tmp = tempfile::tempdir().unwrap();
+    let vp = create_test_vault(tmp.path(), "testpass");
+    let vps = vp.to_str().unwrap();
+    vault_set(
+        vps,
+        "testpass",
+        "db-url",
+        "DATABASE_URL",
+        "postgres://localhost",
+    );
+
+    let output = enva_cmd()
+        .args(["vault", "list", "--json"])
+        .args(["--vault", vps, "--password-stdin"])
+        .write_stdin("testpass\n")
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let parsed: serde_json::Value = serde_json::from_slice(&output).unwrap();
+    let entry = parsed.as_array().unwrap().first().unwrap();
+    assert_eq!(entry["alias"], "db-url");
+    assert_eq!(entry["key"], "DATABASE_URL");
+    assert!(entry.get("value").is_none());
+}
+
+#[test]
 fn app_injection_dry_run() {
     let tmp = tempfile::tempdir().unwrap();
     let vp = create_test_vault(tmp.path(), "testpass");
