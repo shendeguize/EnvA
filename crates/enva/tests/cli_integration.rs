@@ -1711,6 +1711,48 @@ fn update_check_reports_release_without_replacing_binary() {
 }
 
 #[test]
+fn update_check_json_reports_release_metadata() {
+    let Some(asset_name) = current_platform_asset() else {
+        return;
+    };
+
+    let tmp = tempfile::tempdir().unwrap();
+    let binary_path = tmp.path().join("enva");
+    write_test_binary(&binary_path);
+
+    let mut server = Server::new();
+    let release_body = serde_json::json!({
+        "tag_name": "v9.9.9",
+        "html_url": format!("{}/releases/v9.9.9", server.url()),
+        "assets": [{
+            "name": asset_name,
+            "browser_download_url": format!("{}/downloads/{asset_name}", server.url()),
+            "size": 16
+        }]
+    });
+    let _release = server
+        .mock("GET", "/repos/shendeguize/EnvA/releases/tags/v9.9.9")
+        .with_status(200)
+        .with_header("content-type", "application/json")
+        .with_body(release_body.to_string())
+        .create();
+
+    let output = enva_cmd()
+        .args(["update", "--check", "--json", "--version", "v9.9.9"])
+        .env("ENVA_UPDATE_API_BASE", server.url())
+        .env("ENVA_UPDATE_BIN_PATH", &binary_path)
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let parsed: serde_json::Value = serde_json::from_slice(&output).unwrap();
+    assert_eq!(parsed["latest"], "v9.9.9");
+    assert_eq!(parsed["needs_update"], true);
+    assert_eq!(parsed["asset"], asset_name);
+}
+
+#[test]
 fn update_downloads_release_without_digest_when_size_matches() {
     let Some(asset_name) = current_platform_asset() else {
         return;

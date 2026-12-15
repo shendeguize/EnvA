@@ -165,6 +165,9 @@ pub enum Commands {
         /// Check for an update without downloading or replacing the binary
         #[arg(long)]
         check: bool,
+        /// Emit update check result as JSON (requires --check)
+        #[arg(long)]
+        json: bool,
     },
     /// Discover, pair with, and sync peers on the local network
     Lan {
@@ -421,6 +424,7 @@ mod tests {
                 version,
                 force,
                 check,
+                json,
             }) => {
                 assert_eq!(version.as_deref(), Some("v0.3.0"));
                 assert!(*force);

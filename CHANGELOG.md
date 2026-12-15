@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `enva update --check --json` emits current/latest versions, update availability,
+  asset name, and release URL.
+
 ### Changed
 
 - Windows CI parses `scripts/*.ps1` with the PowerShell parser before release.

@@ -94,8 +94,10 @@ SHA-256 digest, and atomically replace the running binary.
 | `--version <TAG>` | Target release tag (defaults to the latest release) |
 | `--force` | Reinstall the current version or allow a downgrade |
 | `--check` | Print current/latest versions, asset, and release URL without downloading |
+| `--json` | With `--check`, emit the same update metadata as JSON |
 
 `--check` is read-only: it never downloads an asset or replaces the binary.
+`--json` requires `--check`.
 Supported self-update platforms: Linux x86_64/aarch64, macOS x86_64/aarch64,
 Windows x86_64/aarch64 (the Windows asset is the `.exe`). npm-managed binaries
 print a warning pointing at `npm update -g @shendeguize/enva` unless `--force`

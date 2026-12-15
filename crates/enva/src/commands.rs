@@ -328,9 +328,24 @@ fn run_update_command(
     version: Option<&str>,
     force: bool,
     check: bool,
+    json: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    if json && !check {
+        return Err("--json requires --check".into());
+    }
     if check {
         let info = update::check_for_update(version)?;
+        if json {
+            let payload = serde_json::json!({
+                "current": info.current_version,
+                "latest": info.target_version,
+                "needs_update": info.needs_update,
+                "asset": info.asset_name,
+                "release_url": info.release_url,
+            });
+            println!("{}", serde_json::to_string_pretty(&payload)?);
+            return Ok(());
+        }
         if !cli.quiet {
             println!("Current version: {}", info.current_version);
             println!("Latest version:  {}", info.target_version);
@@ -960,7 +975,8 @@ pub fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             version,
             force,
             check,
-        }) => run_update_command(&cli, version.as_deref(), *force, *check),
+            json,
+        }) => run_update_command(&cli, version.as_deref(), *force, *check, *json),
         Some(Commands::Lan { cmd }) => run_lan_command(&cli, cmd),
         Some(Commands::Serve {
             port,
