@@ -46,14 +46,14 @@ installers on three platforms.
 - E2E: 50/50 on macOS arm64, Linux arm64, and Linux x86_64 containers.
 - Fuzzing: `vault_format_parse` and `import_parse` completed short sessions
   without crashes.
-- Release v2.4.26: six assets + `SHA256SUMS` published; npm packages
-  `@shendeguize/enva*` published at 2.4.26; all publish/verify/install jobs pass.
+- Release v2.4.29: six assets + `SHA256SUMS` published; npm packages
+  `@shendeguize/enva*` published at 2.4.29; all publish/verify/install jobs pass.
 - npm availability gate: a manual `npm-publish.yml` run for v2.4.11 confirmed
   the launcher and all six platform tarballs were registry-available.
 - Mobile layout: at a 500px viewport, the sidebar controls and topbar buttons
   remain reachable, the table scrolls inside the main area, and the document
   has no horizontal overflow.
-- macOS self-update: a copy of the 2.4.26 release binary was force-updated from
+- macOS self-update: a copy of the 2.4.29 release binary was force-updated from
   the published release, then `codesign --verify --strict` passed and the
   installed mode remained `0755`.
 - Session cleanup: a Headless Chrome test cleared batch rows, batch DOM, import
