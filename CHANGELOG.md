@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- CLI tests cover empty and app-filtered `vault list --json` output.
 - Release smoke tests assert `vault list --json` includes metadata and no
   secret value on Linux/macOS and Windows.
 
