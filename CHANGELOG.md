@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `enva doctor --strict` exits non-zero when the vault file is missing.
+
 ### Changed
 
 - Release smoke tests exercise `enva doctor --json` on Linux/macOS and Windows.

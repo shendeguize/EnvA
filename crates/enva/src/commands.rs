@@ -843,7 +843,7 @@ fn save_last_port(port: u16) {
     }
 }
 
-fn run_doctor(cli: &Cli, json: bool) -> Result<(), Box<dyn std::error::Error>> {
+fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::error::Error>> {
     let cfg = ConfigLoader::load(cli.config.as_deref(), cli.env.as_deref());
     let vault_path = resolve_vault_path(cli)?;
     let path = Path::new(&vault_path);
@@ -883,6 +883,9 @@ fn run_doctor(cli: &Cli, json: bool) -> Result<(), Box<dyn std::error::Error>> {
         cli.config.as_deref().unwrap_or("<defaults>")
     );
     println!("  web:     {}:{}", cfg.web.host, cfg.web.port);
+    if strict && !exists {
+        return Err(format!("vault file not found: {vault_path}").into());
+    }
     Ok(())
 }
 
@@ -906,7 +909,7 @@ pub fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             let host = cfg.web.host.clone();
             run_serve(&cli, cfg, &host, port, true, false)
         }
-        Some(Commands::Doctor { json }) => run_doctor(&cli, *json),
+        Some(Commands::Doctor { json, strict }) => run_doctor(&cli, *json, *strict),
         Some(Commands::Completions { shell }) => {
             std::io::stdout().write_all(&completion_script(*shell))?;
             Ok(())

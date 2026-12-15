@@ -144,6 +144,9 @@ pub enum Commands {
         /// Emit diagnostics as JSON
         #[arg(long)]
         json: bool,
+        /// Exit non-zero when the vault file is missing
+        #[arg(long)]
+        strict: bool,
     },
     /// Generate shell completion scripts
     Completions {
