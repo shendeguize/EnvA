@@ -66,6 +66,18 @@ try {
         throw "error: vault get did not return the stored value"
     }
 
+    Write-Host "==> enva vault list --json"
+    $listJson = (& $binary "vault" "list" "--json" "--vault" $vaultPath | Out-String)
+    if ($LASTEXITCODE -ne 0) {
+        throw "error: enva vault list --json exited with code $LASTEXITCODE"
+    }
+    if ($listJson -notmatch '"alias": "smoke-alias"') {
+        throw "error: vault list --json did not contain smoke-alias"
+    }
+    if ($listJson -match "smoke-value") {
+        throw "error: vault list --json leaked the secret value"
+    }
+
     Write-Host "==> vault assign"
     Invoke-Enva @("vault", "assign", "smoke-alias", "--app", "smoke-app", "--vault", $vaultPath)
 

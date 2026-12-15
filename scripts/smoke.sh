@@ -60,6 +60,22 @@ case "$value" in
     ;;
 esac
 
+echo "==> enva vault list --json"
+list_json="$("$binary" vault list --json --vault "$vault")"
+case "$list_json" in
+  *'"alias": "smoke-alias"'*) ;;
+  *)
+    echo "error: vault list --json did not contain smoke-alias" >&2
+    exit 1
+    ;;
+esac
+case "$list_json" in
+  *smoke-value*)
+    echo "error: vault list --json leaked the secret value" >&2
+    exit 1
+    ;;
+esac
+
 echo "==> vault assign"
 "$binary" vault assign smoke-alias --app smoke-app --vault "$vault"
 

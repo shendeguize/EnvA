@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- Release smoke tests assert `vault list --json` includes metadata and no
+  secret value on Linux/macOS and Windows.
+
 ## [2.4.35] - 2026-12-15
 
 ### Added
