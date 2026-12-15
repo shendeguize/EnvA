@@ -90,6 +90,12 @@ try {
         throw "error: doctor JSON did not include web settings"
     }
 
+    Write-Host "==> enva doctor --strict (missing vault)"
+    & $binary "doctor" "--strict" "--json" "--vault" (Join-Path $tempDir "missing-vault.json") | Out-Null
+    if ($LASTEXITCODE -ne 1) {
+        throw "error: doctor --strict did not fail for a missing vault (exit $LASTEXITCODE)"
+    }
+
     Write-Host "==> vault assign"
     Invoke-Enva @("vault", "assign", "smoke-alias", "--app", "smoke-app", "--vault", $vaultPath)
 
