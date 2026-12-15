@@ -1667,7 +1667,7 @@ body::after {
       </div>
       <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border);">
         <div style="font-size:13px;font-weight:600;color:var(--text-secondary);margin-bottom:8px;">Self Update</div>
-        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.4.26</div>
+        <div class="field-hint" id="updateStatus" style="display:block;margin-bottom:10px;">Current version: v2.4.27</div>
         <button class="btn btn-outline btn-sm" onclick="checkForUpdates()">Check for Updates</button>
       </div>
     </div>
@@ -2104,9 +2104,10 @@ let selectedSecretAliases = new Set();
 const APPS = {};
 
 const SSH_HOSTS = {};
-let APP_VERSION = 'v2.4.26';
+let APP_VERSION = 'v2.4.27';
 
 let currentView = 'all';
+let sessionEpoch = 0;
 let revealedValues = new Set();
 let editingAlias = null;
 let editingOriginal = null;
@@ -2659,6 +2660,7 @@ async function doLogin() {
     );
     await syncVaultPathFields(data.vault_path);
     authToken = data.token;
+    sessionEpoch += 1;
     document.getElementById('loginOverlay').classList.add('hidden');
     document.getElementById('mainApp').classList.add('active');
     loadSecretsFromAPI();
@@ -2672,6 +2674,7 @@ async function doLogin() {
 }
 
 function doLogout() {
+  sessionEpoch += 1;
   if (authToken) {
     apiFetch('/auth/logout', { method: 'POST' }).catch(() => {});
   }
@@ -2726,8 +2729,10 @@ function doLogout() {
 }
 
 function loadSecretsFromAPI() {
+  const epoch = sessionEpoch;
   apiFetch('/secrets')
     .then(list => {
+      if (epoch !== sessionEpoch) return;
       Object.keys(SECRETS).forEach(k => delete SECRETS[k]);
       for (const s of list) {
         SECRETS[s.alias] = {
@@ -2741,12 +2746,16 @@ function loadSecretsFromAPI() {
       updateTagFilterCount();
       renderTable();
     })
-    .catch(err => toast(err.message, 'error'));
+    .catch(err => {
+      if (epoch === sessionEpoch) toast(err.message, 'error');
+    });
 }
 
 function loadAppsFromAPI() {
+  const epoch = sessionEpoch;
   apiFetch('/apps')
     .then(data => {
+      if (epoch !== sessionEpoch) return [];
       Object.keys(APPS).forEach(k => delete APPS[k]);
       const appList = data.apps || [];
       const fetches = appList.map(a => {
@@ -2757,6 +2766,7 @@ function loadAppsFromAPI() {
         };
         return apiFetch(`/apps/${encodeURIComponent(a.name)}/secrets`)
           .then(sdata => {
+            if (epoch !== sessionEpoch) return;
             APPS[a.name].secrets = (sdata.secrets || []).map(s => s.alias);
             APPS[a.name].overrides = {};
             for (const binding of (sdata.secrets || [])) {
@@ -2765,12 +2775,22 @@ function loadAppsFromAPI() {
               }
             }
           })
-          .catch(err => toast(`Failed to load secrets for ${a.name}: ${err.message}`, 'error'));
+          .catch(err => {
+            if (epoch === sessionEpoch) {
+              toast(`Failed to load secrets for ${a.name}: ${err.message}`, 'error');
+            }
+          });
       });
       return Promise.all(fetches);
     })
-    .then(() => { renderSidebar(); renderTable(); })
-    .catch(err => toast(err.message, 'error'));
+    .then(() => {
+      if (epoch !== sessionEpoch) return;
+      renderSidebar();
+      renderTable();
+    })
+    .catch(err => {
+      if (epoch === sessionEpoch) toast(err.message, 'error');
+    });
 }
 
 function resetRemotePreview() {
