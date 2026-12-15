@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- CLI tracing output now goes to stderr, so warnings from an invalid config do
+  not corrupt JSON output on stdout.
+
+### Added
+
+- `enva doctor` reports whether the explicit config file parses as YAML.
+
 ### Changed
 
 - CLI tests cover an older update target reported via `update --check --json`.

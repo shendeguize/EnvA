@@ -270,6 +270,28 @@ fn doctor_treats_a_directory_as_missing_vault() {
 }
 
 #[test]
+fn doctor_reports_invalid_config_yaml() {
+    let tmp = tempfile::tempdir().unwrap();
+    let vp = create_test_vault(tmp.path(), "testpass");
+    let config = tmp.path().join("enva.yaml");
+    fs::write(&config, "web: [").unwrap();
+
+    let output = enva_cmd()
+        .args(["doctor", "--json", "--vault"])
+        .arg(&vp)
+        .args(["--config"])
+        .arg(&config)
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let parsed: serde_json::Value = serde_json::from_slice(&output).unwrap();
+    assert_eq!(parsed["config_exists"], true);
+    assert_eq!(parsed["config_valid"], false);
+}
+
+#[test]
 fn doctor_strict_fails_when_vault_is_missing() {
     let tmp = tempfile::tempdir().unwrap();
     let missing = tmp.path().join("missing.json");
