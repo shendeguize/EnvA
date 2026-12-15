@@ -93,6 +93,12 @@ case "$doctor_json" in
     ;;
 esac
 
+echo "==> enva doctor --strict (missing vault)"
+if "$binary" doctor --strict --json --vault "$tmp/missing-vault.json" >/dev/null 2>&1; then
+  echo "error: doctor --strict succeeded for a missing vault" >&2
+  exit 1
+fi
+
 echo "==> vault assign"
 "$binary" vault assign smoke-alias --app smoke-app --vault "$vault"
 

@@ -206,6 +206,12 @@ fn doctor_strict_fails_when_vault_is_missing() {
         .assert()
         .failure()
         .stderr(predicate::str::contains("vault file not found"));
+    enva_cmd()
+        .args(["doctor", "--strict", "--json", "--vault"])
+        .arg(&missing)
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("vault file not found"));
 }
 
 #[test]
