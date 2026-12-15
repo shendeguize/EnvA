@@ -72,6 +72,13 @@ main_destination = output_dir / "enva"
 (main_destination / "bin").mkdir(parents=True)
 shutil.copyfile(main_source / "package.json", main_destination / "package.json")
 shutil.copyfile(main_source / "bin" / "enva.js", main_destination / "bin" / "enva.js")
+for extra in ("README.md", "LICENSE"):
+    source_file = main_source / extra
+    if not source_file.is_file() and extra == "LICENSE":
+        source_file = root / extra
+    if not source_file.is_file():
+        raise SystemExit(f"missing npm package file: {source_file}")
+    shutil.copyfile(source_file, main_destination / extra)
 
 main_package = json.loads((main_destination / "package.json").read_text(encoding="utf-8"))
 if repository:
@@ -99,6 +106,11 @@ for target in targets:
     destination = output_dir / package_name
     (destination / "bin").mkdir(parents=True)
     shutil.copyfile(source / "package.json", destination / "package.json")
+    license_file = root / "LICENSE"
+    if not license_file.is_file():
+        raise SystemExit(f"missing license file: {license_file}")
+    shutil.copyfile(license_file, destination / "LICENSE")
+    shutil.copyfile(main_source / "README.md", destination / "README.md")
 
     package = json.loads((destination / "package.json").read_text(encoding="utf-8"))
     if repository:
