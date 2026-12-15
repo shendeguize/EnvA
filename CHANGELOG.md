@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
-- CI checks local Markdown links for broken targets.
+- CI checks local Markdown links and site asset references for broken targets.
 
 ## [2.4.39] - 2026-12-15
 
