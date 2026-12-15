@@ -448,6 +448,7 @@ mod tests {
                 assert!(version.is_none());
                 assert!(!*force);
                 assert!(*check);
+                assert!(!*json);
             }
             other => panic!("unexpected command: {other:?}"),
         }
