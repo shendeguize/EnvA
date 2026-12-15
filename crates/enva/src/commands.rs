@@ -871,6 +871,9 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
             "web": { "host": cfg.web.host, "port": cfg.web.port },
         });
         println!("{}", serde_json::to_string_pretty(&payload)?);
+        if strict && !exists {
+            return Err(format!("vault file not found: {vault_path}").into());
+        }
         return Ok(());
     }
 

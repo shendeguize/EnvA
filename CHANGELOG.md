@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- `enva doctor --strict --json` now exits non-zero for a missing vault instead
+  of returning success.
+
 ### Changed
 
 - Release smoke tests assert the Web UI security headers and doctor --strict
