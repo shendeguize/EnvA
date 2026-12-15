@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- `enva doctor` handles IPv6 Web hosts and wildcard `::` reachability checks.
+
 ### Changed
 
 - CLI tests cover an unreachable Web port in `enva doctor`.

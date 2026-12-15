@@ -847,8 +847,16 @@ fn web_reachable(host: &str, port: u16) -> bool {
     use std::net::{TcpStream, ToSocketAddrs};
     use std::time::Duration;
 
-    let host = if host == "0.0.0.0" { "127.0.0.1" } else { host };
-    let target = format!("{host}:{port}");
+    let host = match host {
+        "0.0.0.0" => "127.0.0.1",
+        "::" => "::1",
+        other => other,
+    };
+    let target = if host.contains(':') && !host.starts_with('[') {
+        format!("[{host}]:{port}")
+    } else {
+        format!("{host}:{port}")
+    };
     let Ok(mut addrs) = target.to_socket_addrs() else {
         return false;
     };
@@ -1596,5 +1604,15 @@ mod tests {
             .ok()
             .and_then(|s| s.trim().parse().ok());
         assert!(parsed.is_none());
+    }
+
+    #[test]
+    fn web_reachable_accepts_ipv6_loopback() {
+        let Ok(listener) = std::net::TcpListener::bind("[::1]:0") else {
+            return;
+        };
+        let port = listener.local_addr().unwrap().port();
+        assert!(web_reachable("::1", port));
+        assert!(web_reachable("::", port));
     }
 }
