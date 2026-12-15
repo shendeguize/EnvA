@@ -65,8 +65,8 @@ enva doctor --json
 ```
 
 Reports the resolved vault path, whether it exists, its Unix mode, the config
-source and whether that config file exists, and the Web UI host/port with a
-short TCP reachability check. `--json` emits the same data for automation;
+source, whether that config file exists and parses, and the Web UI host/port
+with a short TCP reachability check. `--json` emits the same data for automation;
 `--strict` exits non-zero when the vault file is missing.
 
 ### `enva completions <shell>`

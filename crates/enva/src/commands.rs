@@ -32,7 +32,10 @@ pub fn init_tracing(cli: &Cli) {
         "trace" => tracing::Level::TRACE,
         _ => tracing::Level::WARN,
     };
-    tracing_subscriber::fmt().with_max_level(level).init();
+    tracing_subscriber::fmt()
+        .with_max_level(level)
+        .with_writer(std::io::stderr)
+        .init();
 }
 
 /// Maps a top-level error to the documented process exit code.
@@ -899,6 +902,13 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
     let version = env!("CARGO_PKG_VERSION");
     let config_path = cli.config.clone();
     let config_exists = config_path.as_deref().map(|path| Path::new(path).is_file());
+    let config_valid = config_path.as_deref().and_then(|path| {
+        if !Path::new(path).is_file() {
+            return None;
+        }
+        let content = std::fs::read_to_string(path).ok()?;
+        Some(serde_norway::from_str::<serde_json::Value>(&content).is_ok())
+    });
     let web_reachable = web_reachable(&cfg.web.host, cfg.web.port);
 
     if json {
@@ -909,6 +919,7 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
             "vault_mode": mode,
             "config": config_path,
             "config_exists": config_exists,
+            "config_valid": config_valid,
             "web": { "host": cfg.web.host, "port": cfg.web.port, "reachable": web_reachable },
         });
         println!("{}", serde_json::to_string_pretty(&payload)?);
@@ -927,8 +938,9 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
     }
     match config_path.as_deref() {
         Some(path) => println!(
-            "  config:  {path} (exists: {})",
-            config_exists.unwrap_or(false)
+            "  config:  {path} (exists: {}, valid: {})",
+            config_exists.unwrap_or(false),
+            config_valid.unwrap_or(false)
         ),
         None => println!("  config:  <defaults>"),
     }
