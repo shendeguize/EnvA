@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Release smoke tests assert the Web UI security headers and doctor --strict
   failure on Linux/macOS and Windows.
 - CI checks local Markdown links and site asset references for broken targets.
+- npm cache cleanup is skipped while npm is running; `--force` overrides.
 
 ## [2.4.39] - 2026-12-15
 

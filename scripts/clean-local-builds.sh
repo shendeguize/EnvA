@@ -96,7 +96,14 @@ fi
 if [[ "$CLEAN_NPM_CACHE" == true ]]; then
   npm_cache="${NPM_CONFIG_CACHE:-$HOME/.npm}/_cacache"
   if [[ -d "$npm_cache" ]]; then
-    if [[ "$DRY_RUN" == true ]]; then
+    npm_active=false
+    if [[ "$FORCE" != true ]] && command -v pgrep >/dev/null 2>&1 && \
+      pgrep -f 'npm-cli\.js' >/dev/null 2>&1; then
+      npm_active=true
+    fi
+    if [[ "$npm_active" == true ]]; then
+      echo "skip: npm is running; not removing $npm_cache" >&2
+    elif [[ "$DRY_RUN" == true ]]; then
       echo "would remove: $npm_cache"
     else
       rm -rf -- "$npm_cache"
