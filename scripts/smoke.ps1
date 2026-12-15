@@ -78,6 +78,18 @@ try {
         throw "error: vault list --json leaked the secret value"
     }
 
+    Write-Host "==> enva doctor --json"
+    $doctorJson = (& $binary "doctor" "--json" "--vault" $vaultPath | Out-String)
+    if ($LASTEXITCODE -ne 0) {
+        throw "error: enva doctor --json exited with code $LASTEXITCODE"
+    }
+    if ($doctorJson -notmatch '"vault_exists": true') {
+        throw "error: doctor did not report the smoke vault as existing"
+    }
+    if ($doctorJson -notmatch '"web"') {
+        throw "error: doctor JSON did not include web settings"
+    }
+
     Write-Host "==> vault assign"
     Invoke-Enva @("vault", "assign", "smoke-alias", "--app", "smoke-app", "--vault", $vaultPath)
 

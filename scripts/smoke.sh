@@ -76,6 +76,23 @@ case "$list_json" in
     ;;
 esac
 
+echo "==> enva doctor --json"
+doctor_json="$("$binary" doctor --json --vault "$vault")"
+case "$doctor_json" in
+  *'"vault_exists": true'*) ;;
+  *)
+    echo "error: doctor did not report the smoke vault as existing" >&2
+    exit 1
+    ;;
+esac
+case "$doctor_json" in
+  *'"web"'*) ;;
+  *)
+    echo "error: doctor JSON did not include web settings" >&2
+    exit 1
+    ;;
+esac
+
 echo "==> vault assign"
 "$binary" vault assign smoke-alias --app smoke-app --vault "$vault"
 
