@@ -162,6 +162,30 @@ still rebuilt the id→alias index per app in `list_all_metadata` and spent
 call brought that to ~1.1–1.3 ms. `list`/binding lookups no longer scale with
 vault size × app count.
 
+### CI benchmark evidence (not a baseline)
+
+A manually dispatched `Benchmarks` workflow ran on GitHub Actions on
+2026-12-15 (run `49470719806`, rustc 1.98.0, `x86_64-unknown-linux-gnu`). These
+numbers are for regression monitoring on that runner only and are not directly
+comparable to the Apple M5 baseline above.
+
+| Benchmark | CI median |
+|-----------|-----------|
+| `vault_load_fast_kdf` | 3.76 ms |
+| `vault_list_all_1000` | 0.94 ms |
+| `vault_list_app_1000` | 0.62 ms |
+| `vault_get_app_secret_bindings_1000` | 0.31 ms |
+| `vault_list_all_metadata_100_apps` | 1.48 ms |
+| `vault_export_bytes_1000` | 1.48 ms |
+| `vault_merge_small_50_plus_50` | 2.23 ms |
+| `hmac_sha256_compute` | 204 ns |
+| `vault_decrypt_value` | 312 ns |
+| `vault_gen_salt` | 15 ns |
+
+The raw criterion output and environment file are retained as the workflow
+artifact for 14 days.
+
+
 ### Web request latency
 
 Sequential loopback requests through `enva serve`, using the default KDF vault
