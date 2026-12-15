@@ -10,9 +10,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Updated compatible patch versions of Rust dependencies, including rustls,
   tokio, tracing, and ml-dsa.
-
-### Changed
-
 - CI rejects duplicate change-type headings inside a single `CHANGELOG.md`
   version section, and the historical duplicates were merged.
 
