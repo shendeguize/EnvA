@@ -41,7 +41,7 @@ installers on three platforms.
 
 ## Last recorded results
 
-- Tests: 371 passed, 0 failed (host macOS arm64).
+- Tests: 372 passed, 0 failed (host macOS arm64).
 - Coverage: 80.20% global, 95.42% `enva-core`.
 - E2E: 50/50 on macOS arm64, Linux arm64, and Linux x86_64 containers.
 - Fuzzing: a manually dispatched `Fuzzing` workflow on v2.4.31 ran
