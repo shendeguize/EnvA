@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- CLI tests cover an older update target reported via `update --check --json`.
+
 ## [2.4.46] - 2026-12-16
 
 ### Fixed
