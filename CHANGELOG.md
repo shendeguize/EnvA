@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.4.48] - 2026-12-16
+
 ### Changed
 
 - `enva doctor` validates the explicit config against the config layer schema,
@@ -960,7 +962,8 @@ First stable release of the Enva CLI and vault tooling.
 
 - Prebuilt binaries for this release: `enva-linux-x86_64`, `enva-linux-aarch64`, `enva-macos-aarch64`. Verify with `SHA256SUMS` attached to the GitHub release.
 
-[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.4.47...HEAD
+[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.4.48...HEAD
+[2.4.48]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.48
 [2.4.47]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.47
 [2.4.46]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.46
 [2.4.45]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.45
