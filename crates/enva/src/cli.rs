@@ -429,6 +429,7 @@ mod tests {
                 assert_eq!(version.as_deref(), Some("v0.3.0"));
                 assert!(*force);
                 assert!(!*check);
+                assert!(!*json);
             }
             other => panic!("unexpected command: {other:?}"),
         }
@@ -442,6 +443,7 @@ mod tests {
                 version,
                 force,
                 check,
+                json,
             }) => {
                 assert!(version.is_none());
                 assert!(!*force);
