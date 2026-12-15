@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- `enva doctor` reports whether the explicit config file exists.
 - CLI tests cover the human-readable `enva doctor` output.
 
 ## [2.4.37] - 2026-12-15

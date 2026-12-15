@@ -857,6 +857,8 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
     #[cfg(not(unix))]
     let mode: Option<String> = None;
     let version = env!("CARGO_PKG_VERSION");
+    let config_path = cli.config.clone();
+    let config_exists = config_path.as_deref().map(|path| Path::new(path).is_file());
 
     if json {
         let payload = serde_json::json!({
@@ -864,7 +866,8 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
             "vault_path": vault_path,
             "vault_exists": exists,
             "vault_mode": mode,
-            "config": cli.config,
+            "config": config_path,
+            "config_exists": config_exists,
             "web": { "host": cfg.web.host, "port": cfg.web.port },
         });
         println!("{}", serde_json::to_string_pretty(&payload)?);
@@ -878,10 +881,13 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
         Some(mode) => println!("  exists:  {exists} (mode {mode})"),
         None => println!("  exists:  {exists}"),
     }
-    println!(
-        "  config:  {}",
-        cli.config.as_deref().unwrap_or("<defaults>")
-    );
+    match config_path.as_deref() {
+        Some(path) => println!(
+            "  config:  {path} (exists: {})",
+            config_exists.unwrap_or(false)
+        ),
+        None => println!("  config:  <defaults>"),
+    }
     println!("  web:     {}:{}", cfg.web.host, cfg.web.port);
     if strict && !exists {
         return Err(format!("vault file not found: {vault_path}").into());

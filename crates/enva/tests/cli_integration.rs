@@ -176,6 +176,27 @@ fn doctor_human_output_includes_paths_and_web_settings() {
 }
 
 #[test]
+fn doctor_reports_config_file_existence() {
+    let tmp = tempfile::tempdir().unwrap();
+    let vp = create_test_vault(tmp.path(), "testpass");
+    let config = tmp.path().join("enva.yaml");
+    fs::write(&config, "").unwrap();
+
+    let output = enva_cmd()
+        .args(["doctor", "--json", "--vault"])
+        .arg(&vp)
+        .args(["--config"])
+        .arg(&config)
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let parsed: serde_json::Value = serde_json::from_slice(&output).unwrap();
+    assert_eq!(parsed["config_exists"], true);
+}
+
+#[test]
 fn doctor_strict_fails_when_vault_is_missing() {
     let tmp = tempfile::tempdir().unwrap();
     let missing = tmp.path().join("missing.json");
