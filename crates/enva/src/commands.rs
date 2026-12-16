@@ -949,6 +949,10 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
         Some(ConfigLoader::validate_config_file(path))
     });
     let config_files = ConfigLoader::config_files(cli.config.as_deref(), cli.env.as_deref());
+    let config_files_valid = config_files
+        .iter()
+        .map(|path| ConfigLoader::validate_config_file(&path.to_string_lossy()))
+        .collect::<Vec<_>>();
     let web_reachable = web_reachable(&cfg.web.host, cfg.web.port);
     let strict_problem = || -> Option<String> {
         if !strict {
@@ -978,9 +982,10 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
                 config_path.as_deref().unwrap_or("")
             ));
         }
-        if let Some(path) = config_files
+        if let Some((path, _)) = config_files
             .iter()
-            .find(|path| !ConfigLoader::validate_config_file(&path.to_string_lossy()))
+            .zip(&config_files_valid)
+            .find(|(_, valid)| !**valid)
         {
             return Some(format!("config file is invalid: {}", path.display()));
         }
@@ -1008,6 +1013,7 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
                 .iter()
                 .map(|path| path.to_string_lossy().into_owned())
                 .collect::<Vec<_>>(),
+            "config_files_valid": config_files_valid,
             "web": { "host": cfg.web.host, "port": cfg.web.port, "reachable": web_reachable },
         });
         println!("{}", serde_json::to_string_pretty(&payload)?);
@@ -1062,8 +1068,8 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
         ),
         None => println!("  config:  <defaults>"),
     }
-    for path in &config_files {
-        println!("  config file: {}", path.display());
+    for (path, valid) in config_files.iter().zip(&config_files_valid) {
+        println!("  config file: {} (valid: {valid})", path.display());
     }
     println!(
         "  web:     {}:{} ({})",

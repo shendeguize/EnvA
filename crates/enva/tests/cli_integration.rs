@@ -301,6 +301,7 @@ fn doctor_reports_global_config_file() {
         .clone();
     let parsed: serde_json::Value = serde_json::from_slice(&output).unwrap();
     assert_eq!(parsed["config_files"][0], config.to_string_lossy().as_ref());
+    assert_eq!(parsed["config_files_valid"][0], false);
 
     enva_cmd()
         .env("ENVA_CONFIG_DIR", &config_dir)
