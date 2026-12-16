@@ -107,6 +107,13 @@ case "$doctor_json" in
     ;;
 esac
 case "$doctor_json" in
+  *'"vault_mode_secure": true'*) ;;
+  *)
+    echo "error: doctor JSON did not report an owner-only vault mode" >&2
+    exit 1
+    ;;
+esac
+case "$doctor_json" in
   *'"vault_size_bytes":'*) ;;
   *)
     echo "error: doctor JSON did not report vault size" >&2
