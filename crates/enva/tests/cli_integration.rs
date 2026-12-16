@@ -160,6 +160,12 @@ fn doctor_reports_vault_and_web_settings() {
     assert_eq!(parsed["vault_format"], "2.1");
     assert!(parsed["vault_created_at"].as_str().is_some());
     assert!(parsed["vault_updated_at"].as_str().is_some());
+    assert_eq!(parsed["vault_readable"], true);
+    assert_eq!(parsed["vault_writable"], true);
+    #[cfg(unix)]
+    assert_eq!(parsed["vault_mode_secure"], true);
+    #[cfg(not(unix))]
+    assert!(parsed["vault_mode_secure"].is_null());
     assert!(parsed["web"]["port"].as_u64().unwrap() > 0);
     assert!(parsed["web"]["reachable"].is_boolean());
 }
