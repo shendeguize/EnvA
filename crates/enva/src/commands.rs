@@ -971,6 +971,12 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
         if vault_parseable == Some(true) && vault_format.is_none() {
             return Some(format!("vault metadata is missing: {vault_path}"));
         }
+        if config_exists == Some(true) && config_valid == Some(false) {
+            return Some(format!(
+                "config file is invalid: {}",
+                config_path.as_deref().unwrap_or("")
+            ));
+        }
         None
     };
 
