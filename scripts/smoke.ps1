@@ -89,6 +89,12 @@ try {
     if ($doctorJson -notmatch '"web"') {
         throw "error: doctor JSON did not include web settings"
     }
+    if ($doctorJson -notmatch '"vault_format": "2.1"') {
+        throw "error: doctor JSON did not report vault format 2.1"
+    }
+    if ($doctorJson -notmatch '"vault_size_bytes":') {
+        throw "error: doctor JSON did not report vault size"
+    }
 
     Write-Host "==> enva doctor --strict (missing vault)"
     & $binary "doctor" "--strict" "--json" "--vault" (Join-Path $tempDir "missing-vault.json") | Out-Null
