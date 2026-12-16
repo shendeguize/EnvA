@@ -380,6 +380,7 @@ fn vault_list_json_emits_metadata_without_values() {
     let entry = parsed.as_array().unwrap().first().unwrap();
     assert_eq!(entry["alias"], "db-url");
     assert_eq!(entry["key"], "DATABASE_URL");
+    assert!(entry.get("created_at").is_some());
     assert!(entry.get("value").is_none());
 }
 

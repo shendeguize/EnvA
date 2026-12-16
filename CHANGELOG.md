@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `enva vault list --json` includes each secret's `created_at` timestamp.
+
 ### Fixed
 
 - The cleanup script reports a warning and continues when a path changes during

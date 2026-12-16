@@ -45,6 +45,7 @@ pub struct SecretInfo {
     pub description: String,
     pub tags: Vec<String>,
     pub apps: Vec<String>,
+    pub created_at: String,
     pub updated_at: String,
 }
 
@@ -595,6 +596,7 @@ impl VaultStore {
                 description: entry.description.clone(),
                 tags: entry.tags.clone(),
                 apps: usage.get(alias).cloned().unwrap_or_default(),
+                created_at: entry.created_at.clone(),
                 updated_at: entry.updated_at.clone(),
             });
         }
@@ -929,6 +931,7 @@ impl VaultStore {
                 description: entry.description.clone(),
                 tags: entry.tags.clone(),
                 apps: usage.get(alias).cloned().unwrap_or_default(),
+                created_at: entry.created_at.clone(),
                 updated_at: entry.updated_at.clone(),
             });
         }
