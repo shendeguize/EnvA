@@ -195,6 +195,7 @@ fn doctor_reports_config_file_existence() {
         .clone();
     let parsed: serde_json::Value = serde_json::from_slice(&output).unwrap();
     assert_eq!(parsed["config_exists"], true);
+    assert_eq!(parsed["config_valid"], true);
 }
 
 #[test]
