@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `enva doctor` reports validity for each effective config file
+  (`config_files_valid` and `(valid: ...)` in human output).
+
 ## [2.4.66] - 2026-12-16
 
 ### Added
