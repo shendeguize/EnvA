@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- Updated the russh/ssh-key/ssh-cipher/ssh-encoding dependency family to the
+  latest compatible releases.
+
 ## [2.4.48] - 2026-12-16
 
 ### Changed
