@@ -361,6 +361,7 @@ fn doctor_reports_unreadable_vault() {
     let parsed: serde_json::Value = serde_json::from_slice(&output).unwrap();
     assert_eq!(parsed["vault_exists"], true);
     assert_eq!(parsed["vault_readable"], false);
+    assert_eq!(parsed["vault_writable"], false);
 
     enva_cmd()
         .args(["doctor", "--strict", "--vault"])
