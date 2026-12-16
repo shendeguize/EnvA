@@ -156,6 +156,7 @@ fn doctor_reports_vault_and_web_settings() {
     assert_eq!(parsed["vault_path"], vps);
     assert_eq!(parsed["vault_exists"], true);
     assert!(parsed["version"].as_str().unwrap().starts_with("2."));
+    assert!(parsed["vault_size_bytes"].as_u64().unwrap() > 0);
     assert!(parsed["web"]["port"].as_u64().unwrap() > 0);
     assert!(parsed["web"]["reachable"].is_boolean());
 }

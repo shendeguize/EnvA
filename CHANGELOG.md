@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `enva doctor` reports the vault file size in bytes.
+
 ### Changed
 
 - CLI tests cover a missing explicit config file in `enva doctor`.
