@@ -308,7 +308,10 @@ step. Local `target/`, `release/`, and `fuzz/target/` output is disposable; add
 (skipped if Chrome is using a profile; `--force` overrides), or
 `--include-cargo-src` to drop extracted Cargo registry sources while keeping the
 crate cache (skipped while a Cargo/Rust build is running; `--force` overrides),
-`--include-cargo-cache` to also drop downloaded crate archives, or `--include-npm-cache` to drop npm's content-addressable cache:
+`--include-cargo-cache` to also drop downloaded crate archives,
+`--include-cargo-index` to drop the Cargo registry index, or
+`--include-npm-cache` to drop npm's content-addressable cache. The script reports
+the total reclaimed space in MiB:
 
 ```bash
 ./scripts/clean-local-builds.sh
