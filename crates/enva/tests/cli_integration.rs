@@ -294,6 +294,57 @@ fn doctor_treats_a_directory_as_missing_vault() {
 }
 
 #[test]
+fn doctor_reports_config_precedence() {
+    let tmp = tempfile::tempdir().unwrap();
+    let vp = create_test_vault(tmp.path(), "testpass");
+    let project = tmp.path().join("project");
+    fs::create_dir_all(&project).unwrap();
+    let global_dir = tmp.path().join("global");
+    fs::create_dir_all(&global_dir).unwrap();
+    let global = global_dir.join("config.yaml");
+    let project_config = project.join(".enva.yaml");
+    let env_config = project.join(".enva.staging.yaml");
+    let explicit = tmp.path().join("explicit.yaml");
+    for path in [&global, &project_config, &env_config, &explicit] {
+        fs::write(path, "").unwrap();
+    }
+
+    let output = enva_cmd()
+        .current_dir(&project)
+        .env("ENVA_CONFIG_DIR", &global_dir)
+        .args(["doctor", "--json", "--env", "staging", "--vault"])
+        .arg(&vp)
+        .args(["--config"])
+        .arg(&explicit)
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let parsed: serde_json::Value = serde_json::from_slice(&output).unwrap();
+    let files: Vec<&str> = parsed["config_files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap())
+        .collect();
+    assert_eq!(
+        files,
+        vec![
+            global.to_string_lossy().as_ref(),
+            project_config.to_string_lossy().as_ref(),
+            env_config.to_string_lossy().as_ref(),
+            explicit.to_string_lossy().as_ref(),
+        ]
+    );
+    assert!(parsed["config_files_valid"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|v| v == true));
+}
+
+#[test]
 fn doctor_reports_global_config_file() {
     let tmp = tempfile::tempdir().unwrap();
     let vp = create_test_vault(tmp.path(), "testpass");
