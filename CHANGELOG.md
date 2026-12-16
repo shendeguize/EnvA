@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- CLI tests cover a missing explicit config file in `enva doctor`.
+
 ## [2.4.50] - 2026-12-16
 
 ### Added
