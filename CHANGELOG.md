@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.4.61] - 2026-12-16
+
+### Changed
+
+- Release smoke tests assert vault JSON parseability.
+
 ## [2.4.60] - 2026-12-16
 
 ### Fixed
@@ -1059,7 +1065,8 @@ First stable release of the Enva CLI and vault tooling.
 
 - Prebuilt binaries for this release: `enva-linux-x86_64`, `enva-linux-aarch64`, `enva-macos-aarch64`. Verify with `SHA256SUMS` attached to the GitHub release.
 
-[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.4.60...HEAD
+[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.4.61...HEAD
+[2.4.61]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.61
 [2.4.60]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.60
 [2.4.59]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.59
 [2.4.58]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.58
