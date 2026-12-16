@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Security
+
+- Release workflow jobs now use least-privilege permissions.
+
 ### Added
 
 - The cleanup script accepts `--include-cargo-index` to remove Cargo's registry
