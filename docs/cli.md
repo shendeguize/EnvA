@@ -69,7 +69,9 @@ whether it parses as JSON, its size and format version, creation/update
 timestamps, Unix mode and whether that mode is owner-only, the config source,
 whether that config file exists and parses, and the Web UI host/port with a
 short TCP reachability check. `--json` emits the same data for automation;
-`--strict` exits non-zero when the vault file is missing.
+`--strict` exits non-zero when the vault file is missing, invalid JSON, missing
+metadata, unreadable/unwritable, or has group/other permissions. It also fails
+when an explicitly selected config file is missing or invalid.
 
 ### `enva completions <shell>`
 
