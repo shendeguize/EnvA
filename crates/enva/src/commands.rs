@@ -892,6 +892,7 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
     let path = Path::new(&vault_path);
     let metadata = std::fs::metadata(path).ok();
     let exists = metadata.as_ref().is_some_and(|m| m.is_file());
+    let vault_size = metadata.as_ref().map(|m| m.len());
     #[cfg(unix)]
     let mode = metadata.as_ref().map(|m| {
         use std::os::unix::fs::PermissionsExt;
@@ -916,6 +917,7 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
             "vault_path": vault_path,
             "vault_exists": exists,
             "vault_mode": mode,
+            "vault_size_bytes": vault_size,
             "config": config_path,
             "config_exists": config_exists,
             "config_valid": config_valid,
@@ -934,6 +936,10 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
     match mode.as_deref() {
         Some(mode) => println!("  exists:  {exists} (mode {mode})"),
         None => println!("  exists:  {exists}"),
+    }
+    match vault_size {
+        Some(size) => println!("  size:    {size} bytes"),
+        None => println!("  size:    <missing>"),
     }
     match config_path.as_deref() {
         Some(path) => println!(
