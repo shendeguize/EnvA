@@ -92,6 +92,20 @@ case "$doctor_json" in
     exit 1
     ;;
 esac
+case "$doctor_json" in
+  *'"vault_format": "2.1"'*) ;;
+  *)
+    echo "error: doctor JSON did not report vault format 2.1" >&2
+    exit 1
+    ;;
+esac
+case "$doctor_json" in
+  *'"vault_size_bytes":'*) ;;
+  *)
+    echo "error: doctor JSON did not report vault size" >&2
+    exit 1
+    ;;
+esac
 
 echo "==> enva doctor --strict (missing vault)"
 if "$binary" doctor --strict --json --vault "$tmp/missing-vault.json" >/dev/null 2>&1; then
