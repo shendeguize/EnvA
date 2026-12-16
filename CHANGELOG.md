@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- The cleanup script reports the total reclaimed space in MiB.
+
 ## [2.4.58] - 2026-12-16
 
 ### Changed

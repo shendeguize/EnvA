@@ -47,10 +47,17 @@ USAGE
 done
 
 
+FREED_KB=0
+
 remove_path() {
   local path="$1"
+  local before_kb=0
+  if [[ -e "$path" ]]; then
+    before_kb=$(size_kb "$path")
+  fi
   if rm -rf -- "$path"; then
     echo "removed: $path"
+    FREED_KB=$((FREED_KB + before_kb))
   else
     echo "warning: could not fully remove $path (files may be in use)" >&2
   fi
@@ -156,6 +163,9 @@ if [[ "$CLEAN_TMP" == true ]]; then
       remove_path "$path"
     fi
   done
+fi
+if [[ "$DRY_RUN" != true && "$FREED_KB" -gt 0 ]]; then
+  echo "Reclaimed: $((FREED_KB / 1024)) MiB"
 fi
 if [[ "$DRY_RUN" == true ]]; then
   echo "Dry run only; no files were removed."
