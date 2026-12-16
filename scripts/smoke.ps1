@@ -102,6 +102,9 @@ try {
         throw "error: doctor --strict did not fail for a missing vault (exit $LASTEXITCODE)"
     }
 
+    Write-Host "==> enva doctor --strict"
+    Invoke-Enva @("doctor", "--strict", "--vault", $vaultPath)
+
     Write-Host "==> vault assign"
     Invoke-Enva @("vault", "assign", "smoke-alias", "--app", "smoke-app", "--vault", $vaultPath)
 
