@@ -95,6 +95,9 @@ try {
     if ($doctorJson -notmatch '"vault_parseable": true') {
         throw "error: doctor JSON did not report a parseable vault"
     }
+    if ($doctorJson -notmatch '"config_files":' -or $doctorJson -notmatch '"config_files_valid":') {
+        throw "error: doctor JSON did not report effective config files"
+    }
     if ($doctorJson -notmatch '"vault_readable": true' -or $doctorJson -notmatch '"vault_writable": true') {
         throw "error: doctor JSON did not report a readable/writable vault"
     }

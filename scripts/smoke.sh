@@ -107,6 +107,13 @@ case "$doctor_json" in
     ;;
 esac
 case "$doctor_json" in
+  *'"config_files":'*'"config_files_valid":'*) ;;
+  *)
+    echo "error: doctor JSON did not report effective config files" >&2
+    exit 1
+    ;;
+esac
+case "$doctor_json" in
   *'"vault_readable": true'*'"vault_writable": true'*) ;;
   *)
     echo "error: doctor JSON did not report a readable/writable vault" >&2
