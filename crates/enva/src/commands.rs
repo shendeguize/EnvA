@@ -973,6 +973,9 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
         if strict && vault_writable == Some(false) {
             return Err(format!("vault file is not writable: {vault_path}").into());
         }
+        if strict && mode_secure == Some(false) {
+            return Err(format!("vault file permissions are too open: {vault_path}").into());
+        }
         return Ok(());
     }
 
@@ -1035,6 +1038,9 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
     }
     if strict && vault_writable == Some(false) {
         return Err(format!("vault file is not writable: {vault_path}").into());
+    }
+    if strict && mode_secure == Some(false) {
+        return Err(format!("vault file permissions are too open: {vault_path}").into());
     }
     Ok(())
 }

@@ -361,6 +361,13 @@ fn doctor_reports_insecure_vault_mode() {
     let parsed: serde_json::Value = serde_json::from_slice(&output).unwrap();
     assert_eq!(parsed["vault_mode_secure"], false);
 
+    enva_cmd()
+        .args(["doctor", "--strict", "--vault"])
+        .arg(&vp)
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("permissions are too open"));
+
     fs::set_permissions(&vp, original).unwrap();
 }
 
