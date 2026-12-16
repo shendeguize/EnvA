@@ -300,6 +300,15 @@ fn doctor_reports_missing_config_file() {
     let parsed: serde_json::Value = serde_json::from_slice(&output).unwrap();
     assert_eq!(parsed["config_exists"], false);
     assert!(parsed["config_valid"].is_null());
+
+    enva_cmd()
+        .args(["doctor", "--strict", "--json", "--vault"])
+        .arg(&vp)
+        .args(["--config"])
+        .arg(&config)
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("config file not found"));
 }
 
 #[test]
