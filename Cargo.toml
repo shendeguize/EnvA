@@ -7,7 +7,7 @@ exclude = ["fuzz"]
 resolver = "2"
 
 [workspace.package]
-version = "2.4.69"
+version = "2.4.70"
 edition = "2021"
 license = "MIT"
 
