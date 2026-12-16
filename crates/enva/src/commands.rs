@@ -893,6 +893,19 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
     let metadata = std::fs::metadata(path).ok();
     let exists = metadata.as_ref().is_some_and(|m| m.is_file());
     let vault_size = metadata.as_ref().map(|m| m.len());
+    let vault_format = if exists {
+        std::fs::read_to_string(path)
+            .ok()
+            .and_then(|content| serde_json::from_str::<serde_json::Value>(&content).ok())
+            .and_then(|value| {
+                value
+                    .pointer("/_meta/format_version")
+                    .and_then(|v| v.as_str())
+                    .map(str::to_owned)
+            })
+    } else {
+        None
+    };
     #[cfg(unix)]
     let mode = metadata.as_ref().map(|m| {
         use std::os::unix::fs::PermissionsExt;
@@ -918,6 +931,7 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
             "vault_exists": exists,
             "vault_mode": mode,
             "vault_size_bytes": vault_size,
+            "vault_format": vault_format,
             "config": config_path,
             "config_exists": config_exists,
             "config_valid": config_valid,
@@ -940,6 +954,10 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
     match vault_size {
         Some(size) => println!("  size:    {size} bytes"),
         None => println!("  size:    <missing>"),
+    }
+    match vault_format.as_deref() {
+        Some(format) => println!("  format:  {format}"),
+        None => println!("  format:  <unknown>"),
     }
     match config_path.as_deref() {
         Some(path) => println!(
