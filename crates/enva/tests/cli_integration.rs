@@ -347,7 +347,7 @@ fn doctor_reports_unreadable_vault() {
     let vp = create_test_vault(tmp.path(), "testpass");
     let original = fs::metadata(&vp).unwrap().permissions();
     let mut denied = original.clone();
-    denied.set_mode(0);
+    denied.set_mode(0o000);
     fs::set_permissions(&vp, denied).unwrap();
 
     let output = enva_cmd()
