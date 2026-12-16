@@ -321,6 +321,15 @@ fn doctor_reports_invalid_config_schema() {
         .clone();
     let parsed: serde_json::Value = serde_json::from_slice(&output).unwrap();
     assert_eq!(parsed["config_valid"], false);
+
+    enva_cmd()
+        .args(["doctor", "--strict", "--json", "--vault"])
+        .arg(&vp)
+        .args(["--config"])
+        .arg(&config)
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("config file is invalid"));
 }
 
 #[test]

@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- `enva doctor --strict` fails when an explicitly selected config file exists
+  but does not parse or validate.
+
 ## [2.4.63] - 2026-12-16
 
 ### Security
