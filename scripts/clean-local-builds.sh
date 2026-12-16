@@ -46,6 +46,16 @@ USAGE
   esac
 done
 
+
+remove_path() {
+  local path="$1"
+  if rm -rf -- "$path"; then
+    echo "removed: $path"
+  else
+    echo "warning: could not fully remove $path (files may be in use)" >&2
+  fi
+}
+
 size_kb() {
   local total=0 path size
   for path in "$@"; do
@@ -66,8 +76,7 @@ for path in target release fuzz/target; do
     if [[ "$DRY_RUN" == true ]]; then
       echo "would remove: $path"
     else
-      rm -rf -- "$path"
-      echo "removed: $path"
+      remove_path "$path"
     fi
   fi
 done
@@ -90,8 +99,7 @@ if [[ "$CLEAN_CARGO_SRC" == true ]]; then
     elif [[ "$DRY_RUN" == true ]]; then
       echo "would remove: $cargo_src"
     else
-      rm -rf -- "$cargo_src"
-      echo "removed: $cargo_src"
+      remove_path "$cargo_src"
     fi
   fi
 fi
@@ -109,8 +117,7 @@ if [[ "$CLEAN_CARGO_CACHE" == true ]]; then
     elif [[ "$DRY_RUN" == true ]]; then
       echo "would remove: $cargo_cache"
     else
-      rm -rf -- "$cargo_cache"
-      echo "removed: $cargo_cache"
+      remove_path "$cargo_cache"
     fi
   fi
 fi
@@ -128,8 +135,7 @@ if [[ "$CLEAN_NPM_CACHE" == true ]]; then
     elif [[ "$DRY_RUN" == true ]]; then
       echo "would remove: $npm_cache"
     else
-      rm -rf -- "$npm_cache"
-      echo "removed: $npm_cache"
+      remove_path "$npm_cache"
     fi
   fi
 fi
@@ -147,8 +153,7 @@ if [[ "$CLEAN_TMP" == true ]]; then
     if [[ "$DRY_RUN" == true ]]; then
       echo "would remove: $path"
     else
-      rm -rf -- "$path"
-      echo "removed: $path"
+      remove_path "$path"
     fi
   done
 fi
