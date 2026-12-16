@@ -25,6 +25,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
       - name: Install Rust toolchain from rust-toolchain.toml
         run: rustup toolchain install --profile minimal --component rustfmt
       - run: cargo fmt --all -- --check
@@ -156,6 +158,8 @@ jobs:
         os: [ubuntu-latest, macos-15, windows-latest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
       - name: Parse PowerShell scripts
         if: runner.os == 'Windows'
         shell: pwsh
@@ -188,6 +192,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
       - name: Validate HTML
         run: npx --yes htmlhint@1.7.1 'site/**/*.html'
 
@@ -197,6 +203,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
       - name: Install Rust toolchain from rust-toolchain.toml
         run: rustup toolchain install --profile minimal
       - name: Install cargo-deny
@@ -209,6 +217,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
       - name: Install Rust toolchain from rust-toolchain.toml
         run: rustup toolchain install --profile minimal --component llvm-tools-preview
       - name: Install LLVM coverage tooling
@@ -236,6 +246,8 @@ jobs:
         os: [ubuntu-latest, macos-15]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
       - name: Install Rust toolchain from rust-toolchain.toml
         run: rustup toolchain install --profile minimal
       - name: Cache cargo registry and build output
@@ -253,6 +265,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
       - name: Install Rust toolchain from rust-toolchain.toml
         run: rustup toolchain install --profile minimal
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
