@@ -445,6 +445,25 @@ fn doctor_reports_non_json_vault() {
 }
 
 #[test]
+fn doctor_strict_fails_when_vault_metadata_is_missing() {
+    let tmp = tempfile::tempdir().unwrap();
+    let vp = tmp.path().join("empty.json");
+    fs::write(&vp, "{}").unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&vp, fs::Permissions::from_mode(0o600)).unwrap();
+    }
+
+    enva_cmd()
+        .args(["doctor", "--strict", "--vault"])
+        .arg(&vp)
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("metadata is missing"));
+}
+
+#[test]
 fn doctor_strict_fails_when_vault_is_missing() {
     let tmp = tempfile::tempdir().unwrap();
     let missing = tmp.path().join("missing.json");

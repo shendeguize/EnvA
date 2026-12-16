@@ -985,6 +985,9 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
         if strict && vault_parseable == Some(false) {
             return Err(format!("vault file is not valid JSON: {vault_path}").into());
         }
+        if strict && vault_parseable == Some(true) && vault_format.is_none() {
+            return Err(format!("vault metadata is missing: {vault_path}").into());
+        }
         return Ok(());
     }
 
@@ -1057,6 +1060,9 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
     }
     if strict && vault_parseable == Some(false) {
         return Err(format!("vault file is not valid JSON: {vault_path}").into());
+    }
+    if strict && vault_parseable == Some(true) && vault_format.is_none() {
+        return Err(format!("vault metadata is missing: {vault_path}").into());
     }
     Ok(())
 }
