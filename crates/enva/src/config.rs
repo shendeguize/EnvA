@@ -347,14 +347,14 @@ impl ConfigLoader {
             paths.push(project_path.clone());
             if let Some(env) = env_name.filter(|value| !value.trim().is_empty()) {
                 let env_path = project_path.with_file_name(format!(".enva.{env}.yaml"));
-                if env_path.is_file() {
+                if env_path.is_file() && !paths.contains(&env_path) {
                     paths.push(env_path);
                 }
             }
         }
         if let Some(path) = config_path {
             let path = PathBuf::from(path);
-            if path.is_file() {
+            if path.is_file() && !paths.contains(&path) {
                 paths.push(path);
             }
         }

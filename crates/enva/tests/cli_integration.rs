@@ -294,6 +294,31 @@ fn doctor_treats_a_directory_as_missing_vault() {
 }
 
 #[test]
+fn doctor_deduplicates_explicit_global_config() {
+    let tmp = tempfile::tempdir().unwrap();
+    let vp = create_test_vault(tmp.path(), "testpass");
+    let config_dir = tmp.path().join("config");
+    fs::create_dir_all(&config_dir).unwrap();
+    let config = config_dir.join("config.yaml");
+    fs::write(&config, "").unwrap();
+
+    let output = enva_cmd()
+        .env("ENVA_CONFIG_DIR", &config_dir)
+        .args(["doctor", "--json", "--vault"])
+        .arg(&vp)
+        .args(["--config"])
+        .arg(&config)
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let parsed: serde_json::Value = serde_json::from_slice(&output).unwrap();
+    assert_eq!(parsed["config_files"].as_array().unwrap().len(), 1);
+    assert_eq!(parsed["config_files_valid"][0], true);
+}
+
+#[test]
 fn doctor_reports_config_precedence() {
     let tmp = tempfile::tempdir().unwrap();
     let vp = create_test_vault(tmp.path(), "testpass");
