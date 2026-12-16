@@ -948,6 +948,7 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
         }
         Some(ConfigLoader::validate_config_file(path))
     });
+    let config_files = ConfigLoader::config_files(cli.config.as_deref(), cli.env.as_deref());
     let web_reachable = web_reachable(&cfg.web.host, cfg.web.port);
     let strict_problem = || -> Option<String> {
         if !strict {
@@ -977,11 +978,11 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
                 config_path.as_deref().unwrap_or("")
             ));
         }
-        if config_exists == Some(true) && config_valid == Some(false) {
-            return Some(format!(
-                "config file is invalid: {}",
-                config_path.as_deref().unwrap_or("")
-            ));
+        if let Some(path) = config_files
+            .iter()
+            .find(|path| !ConfigLoader::validate_config_file(&path.to_string_lossy()))
+        {
+            return Some(format!("config file is invalid: {}", path.display()));
         }
         None
     };
@@ -1003,6 +1004,10 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
             "config": config_path,
             "config_exists": config_exists,
             "config_valid": config_valid,
+            "config_files": config_files
+                .iter()
+                .map(|path| path.to_string_lossy().into_owned())
+                .collect::<Vec<_>>(),
             "web": { "host": cfg.web.host, "port": cfg.web.port, "reachable": web_reachable },
         });
         println!("{}", serde_json::to_string_pretty(&payload)?);
@@ -1056,6 +1061,9 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
             config_valid.unwrap_or(false)
         ),
         None => println!("  config:  <defaults>"),
+    }
+    for path in &config_files {
+        println!("  config file: {}", path.display());
     }
     println!(
         "  web:     {}:{} ({})",
