@@ -949,6 +949,30 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
         Some(ConfigLoader::validate_config_file(path))
     });
     let web_reachable = web_reachable(&cfg.web.host, cfg.web.port);
+    let strict_problem = || -> Option<String> {
+        if !strict {
+            return None;
+        }
+        if !exists {
+            return Some(format!("vault file not found: {vault_path}"));
+        }
+        if vault_readable == Some(false) {
+            return Some(format!("vault file is not readable: {vault_path}"));
+        }
+        if vault_writable == Some(false) {
+            return Some(format!("vault file is not writable: {vault_path}"));
+        }
+        if mode_secure == Some(false) {
+            return Some(format!("vault file permissions are too open: {vault_path}"));
+        }
+        if vault_parseable == Some(false) {
+            return Some(format!("vault file is not valid JSON: {vault_path}"));
+        }
+        if vault_parseable == Some(true) && vault_format.is_none() {
+            return Some(format!("vault metadata is missing: {vault_path}"));
+        }
+        None
+    };
 
     if json {
         let payload = serde_json::json!({
@@ -970,23 +994,8 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
             "web": { "host": cfg.web.host, "port": cfg.web.port, "reachable": web_reachable },
         });
         println!("{}", serde_json::to_string_pretty(&payload)?);
-        if strict && !exists {
-            return Err(format!("vault file not found: {vault_path}").into());
-        }
-        if strict && vault_readable == Some(false) {
-            return Err(format!("vault file is not readable: {vault_path}").into());
-        }
-        if strict && vault_writable == Some(false) {
-            return Err(format!("vault file is not writable: {vault_path}").into());
-        }
-        if strict && mode_secure == Some(false) {
-            return Err(format!("vault file permissions are too open: {vault_path}").into());
-        }
-        if strict && vault_parseable == Some(false) {
-            return Err(format!("vault file is not valid JSON: {vault_path}").into());
-        }
-        if strict && vault_parseable == Some(true) && vault_format.is_none() {
-            return Err(format!("vault metadata is missing: {vault_path}").into());
+        if let Some(message) = strict_problem() {
+            return Err(message.into());
         }
         return Ok(());
     }
@@ -1046,23 +1055,8 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
             "not reachable"
         }
     );
-    if strict && !exists {
-        return Err(format!("vault file not found: {vault_path}").into());
-    }
-    if strict && vault_readable == Some(false) {
-        return Err(format!("vault file is not readable: {vault_path}").into());
-    }
-    if strict && vault_writable == Some(false) {
-        return Err(format!("vault file is not writable: {vault_path}").into());
-    }
-    if strict && mode_secure == Some(false) {
-        return Err(format!("vault file permissions are too open: {vault_path}").into());
-    }
-    if strict && vault_parseable == Some(false) {
-        return Err(format!("vault file is not valid JSON: {vault_path}").into());
-    }
-    if strict && vault_parseable == Some(true) && vault_format.is_none() {
-        return Err(format!("vault metadata is missing: {vault_path}").into());
+    if let Some(message) = strict_problem() {
+        return Err(message.into());
     }
     Ok(())
 }
