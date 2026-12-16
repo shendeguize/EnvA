@@ -893,19 +893,23 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
     let metadata = std::fs::metadata(path).ok();
     let exists = metadata.as_ref().is_some_and(|m| m.is_file());
     let vault_size = metadata.as_ref().map(|m| m.len());
-    let vault_format = if exists {
+    let vault_meta = if exists {
         std::fs::read_to_string(path)
             .ok()
             .and_then(|content| serde_json::from_str::<serde_json::Value>(&content).ok())
-            .and_then(|value| {
-                value
-                    .pointer("/_meta/format_version")
-                    .and_then(|v| v.as_str())
-                    .map(str::to_owned)
-            })
     } else {
         None
     };
+    let meta_string = |key: &str| {
+        vault_meta
+            .as_ref()
+            .and_then(|value| value.pointer(key))
+            .and_then(|v| v.as_str())
+            .map(str::to_owned)
+    };
+    let vault_format = meta_string("/_meta/format_version");
+    let vault_created_at = meta_string("/_meta/created_at");
+    let vault_updated_at = meta_string("/_meta/updated_at");
     #[cfg(unix)]
     let mode = metadata.as_ref().map(|m| {
         use std::os::unix::fs::PermissionsExt;
@@ -932,6 +936,8 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
             "vault_mode": mode,
             "vault_size_bytes": vault_size,
             "vault_format": vault_format,
+            "vault_created_at": vault_created_at,
+            "vault_updated_at": vault_updated_at,
             "config": config_path,
             "config_exists": config_exists,
             "config_valid": config_valid,
@@ -958,6 +964,12 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
     match vault_format.as_deref() {
         Some(format) => println!("  format:  {format}"),
         None => println!("  format:  <unknown>"),
+    }
+    if let Some(created) = vault_created_at.as_deref() {
+        println!("  created: {created}");
+    }
+    if let Some(updated) = vault_updated_at.as_deref() {
+        println!("  updated: {updated}");
     }
     match config_path.as_deref() {
         Some(path) => println!(

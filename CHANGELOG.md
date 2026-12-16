@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `enva doctor` reports the vault creation and update timestamps.
+
 ## [2.4.52] - 2026-12-16
 
 ### Added
