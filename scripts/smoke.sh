@@ -100,6 +100,13 @@ case "$doctor_json" in
     ;;
 esac
 case "$doctor_json" in
+  *'"vault_readable": true'*'"vault_writable": true'*) ;;
+  *)
+    echo "error: doctor JSON did not report a readable/writable vault" >&2
+    exit 1
+    ;;
+esac
+case "$doctor_json" in
   *'"vault_size_bytes":'*) ;;
   *)
     echo "error: doctor JSON did not report vault size" >&2

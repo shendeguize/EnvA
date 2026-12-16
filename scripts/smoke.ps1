@@ -92,6 +92,9 @@ try {
     if ($doctorJson -notmatch '"vault_format": "2.1"') {
         throw "error: doctor JSON did not report vault format 2.1"
     }
+    if ($doctorJson -notmatch '"vault_readable": true' -or $doctorJson -notmatch '"vault_writable": true') {
+        throw "error: doctor JSON did not report a readable/writable vault"
+    }
     if ($doctorJson -notmatch '"vault_size_bytes":') {
         throw "error: doctor JSON did not report vault size"
     }
