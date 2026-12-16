@@ -322,21 +322,23 @@ fn doctor_reports_config_precedence() {
         .stdout
         .clone();
     let parsed: serde_json::Value = serde_json::from_slice(&output).unwrap();
-    let files: Vec<&str> = parsed["config_files"]
+    let canonical = |path: &str| {
+        fs::canonicalize(path)
+            .unwrap()
+            .to_string_lossy()
+            .into_owned()
+    };
+    let files: Vec<String> = parsed["config_files"]
         .as_array()
         .unwrap()
         .iter()
-        .map(|v| v.as_str().unwrap())
+        .map(|v| canonical(v.as_str().unwrap()))
         .collect();
-    assert_eq!(
-        files,
-        vec![
-            global.to_string_lossy().as_ref(),
-            project_config.to_string_lossy().as_ref(),
-            env_config.to_string_lossy().as_ref(),
-            explicit.to_string_lossy().as_ref(),
-        ]
-    );
+    let expected: Vec<String> = [&global, &project_config, &env_config, &explicit]
+        .iter()
+        .map(|path| canonical(path.to_str().unwrap()))
+        .collect();
+    assert_eq!(files, expected);
     assert!(parsed["config_files_valid"]
         .as_array()
         .unwrap()
