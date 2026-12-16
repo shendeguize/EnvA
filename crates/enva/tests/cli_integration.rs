@@ -158,6 +158,8 @@ fn doctor_reports_vault_and_web_settings() {
     assert!(parsed["version"].as_str().unwrap().starts_with("2."));
     assert!(parsed["vault_size_bytes"].as_u64().unwrap() > 0);
     assert_eq!(parsed["vault_format"], "2.1");
+    assert!(parsed["vault_created_at"].as_str().is_some());
+    assert!(parsed["vault_updated_at"].as_str().is_some());
     assert!(parsed["web"]["port"].as_u64().unwrap() > 0);
     assert!(parsed["web"]["reachable"].is_boolean());
 }
