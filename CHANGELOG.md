@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- `enva doctor --strict` now fails when the Unix vault mode grants group/other
+  permissions.
+
 ## [2.4.56] - 2026-12-16
 
 ### Added
