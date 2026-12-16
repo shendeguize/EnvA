@@ -554,6 +554,18 @@ mod tests {
     }
 
     #[test]
+    fn config_files_ends_with_explicit_path() {
+        let _lock = paths::process_lock()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let tmp = tempfile::tempdir().unwrap();
+        let cfg_path = tmp.path().join("custom.yaml");
+        std::fs::write(&cfg_path, "web: []\n").unwrap();
+        let files = ConfigLoader::config_files(Some(cfg_path.to_str().unwrap()), None);
+        assert_eq!(files.last(), Some(&cfg_path));
+    }
+
+    #[test]
     fn resolve_vault_path_uses_default_when_unset() {
         let cfg = Config::default();
         let resolved = cfg.resolve_vault_path().unwrap();
