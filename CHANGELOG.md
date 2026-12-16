@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.4.50] - 2026-12-16
+
 ### Added
 
 - `enva vault list --json` includes each secret's `created_at` timestamp.
@@ -982,7 +984,8 @@ First stable release of the Enva CLI and vault tooling.
 
 - Prebuilt binaries for this release: `enva-linux-x86_64`, `enva-linux-aarch64`, `enva-macos-aarch64`. Verify with `SHA256SUMS` attached to the GitHub release.
 
-[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.4.49...HEAD
+[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.4.50...HEAD
+[2.4.50]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.50
 [2.4.49]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.49
 [2.4.48]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.48
 [2.4.47]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.47
