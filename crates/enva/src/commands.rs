@@ -893,6 +893,11 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
     let metadata = std::fs::metadata(path).ok();
     let exists = metadata.as_ref().is_some_and(|m| m.is_file());
     let vault_size = metadata.as_ref().map(|m| m.len());
+    let vault_readable = if exists {
+        Some(std::fs::File::open(path).is_ok())
+    } else {
+        None
+    };
     let vault_meta = if exists {
         std::fs::read_to_string(path)
             .ok()
@@ -935,6 +940,7 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
             "vault_exists": exists,
             "vault_mode": mode,
             "vault_size_bytes": vault_size,
+            "vault_readable": vault_readable,
             "vault_format": vault_format,
             "vault_created_at": vault_created_at,
             "vault_updated_at": vault_updated_at,
@@ -946,6 +952,9 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
         println!("{}", serde_json::to_string_pretty(&payload)?);
         if strict && !exists {
             return Err(format!("vault file not found: {vault_path}").into());
+        }
+        if strict && vault_readable == Some(false) {
+            return Err(format!("vault file is not readable: {vault_path}").into());
         }
         return Ok(());
     }
@@ -960,6 +969,10 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
     match vault_size {
         Some(size) => println!("  size:    {size} bytes"),
         None => println!("  size:    <missing>"),
+    }
+    match vault_readable {
+        Some(readable) => println!("  readable: {readable}"),
+        None => println!("  readable: <missing>"),
     }
     match vault_format.as_deref() {
         Some(format) => println!("  format:  {format}"),
@@ -991,6 +1004,9 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
     );
     if strict && !exists {
         return Err(format!("vault file not found: {vault_path}").into());
+    }
+    if strict && vault_readable == Some(false) {
+        return Err(format!("vault file is not readable: {vault_path}").into());
     }
     Ok(())
 }

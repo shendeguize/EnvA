@@ -338,6 +338,40 @@ fn doctor_reports_invalid_config_yaml() {
     assert_eq!(parsed["config_valid"], false);
 }
 
+#[cfg(unix)]
+#[test]
+fn doctor_reports_unreadable_vault() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let tmp = tempfile::tempdir().unwrap();
+    let vp = create_test_vault(tmp.path(), "testpass");
+    let original = fs::metadata(&vp).unwrap().permissions();
+    let mut denied = original.clone();
+    denied.set_mode(0o000);
+    fs::set_permissions(&vp, denied).unwrap();
+
+    let output = enva_cmd()
+        .args(["doctor", "--json", "--vault"])
+        .arg(&vp)
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let parsed: serde_json::Value = serde_json::from_slice(&output).unwrap();
+    assert_eq!(parsed["vault_exists"], true);
+    assert_eq!(parsed["vault_readable"], false);
+
+    enva_cmd()
+        .args(["doctor", "--strict", "--vault"])
+        .arg(&vp)
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("not readable"));
+
+    fs::set_permissions(&vp, original).unwrap();
+}
+
 #[test]
 fn doctor_strict_fails_when_vault_is_missing() {
     let tmp = tempfile::tempdir().unwrap();
