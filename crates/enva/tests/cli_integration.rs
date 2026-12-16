@@ -207,6 +207,18 @@ fn doctor_reports_config_file_existence() {
     let parsed: serde_json::Value = serde_json::from_slice(&output).unwrap();
     assert_eq!(parsed["config_exists"], true);
     assert_eq!(parsed["config_valid"], true);
+    assert_eq!(
+        parsed["config_files"].as_array().unwrap().last().unwrap(),
+        config.to_string_lossy().as_ref()
+    );
+    assert_eq!(
+        parsed["config_files_valid"]
+            .as_array()
+            .unwrap()
+            .last()
+            .unwrap(),
+        true
+    );
 }
 
 #[test]
