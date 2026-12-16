@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- `doctor` no longer lists the same config file twice when `--config` points at
+  the global or project config.
+
 ## [2.4.68] - 2026-12-17
 
 ### Changed
