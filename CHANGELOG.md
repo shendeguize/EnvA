@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- The cleanup script accepts `--include-cargo-index` to remove Cargo's registry
+  index, and reports total reclaimed space.
+
 ## [2.4.62] - 2026-12-16
 
 ### Security

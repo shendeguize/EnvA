@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Remove local Rust build output and packaged release artifacts.
-# Installed binaries, vault data, and Cargo's shared registry are untouched.
+# Installed binaries and vault data are untouched. Cargo/npm caches are removed
+# only when their --include-* flags are passed.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -15,6 +16,7 @@ DRY_RUN=false
 CLEAN_TMP=false
 CLEAN_CARGO_SRC=false
 CLEAN_CARGO_CACHE=false
+CLEAN_CARGO_INDEX=false
 CLEAN_NPM_CACHE=false
 FORCE=false
 for arg in "$@"; do
@@ -24,18 +26,19 @@ for arg in "$@"; do
     --include-tmp) CLEAN_TMP=true ;;
     --include-cargo-src) CLEAN_CARGO_SRC=true ;;
     --include-cargo-cache) CLEAN_CARGO_CACHE=true ;;
+    --include-cargo-index) CLEAN_CARGO_INDEX=true ;;
     --include-npm-cache) CLEAN_NPM_CACHE=true ;;
     -h|--help)
       cat <<'USAGE'
-Usage: scripts/clean-local-builds.sh [--dry-run] [--force] [--include-tmp] [--include-cargo-src] [--include-cargo-cache] [--include-npm-cache]
+Usage: scripts/clean-local-builds.sh [--dry-run] [--force] [--include-tmp] [--include-cargo-src] [--include-cargo-cache] [--include-cargo-index] [--include-npm-cache]
 
 Removes the repository-local `target/`, `release/`, and `fuzz/target/`
 directories. With --include-tmp, also removes this repo's Headless Chrome and
 temporary test artifacts under /tmp. With --include-cargo-src, removes Cargo's
-extracted registry sources (`~/.cargo/registry/src`); the crate cache and index
-are kept and sources are re-extracted on demand. With --include-npm-cache,
-removes npm's content-addressable cache. --force bypasses the active
-Cargo/Rust build check for --include-cargo-src.
+extracted registry sources (`~/.cargo/registry/src`); with --include-cargo-cache,
+removes the crate archive cache; with --include-cargo-index, removes the registry
+index. With --include-npm-cache, removes npm's content-addressable cache.
+--force bypasses the active Cargo/Rust build check for the Cargo flags.
 USAGE
       exit 0
       ;;
@@ -125,6 +128,25 @@ if [[ "$CLEAN_CARGO_CACHE" == true ]]; then
       echo "would remove: $cargo_cache"
     else
       remove_path "$cargo_cache"
+    fi
+  fi
+fi
+
+if [[ "$CLEAN_CARGO_INDEX" == true ]]; then
+  cargo_index="${CARGO_HOME:-$HOME/.cargo}/registry/index"
+  if [[ -d "$cargo_index" ]]; then
+    cargo_active=false
+    if [[ "$FORCE" != true ]] && command -v pgrep >/dev/null 2>&1; then
+      if pgrep -x cargo >/dev/null 2>&1 || pgrep -x rustc >/dev/null 2>&1; then
+        cargo_active=true
+      fi
+    fi
+    if [[ "$cargo_active" == true ]]; then
+      echo "skip: Cargo/Rust build is running; not removing $cargo_index" >&2
+    elif [[ "$DRY_RUN" == true ]]; then
+      echo "would remove: $cargo_index"
+    else
+      remove_path "$cargo_index"
     fi
   fi
 fi
