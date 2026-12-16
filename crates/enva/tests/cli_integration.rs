@@ -340,6 +340,32 @@ fn doctor_reports_invalid_config_yaml() {
 
 #[cfg(unix)]
 #[test]
+fn doctor_reports_insecure_vault_mode() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let tmp = tempfile::tempdir().unwrap();
+    let vp = create_test_vault(tmp.path(), "testpass");
+    let original = fs::metadata(&vp).unwrap().permissions();
+    let mut insecure = original.clone();
+    insecure.set_mode(0o644);
+    fs::set_permissions(&vp, insecure).unwrap();
+
+    let output = enva_cmd()
+        .args(["doctor", "--json", "--vault"])
+        .arg(&vp)
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let parsed: serde_json::Value = serde_json::from_slice(&output).unwrap();
+    assert_eq!(parsed["vault_mode_secure"], false);
+
+    fs::set_permissions(&vp, original).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
 fn doctor_reports_unreadable_vault() {
     use std::os::unix::fs::PermissionsExt;
 

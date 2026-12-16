@@ -927,6 +927,13 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
     });
     #[cfg(not(unix))]
     let mode: Option<String> = None;
+    #[cfg(unix)]
+    let mode_secure = metadata.as_ref().map(|m| {
+        use std::os::unix::fs::PermissionsExt;
+        m.permissions().mode() & 0o077 == 0
+    });
+    #[cfg(not(unix))]
+    let mode_secure: Option<bool> = None;
     let version = env!("CARGO_PKG_VERSION");
     let config_path = cli.config.clone();
     let config_exists = config_path.as_deref().map(|path| Path::new(path).is_file());
@@ -944,6 +951,7 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
             "vault_path": vault_path,
             "vault_exists": exists,
             "vault_mode": mode,
+            "vault_mode_secure": mode_secure,
             "vault_size_bytes": vault_size,
             "vault_readable": vault_readable,
             "vault_writable": vault_writable,
@@ -974,6 +982,10 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
     match mode.as_deref() {
         Some(mode) => println!("  exists:  {exists} (mode {mode})"),
         None => println!("  exists:  {exists}"),
+    }
+    match mode_secure {
+        Some(secure) => println!("  secure:  {secure}"),
+        None => println!("  secure:  <unknown>"),
     }
     match vault_size {
         Some(size) => println!("  size:    {size} bytes"),
