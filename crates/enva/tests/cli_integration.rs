@@ -188,6 +188,21 @@ fn doctor_human_output_includes_paths_and_web_settings() {
 }
 
 #[test]
+fn non_interactive_vault_password_error() {
+    let tmp = tempfile::tempdir().unwrap();
+    let vp = create_test_vault(tmp.path(), "testpass");
+
+    enva_cmd()
+        .args(["vault", "list", "--json", "--vault"])
+        .arg(&vp)
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains(
+            "use --password-stdin or ENVA_PASSWORD",
+        ));
+}
+
+#[test]
 fn doctor_reports_config_file_existence() {
     let tmp = tempfile::tempdir().unwrap();
     let vp = create_test_vault(tmp.path(), "testpass");

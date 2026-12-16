@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::fs::OpenOptions;
-use std::io::{Read, Write};
+use std::io::{IsTerminal, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -115,6 +115,12 @@ fn get_password(cli: &Cli) -> Result<String, Box<dyn std::error::Error>> {
         let mut line = String::new();
         std::io::stdin().read_line(&mut line)?;
         return Ok(line.trim_end().to_string());
+    }
+    if !std::io::stdin().is_terminal() {
+        return Err(
+            "vault password required: use --password-stdin or ENVA_PASSWORD when not interactive"
+                .into(),
+        );
     }
     tracing::debug!("prompting for password interactively");
     Ok(rpassword::prompt_password("Vault password: ")?)

@@ -40,7 +40,9 @@ All global flags are accepted before or after the subcommand.
 
 Password precedence: `--password` / `ENVA_PASSWORD`, then `--password-stdin`,
 then an interactive prompt. `vault init` prompts twice (set + confirm) unless
-the password is supplied by flag or stdin.
+the password is supplied by flag or stdin. When stdin is not a terminal and
+neither password source is supplied, commands fail with a clear error instead
+of attempting to prompt.
 
 ## Commands
 
