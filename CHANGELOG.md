@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.4.70] - 2026-12-17
+
 ### Changed
 
 - Non-interactive commands now report a clear error when a vault password is
@@ -1130,7 +1132,8 @@ First stable release of the Enva CLI and vault tooling.
 
 - Prebuilt binaries for this release: `enva-linux-x86_64`, `enva-linux-aarch64`, `enva-macos-aarch64`. Verify with `SHA256SUMS` attached to the GitHub release.
 
-[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.4.69...HEAD
+[Unreleased]: https://github.com/shendeguize/EnvA/compare/v2.4.70...HEAD
+[2.4.70]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.70
 [2.4.69]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.69
 [2.4.68]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.68
 [2.4.67]: https://github.com/shendeguize/EnvA/releases/tag/v2.4.67
