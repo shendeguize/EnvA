@@ -336,28 +336,36 @@ impl ConfigLoader {
             .is_some_and(|content| serde_norway::from_str::<ConfigLayer>(&content).is_ok())
     }
 
-    pub fn load(config_path: Option<&str>, env_name: Option<&str>) -> Config {
-        let mut config = Config::default();
-
-        if let Some(global) = Self::load_yaml(&Self::global_config_path()) {
-            config.apply_layer(global);
+    /// Existing config files in precedence order (global, project, env, explicit).
+    pub fn config_files(config_path: Option<&str>, env_name: Option<&str>) -> Vec<PathBuf> {
+        let mut paths = Vec::new();
+        let global = Self::global_config_path();
+        if global.is_file() {
+            paths.push(global);
         }
-
         if let Some(project_path) = Self::discover_project_config() {
-            if let Some(project) = Self::load_yaml(&project_path) {
-                config.apply_layer(project);
-            }
+            paths.push(project_path.clone());
             if let Some(env) = env_name.filter(|value| !value.trim().is_empty()) {
                 let env_path = project_path.with_file_name(format!(".enva.{env}.yaml"));
-                if let Some(overlay) = Self::load_yaml(&env_path) {
-                    config.apply_layer(overlay);
+                if env_path.is_file() {
+                    paths.push(env_path);
                 }
             }
         }
-
         if let Some(path) = config_path {
-            if let Some(custom) = Self::load_yaml(&PathBuf::from(path)) {
-                config.apply_layer(custom);
+            let path = PathBuf::from(path);
+            if path.is_file() {
+                paths.push(path);
+            }
+        }
+        paths
+    }
+
+    pub fn load(config_path: Option<&str>, env_name: Option<&str>) -> Config {
+        let mut config = Config::default();
+        for path in Self::config_files(config_path, env_name) {
+            if let Some(layer) = Self::load_yaml(&path) {
+                config.apply_layer(layer);
             }
         }
 

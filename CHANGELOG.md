@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `enva doctor` reports the effective config files, and `--strict` validates all
+  of them, including global and project config files.
+
 ## [2.4.65] - 2026-12-16
 
 ### Changed

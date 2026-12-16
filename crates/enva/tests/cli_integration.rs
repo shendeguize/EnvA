@@ -282,6 +282,36 @@ fn doctor_treats_a_directory_as_missing_vault() {
 }
 
 #[test]
+fn doctor_reports_global_config_file() {
+    let tmp = tempfile::tempdir().unwrap();
+    let vp = create_test_vault(tmp.path(), "testpass");
+    let config_dir = tmp.path().join("config");
+    fs::create_dir_all(&config_dir).unwrap();
+    let config = config_dir.join("config.yaml");
+    fs::write(&config, "web: []\n").unwrap();
+
+    let output = enva_cmd()
+        .env("ENVA_CONFIG_DIR", &config_dir)
+        .args(["doctor", "--json", "--vault"])
+        .arg(&vp)
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let parsed: serde_json::Value = serde_json::from_slice(&output).unwrap();
+    assert_eq!(parsed["config_files"][0], config.to_string_lossy().as_ref());
+
+    enva_cmd()
+        .env("ENVA_CONFIG_DIR", &config_dir)
+        .args(["doctor", "--strict", "--vault"])
+        .arg(&vp)
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("config file is invalid"));
+}
+
+#[test]
 fn doctor_reports_missing_config_file() {
     let tmp = tempfile::tempdir().unwrap();
     let vp = create_test_vault(tmp.path(), "testpass");
