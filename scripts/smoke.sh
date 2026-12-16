@@ -113,6 +113,9 @@ if "$binary" doctor --strict --json --vault "$tmp/missing-vault.json" >/dev/null
   exit 1
 fi
 
+echo "==> enva doctor --strict"
+"$binary" doctor --strict --vault "$vault" > /dev/null
+
 echo "==> vault assign"
 "$binary" vault assign smoke-alias --app smoke-app --vault "$vault"
 

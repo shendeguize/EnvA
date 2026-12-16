@@ -159,9 +159,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
-- Release smoke tests assert the Web UI security headers, doctor --strict failure,
-  vault format/size, and doctor reachability of the running server on Linux/macOS
-  and Windows.
+- Release smoke tests assert the Web UI security headers, doctor --strict success
+  and failure, vault format/size, and doctor reachability of the running server on
+  Linux/macOS and Windows.
 - CI checks local Markdown links and site asset references for broken targets.
 - npm cache cleanup is skipped while npm is running; `--force` overrides.
 - `--include-cargo-cache` removes downloaded Cargo crate archives in addition to
