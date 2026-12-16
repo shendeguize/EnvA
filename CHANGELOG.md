@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- The cleanup script reports a warning and continues when a path changes during
+  removal instead of aborting with a bare `rm` error.
+
 ### Security
 
 - Read-only workflows disable persisted checkout credentials.
