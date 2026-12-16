@@ -162,6 +162,7 @@ fn doctor_reports_vault_and_web_settings() {
     assert!(parsed["vault_updated_at"].as_str().is_some());
     assert_eq!(parsed["vault_readable"], true);
     assert_eq!(parsed["vault_writable"], true);
+    assert_eq!(parsed["vault_parseable"], true);
     #[cfg(unix)]
     assert_eq!(parsed["vault_mode_secure"], true);
     #[cfg(not(unix))]
@@ -410,6 +411,37 @@ fn doctor_reports_unreadable_vault() {
         .stderr(predicate::str::contains("not readable"));
 
     fs::set_permissions(&vp, original).unwrap();
+}
+
+#[test]
+fn doctor_reports_non_json_vault() {
+    let tmp = tempfile::tempdir().unwrap();
+    let vp = tmp.path().join("broken.json");
+    fs::write(&vp, "not json").unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&vp, fs::Permissions::from_mode(0o600)).unwrap();
+    }
+
+    let output = enva_cmd()
+        .args(["doctor", "--json", "--vault"])
+        .arg(&vp)
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let parsed: serde_json::Value = serde_json::from_slice(&output).unwrap();
+    assert_eq!(parsed["vault_exists"], true);
+    assert_eq!(parsed["vault_parseable"], false);
+
+    enva_cmd()
+        .args(["doctor", "--strict", "--vault"])
+        .arg(&vp)
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("not valid JSON"));
 }
 
 #[test]

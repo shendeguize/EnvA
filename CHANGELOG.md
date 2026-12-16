@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `enva doctor` reports whether the vault file parses as JSON; `--strict` fails
+  for a corrupt vault.
+
 ### Changed
 
 - The cleanup script reports the total reclaimed space in MiB.

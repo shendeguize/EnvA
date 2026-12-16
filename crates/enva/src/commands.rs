@@ -917,6 +917,11 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
             .and_then(|v| v.as_str())
             .map(str::to_owned)
     };
+    let vault_parseable = if exists {
+        Some(vault_meta.is_some())
+    } else {
+        None
+    };
     let vault_format = meta_string("/_meta/format_version");
     let vault_created_at = meta_string("/_meta/created_at");
     let vault_updated_at = meta_string("/_meta/updated_at");
@@ -955,6 +960,7 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
             "vault_size_bytes": vault_size,
             "vault_readable": vault_readable,
             "vault_writable": vault_writable,
+            "vault_parseable": vault_parseable,
             "vault_format": vault_format,
             "vault_created_at": vault_created_at,
             "vault_updated_at": vault_updated_at,
@@ -975,6 +981,9 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
         }
         if strict && mode_secure == Some(false) {
             return Err(format!("vault file permissions are too open: {vault_path}").into());
+        }
+        if strict && vault_parseable == Some(false) {
+            return Err(format!("vault file is not valid JSON: {vault_path}").into());
         }
         return Ok(());
     }
@@ -1001,6 +1010,10 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
     match vault_writable {
         Some(writable) => println!("  writable: {writable}"),
         None => println!("  writable: <missing>"),
+    }
+    match vault_parseable {
+        Some(parseable) => println!("  parsed:  {parseable}"),
+        None => println!("  parsed:  <missing>"),
     }
     match vault_format.as_deref() {
         Some(format) => println!("  format:  {format}"),
@@ -1041,6 +1054,9 @@ fn run_doctor(cli: &Cli, json: bool, strict: bool) -> Result<(), Box<dyn std::er
     }
     if strict && mode_secure == Some(false) {
         return Err(format!("vault file permissions are too open: {vault_path}").into());
+    }
+    if strict && vault_parseable == Some(false) {
+        return Err(format!("vault file is not valid JSON: {vault_path}").into());
     }
     Ok(())
 }
