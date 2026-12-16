@@ -112,10 +112,11 @@ appears:
 `--include-tmp` removes this repo's temporary Chrome/test artifacts,
 `--include-cargo-src` removes extracted Cargo registry sources (skipped while
 `cargo`/`rustc` is running; `--force` overrides), `--include-cargo-cache` also
-removes downloaded crate archives, and `--include-npm-cache`
-removes npm's content-addressable cache (skipped while npm is running;
-`--force` overrides). The script refuses to run outside an
-Enva checkout and never touches installed binaries or `~/.enva` data.
+removes downloaded crate archives, `--include-cargo-index` removes the Cargo
+registry index, and `--include-npm-cache` removes npm's content-addressable cache
+(skipped while npm is running; `--force` overrides). The script reports the
+total reclaimed space in MiB, refuses to run outside an Enva checkout, and never
+touches installed binaries or `~/.enva` data.
 
 ### Multi-OS CI
 
