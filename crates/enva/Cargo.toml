@@ -38,7 +38,7 @@ dirs = "7"
 jiff = { version = "1", default-features = false, features = ["std"] }
 base64 = "0.23"
 ureq = { version = "2.12", default-features = false, features = ["tls"] }
-mdns-sd = { version = "0.22", default-features = false }
+mdns-sd = { version = "0.23", default-features = false }
 snow = { version = "0.10", default-features = false, features = ["default-resolver-crypto", "std"] }
 semver = "1"
 sha2 = "0.11"
